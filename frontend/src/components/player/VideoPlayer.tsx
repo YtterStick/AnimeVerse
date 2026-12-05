@@ -359,6 +359,10 @@ export function VideoPlayer({
   onSelectServer,
   onReport,
 }: VideoPlayerProps) {
+  const isNativeApp = Boolean(
+    (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor?.isNativePlatform?.()
+  );
   const playerRef = useRef<any>(null);
   const hlsInstanceRef = useRef<Hls | null>(null);
   const onQualitiesDetectedRef = useRef(onQualitiesDetected);
@@ -381,6 +385,7 @@ export function VideoPlayer({
   const [sliderEl, setSliderEl] = useState<HTMLElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
+  const [videoFit, setVideoFit] = useState<"contain" | "cover">("contain");
   const [brightness, setBrightness] = useState(1);
   const [gestureHud, setGestureHud] = useState<{
     text: string;
@@ -436,9 +441,8 @@ export function VideoPlayer({
 
   const handleFullscreenChange = useCallback((fs: boolean) => {
     setIsFullscreen(fs);
-    const native = getNativeBridge();
-    if (fs) {
-      native?.enterFullscreenLandscape?.();
+    if (fs && isNativeApp) {
+      getNativeBridge()?.enterFullscreenLandscape?.();
       try {
         (screen.orientation as { lock?: (o: string) => Promise<void> })
           ?.lock?.("landscape")
@@ -446,16 +450,18 @@ export function VideoPlayer({
       } catch {
         // Ignore browser orientation lock restriction
       }
-    } else {
+    } else if (!fs) {
       setIsLocked(false);
-      native?.exitFullscreenPortrait?.();
-      try {
-        screen.orientation?.unlock?.();
-      } catch {
-        // Ignore
+      if (isNativeApp) {
+        getNativeBridge()?.exitFullscreenPortrait?.();
+        try {
+          screen.orientation?.unlock?.();
+        } catch {
+          // Ignore
+        }
       }
     }
-  }, []);
+  }, [isNativeApp]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (isLocked || e.touches.length !== 1) return;
@@ -964,7 +970,9 @@ export function VideoPlayer({
 
   return (
     <div
-      data-locked={isLocked ? "true" : undefined}
+      data-native-app={isNativeApp ? "true" : undefined}
+      data-video-fit={videoFit}
+      data-locked={isNativeApp && isLocked ? "true" : undefined}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -1065,17 +1073,32 @@ export function VideoPlayer({
                 )}
               </>
             ),
-            beforeFullscreenButton: isFullscreen ? (
-              <DefaultTooltip content={isLocked ? "Unlock Screen" : "Lock Screen"} placement="top">
-                <button
-                  type="button"
-                  onClick={() => setIsLocked((prev) => !prev)}
-                  className="vds-button"
-                  aria-label={isLocked ? "Unlock Screen" : "Lock Screen"}
+            beforeFullscreenButton: isFullscreen && isNativeApp ? (
+              <>
+                <DefaultTooltip content={isLocked ? "Unlock Screen" : "Lock Screen"} placement="top">
+                  <button
+                    type="button"
+                    onClick={() => setIsLocked((prev) => !prev)}
+                    className="vds-button"
+                    aria-label={isLocked ? "Unlock Screen" : "Lock Screen"}
+                  >
+                    {isLocked ? <Lock className="w-4 h-4 text-primary" /> : <Unlock className="w-4 h-4" />}
+                  </button>
+                </DefaultTooltip>
+                <DefaultTooltip
+                  content={videoFit === "cover" ? "Fit full video on screen" : "Fill screen (crop edges)"}
+                  placement="top"
                 >
-                  {isLocked ? <Lock className="w-4 h-4 text-primary" /> : <Unlock className="w-4 h-4" />}
-                </button>
-              </DefaultTooltip>
+                  <button
+                    type="button"
+                    onClick={() => setVideoFit((fit) => (fit === "contain" ? "cover" : "contain"))}
+                    className="vds-button px-2 text-xs font-semibold"
+                    aria-label={videoFit === "cover" ? "Fit full video on screen" : "Fill screen and crop edges"}
+                  >
+                    {videoFit === "cover" ? "Fit" : "Fill"}
+                  </button>
+                </DefaultTooltip>
+              </>
             ) : undefined,
           }}
         />
@@ -1099,7 +1122,7 @@ export function VideoPlayer({
         )}
 
         {/* Bilibili-style Screen Lock Shield & Floating Unlock Pill */}
-        {isLocked && (
+        {isNativeApp && isLocked && (
           <div className="absolute inset-0 z-40">
             <button
               type="button"

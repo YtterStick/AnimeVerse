@@ -244,20 +244,20 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 /* Respect safe-area insets in fullscreen & hide controls when screen-locked */
-:fullscreen .vds-controls,
-[data-fullscreen] .vds-controls {
+[data-native-app="true"] :fullscreen .vds-controls,
+[data-native-app="true"] [data-fullscreen] .vds-controls {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
 
-[data-locked="true"] .vds-controls {
+[data-native-app="true"][data-locked="true"] .vds-controls {
   opacity: 0 !important;
   pointer-events: none !important;
 }
 
-[data-media-player][data-fullscreen] {
+[data-native-app="true"] [data-media-player][data-fullscreen] {
   position: fixed !important;
   inset: 0 !important;
   z-index: 9999 !important;
@@ -268,6 +268,14 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   aspect-ratio: auto !important;
   border: 0 !important;
   border-radius: 0 !important;
+}
+
+[data-native-app="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] video {
+  object-fit: contain !important;
+}
+
+[data-native-app="true"][data-video-fit="cover"] [data-media-player][data-fullscreen] video {
+  object-fit: cover !important;
 }
 
 /* Skeleton shimmer */
