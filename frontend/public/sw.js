@@ -1,4 +1,4 @@
-const SHELL_CACHE = "aniverse-shell-v2";
+const SHELL_CACHE = "aniverse-shell-v3";
 const PRECACHE_URLS = [
   "/favicon.svg",
   "/pwa-192x192.png",
