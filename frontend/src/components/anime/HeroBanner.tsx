@@ -122,26 +122,26 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
         <img
           src={bannerImage}
           alt={title}
-          className="w-full h-full object-cover object-center opacity-30 md:opacity-35 scale-105 animate-fade-in"
+          className="w-full h-full object-cover object-top md:object-center opacity-45 md:opacity-35 scale-105 animate-fade-in"
           key={activeIndex}
         />
         {/* Crisp directional ink vignettes */}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/65 to-black/50" />
-        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/75 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-black/45" />
+        <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-background via-background/75 to-transparent" />
       </div>
 
-      {/* Slide Navigation Controls */}
+      {/* Slide Navigation Controls (hidden on mobile so they never overlap text) */}
       <button
         onClick={handlePrev}
         aria-label="Previous featured anime"
-        className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-lg bg-black/65 border border-white/15 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-75 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200"
+        className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-lg bg-black/65 border border-white/15 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
       <button
         onClick={handleNext}
         aria-label="Next featured anime"
-        className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-lg bg-black/65 border border-white/15 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-75 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200"
+        className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-lg bg-black/65 border border-white/15 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200"
       >
         <ChevronRight className="w-5 h-5" />
       </button>

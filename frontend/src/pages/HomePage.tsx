@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Play, History, ChevronRight, X } from "lucide-react";
+import { Play, ChevronRight, X } from "lucide-react";
 import { useTrending, useTopAiring, useNewlyReleased, usePopular } from "@/hooks/useAnime";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
 import {
@@ -175,24 +175,22 @@ export function HomePage() {
         {/* Continue Watching Section (Instant Local & Cloud Sync) */}
         {continueWatchingItems.length > 0 && (
           <div className="relative my-8 animate-fade-in">
-            <div className="flex items-center justify-between mb-4 px-4 md:px-0">
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                <History className="w-5 h-5 text-primary" />
-                Continue Watching
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
+                <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
+                <span className="truncate">Continue Watching</span>
               </h2>
               <Link
                 to="/history"
-                className="text-xs sm:text-sm text-primary hover:text-primary/80 flex items-center gap-1 font-semibold transition-colors"
+                className="text-xs sm:text-sm text-primary hover:text-primary/80 flex items-center gap-1 font-semibold transition-colors whitespace-nowrap shrink-0"
               >
-                View All History <ChevronRight className="w-4 h-4" />
+                <span className="sm:hidden">History</span>
+                <span className="hidden sm:inline">View All History</span>
+                <ChevronRight className="w-4 h-4" />
               </Link>
             </div>
             <div
-              className={`grid px-4 md:px-0 ${
-                tvMode
-                  ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-5"
-                  : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4 sm:gap-5"
-              }`}
+              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3 sm:gap-5"
             >
               {continueWatchingItems.map((item) => {
                 const progress = item.progress_seconds / item.duration_seconds;

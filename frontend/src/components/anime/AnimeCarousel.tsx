@@ -99,15 +99,15 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: Anime
   return (
     <div className="relative group/carousel my-8">
       {/* Title & View More */}
-      <div className="flex items-center justify-between mb-4 px-4 md:px-0">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
           <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
-          <span>{title}</span>
+          <span className="truncate">{title}</span>
         </h2>
         {viewMoreLink && (
           <Link
             to={viewMoreLink}
-            className="text-xs sm:text-sm text-primary hover:text-primary/80 flex items-center gap-1 font-semibold transition-colors group cursor-pointer"
+            className="text-xs sm:text-sm text-primary hover:text-primary/80 flex items-center gap-1 font-semibold transition-colors group cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>View More</span>
             <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -116,7 +116,7 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: Anime
       </div>
 
       {/* Outer wrapper */}
-      <div className="relative mx-0 md:-mx-4 px-4">
+      <div className="relative">
         {/* Left Arrow Button */}
         {showLeftArrow && (
           <button
