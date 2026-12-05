@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, AlertCircle, ArrowLeft, Play, List, Compass, FastForward, Check, X, Search, LayoutGrid, Flag, Heart, Coffee, Tv, MessageSquare, Lightbulb } from "lucide-react";
+import { ChevronLeft, ChevronRight, AlertCircle, ArrowLeft, Play, List, Compass, Check, X, Search, LayoutGrid, Flag, Heart, Coffee, Tv, MessageSquare, Lightbulb } from "lucide-react";
 import { useAnimeDetail, useAnimeEpisodes, useAnimeRecommendations } from "@/hooks/useAnime";
 import { useSaveProgress, useWatchHistory } from "@/hooks/useWatchHistory";
 import { streamApi, type SkipInterval } from "@/lib/api";
@@ -793,12 +793,13 @@ export function WatchPage() {
 
         {/* Episode & Anime Title Bar + Playback Controls */}
         <div className="space-y-3">
-          <div className="flex flex-col gap-3 rounded-xl border border-border/40 bg-card/45 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="rounded-lg border border-white/[0.08] bg-card p-3.5 sm:p-4 space-y-3">
+            {/* Title Row */}
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-baseline gap-2 min-w-0">
                 <Link
                   to={`/anime/${animeId}`}
-                  className="text-xs font-bold text-primary hover:underline truncate"
+                  className="text-xs font-semibold text-primary hover:underline truncate"
                 >
                   {title}
                 </Link>
@@ -808,118 +809,136 @@ export function WatchPage() {
                   </span>
                 )}
               </div>
-              <h1 className="text-base sm:text-lg font-extrabold text-white tracking-tight truncate tabular-nums">
+              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight truncate tabular-nums">
                 Episode {episodeNum}
                 {currentEpisodeTitle ? ` — ${currentEpisodeTitle}` : ""}
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <div className="flex items-center gap-1 mr-0.5">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={handlePrevEpisode}
-                  disabled={episodeNum <= 1}
-                  className="rounded-full h-7 sm:h-8 px-2.5 text-[11px] sm:text-xs font-bold border border-border/40"
-                  title="Previous episode"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-                  Prev
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleNextEpisode}
-                  disabled={!hasNext}
-                  className="rounded-full h-7 sm:h-8 px-2.5 text-[11px] sm:text-xs font-bold border border-border/40"
-                  title="Next episode"
-                >
-                  Next
-                  <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                </Button>
+            {/* Clean Unified Control Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/[0.07]">
+              {/* Left: Episode Navigation & Audio Language */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-md border border-white/10 bg-white/[0.04] divide-x divide-white/10 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={handlePrevEpisode}
+                    disabled={episodeNum <= 1}
+                    className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-white/90 hover:bg-white/[0.08] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Previous episode"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Prev</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextEpisode}
+                    disabled={!hasNext}
+                    className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-white/90 hover:bg-white/[0.08] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Next episode"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {(firstSubIndex !== -1 || firstDubIndex !== -1) && (
+                  <div className="inline-flex items-center rounded-md bg-white/[0.04] border border-white/10 p-0.5">
+                    {firstSubIndex !== -1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleServerChange(firstSubIndex)}
+                        className={`h-7 px-2.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+                          (activeServer?.category || "SUB") === "SUB"
+                            ? "bg-white text-black"
+                            : "text-muted-foreground hover:text-white"
+                        }`}
+                      >
+                        SUB
+                      </button>
+                    )}
+                    {firstDubIndex !== -1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleServerChange(firstDubIndex)}
+                        className={`h-7 px-2.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+                          activeServer?.category === "DUB"
+                            ? "bg-white text-black"
+                            : "text-muted-foreground hover:text-white"
+                        }`}
+                      >
+                        DUB
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {firstSubIndex !== -1 && (
-                <Button
-                  size="sm"
-                  variant={(activeServer?.category || "SUB") === "SUB" ? "default" : "secondary"}
-                  onClick={() => handleServerChange(firstSubIndex)}
-                  className="rounded-full h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold"
+              {/* Right: Playback Toggles & Utilities */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleAutoSkip}
+                  aria-pressed={autoSkip}
+                  title="Automatically skip intros and outros"
+                  className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer select-none ${
+                    autoSkip
+                      ? "bg-white/[0.1] border-white/25 text-white"
+                      : "bg-transparent border-white/10 text-muted-foreground hover:text-white hover:bg-white/[0.05]"
+                  }`}
                 >
-                  SUB (Eng)
-                </Button>
-              )}
-              {firstDubIndex !== -1 && (
-                <Button
-                  size="sm"
-                  variant={activeServer?.category === "DUB" ? "default" : "secondary"}
-                  onClick={() => handleServerChange(firstDubIndex)}
-                  className="rounded-full h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold"
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      autoSkip ? "bg-primary" : "bg-white/25"
+                    }`}
+                  />
+                  <span>Auto Skip</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleAutoNext}
+                  aria-pressed={autoNext}
+                  title="Automatically play the next episode when current episode ends"
+                  className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer select-none ${
+                    autoNext
+                      ? "bg-white/[0.1] border-white/25 text-white"
+                      : "bg-transparent border-white/10 text-muted-foreground hover:text-white hover:bg-white/[0.05]"
+                  }`}
                 >
-                  DUB (Eng)
-                </Button>
-              )}
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      autoNext ? "bg-primary" : "bg-white/25"
+                    }`}
+                  />
+                  <span>Auto Next</span>
+                </button>
 
-              {/* Auto Skip Checkbox */}
-              <label
-                className="flex items-center gap-1.5 sm:gap-2 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-secondary/50 hover:bg-secondary/80 border border-border/40 text-[11px] sm:text-xs font-semibold text-white/90 hover:text-white cursor-pointer select-none transition-colors"
-                title="Automatically skip intros and outros"
-              >
-                <input
-                  type="checkbox"
-                  checked={autoSkip}
-                  onChange={toggleAutoSkip}
-                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded border-border text-primary accent-primary cursor-pointer"
-                />
-                <span className="flex items-center gap-1">
-                  <FastForward className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary" />
-                  Auto Skip
-                </span>
-              </label>
+                <button
+                  type="button"
+                  onClick={() => setCinemaMode((prev) => !prev)}
+                  aria-pressed={cinemaMode}
+                  title={cinemaMode ? "Turn lights back on" : "Dim the page around the player"}
+                  className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer select-none ${
+                    cinemaMode
+                      ? "bg-amber-400/15 border-amber-400/40 text-amber-200"
+                      : "bg-transparent border-white/10 text-muted-foreground hover:text-white hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <Lightbulb className={`w-3.5 h-3.5 ${cinemaMode ? "text-amber-300" : ""}`} />
+                  <span>{cinemaMode ? "Lights On" : "Lights Off"}</span>
+                </button>
 
-              {/* Auto Next Checkbox */}
-              <label
-                className="flex items-center gap-1.5 sm:gap-2 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-secondary/50 hover:bg-secondary/80 border border-border/40 text-[11px] sm:text-xs font-semibold text-white/90 hover:text-white cursor-pointer select-none transition-colors"
-                title="Automatically play the next episode when current episode ends"
-              >
-                <input
-                  type="checkbox"
-                  checked={autoNext}
-                  onChange={toggleAutoNext}
-                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded border-border text-primary accent-primary cursor-pointer"
-                />
-                <span className="flex items-center gap-1">
-                  <Play className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-primary fill-primary" />
-                  Auto Next
-                </span>
-              </label>
-
-              {/* Report Broken Video Button */}
-              <button
-                type="button"
-                onClick={() => setIsReportOpen(true)}
-                className="flex items-center gap-1 sm:gap-1.5 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[11px] sm:text-xs font-semibold text-amber-300 hover:text-amber-200 cursor-pointer select-none transition-colors"
-                title="Report a problem with this video stream or server"
-              >
-                <Flag className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
-                Report
-              </button>
-
-              {/* Lights-Off Cinema Dim Toggle */}
-              <button
-                type="button"
-                onClick={() => setCinemaMode((prev) => !prev)}
-                className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-semibold cursor-pointer select-none transition-colors ${
-                  cinemaMode
-                    ? "bg-amber-400/20 hover:bg-amber-400/30 border-amber-400/50 text-amber-200"
-                    : "bg-secondary/50 hover:bg-secondary/80 border-border/40 text-muted-foreground hover:text-white"
-                }`}
-                title={cinemaMode ? "Turn lights back on" : "Dim the page around the player"}
-              >
-                <Lightbulb className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${cinemaMode ? "text-amber-300" : "text-muted-foreground"}`} />
-                <span>{cinemaMode ? "Lights On" : "Lights Off"}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsReportOpen(true)}
+                  title="Report a problem with this video stream or server"
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-white/10 bg-transparent text-xs font-medium text-muted-foreground hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer select-none"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>Report</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1103,10 +1122,10 @@ export function WatchPage() {
         <div className="lg:col-span-4 xl:col-span-4 2xl:col-span-3 min-w-0">
         <div className="rounded-xl border border-white/10 bg-[#111116] shadow-lg flex flex-col overflow-hidden h-[280px] sm:h-[340px] lg:h-[620px] 2xl:h-[680px]">
           {/* Card Header */}
-          <div className="p-3 sm:p-3.5 flex items-center justify-between border-b border-border/40 bg-card/60 select-none shrink-0 gap-2">
+          <div className="p-3 sm:p-3.5 flex items-center justify-between border-b border-white/[0.08] bg-card/80 select-none shrink-0 gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <List className="w-4 h-4 text-primary shrink-0" />
-              <h2 className="font-bold text-white text-xs uppercase tracking-wider truncate">
+              <span className="w-1 h-4 rounded-full bg-primary shrink-0" aria-hidden="true" />
+              <h2 className="font-bold text-white text-xs uppercase tracking-wider truncate tabular-nums">
                 Episodes ({episodes.length})
               </h2>
             </div>
@@ -1121,7 +1140,7 @@ export function WatchPage() {
                   value={episodeSearch}
                   onChange={(e) => setEpisodeSearch(e.target.value)}
                   placeholder="Ep. #"
-                  className="w-20 sm:w-24 pl-6 pr-5 py-1 text-xs rounded-lg bg-secondary/60 border border-border/40 focus:outline-none focus:border-primary text-white placeholder:text-muted-foreground/60 transition-all"
+                  className="w-20 sm:w-24 pl-6 pr-5 py-1 text-xs rounded-md bg-white/[0.05] border border-white/10 focus:outline-none focus:border-primary text-white placeholder:text-muted-foreground/60 transition-colors"
                 />
                 {episodeSearch && (
                   <button
@@ -1136,13 +1155,13 @@ export function WatchPage() {
               </div>
 
               {/* View Toggle (List vs Grid) */}
-              <div className="flex items-center rounded-lg bg-secondary/60 p-0.5 border border-border/40">
+              <div className="flex items-center rounded-md bg-white/[0.04] p-0.5 border border-white/10">
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
-                  className={`p-1 rounded transition-colors ${
+                  className={`p-1 rounded transition-colors cursor-pointer ${
                     viewMode === "list"
-                      ? "bg-primary text-white"
+                      ? "bg-white text-black"
                       : "text-muted-foreground hover:text-white"
                   }`}
                   title="List View"
@@ -1152,9 +1171,9 @@ export function WatchPage() {
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
-                  className={`p-1 rounded transition-colors ${
+                  className={`p-1 rounded transition-colors cursor-pointer ${
                     viewMode === "grid"
-                      ? "bg-primary text-white"
+                      ? "bg-white text-black"
                       : "text-muted-foreground hover:text-white"
                   }`}
                   title="Grid View"
@@ -1167,15 +1186,15 @@ export function WatchPage() {
 
           {/* Range tabs (1-25, 26-50, etc.) */}
           {ranges.length > 1 && !episodeSearch && (
-            <div className="flex items-center gap-1.5 p-2.5 border-b border-border/40 bg-card/30 overflow-x-auto hide-scrollbar shrink-0">
+            <div className="flex items-center gap-1 p-2 border-b border-white/[0.08] bg-white/[0.02] overflow-x-auto hide-scrollbar shrink-0">
               {ranges.map(([start, end], idx) => (
                 <button
                   key={idx}
                   onClick={() => setActiveRangeIndex(idx)}
-                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer shrink-0 border ${
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer shrink-0 tabular-nums ${
                     idx === activeRangeIndex
-                      ? "bg-primary text-white border-primary shadow-sm"
-                      : "bg-secondary/60 text-muted-foreground border-border/40 hover:text-foreground hover:bg-secondary"
+                      ? "bg-white text-black font-bold"
+                      : "text-muted-foreground hover:text-white hover:bg-white/[0.06]"
                   }`}
                 >
                   {start}-{end}
@@ -1207,22 +1226,16 @@ export function WatchPage() {
                       key={ep.episode_number}
                       ref={isActive ? activeEpisodeRef : null}
                       onClick={() => navigate(`/watch/${animeId}/${ep.episode_number}`)}
-                      className={`relative h-9 lg:h-auto lg:aspect-square rounded-lg lg:rounded-xl border flex flex-col items-center justify-center font-bold text-xs tabular-nums transition-colors cursor-pointer ${
+                      className={`relative h-9 lg:h-auto lg:aspect-square rounded-md border flex items-center justify-center font-bold text-xs tabular-nums transition-colors cursor-pointer ${
                         isActive
-                          ? "bg-primary text-white border-primary shadow-md shadow-primary/20"
+                          ? "bg-white text-black border-white"
                           : isWatched
-                          ? "bg-card/25 border-border/30 text-muted-foreground/45 hover:bg-secondary/50 hover:text-white"
-                          : "bg-card/60 border-border/40 text-foreground hover:bg-secondary/70 hover:border-primary/50 hover:text-white"
+                          ? "bg-white/[0.02] border-white/[0.06] text-muted-foreground/45 hover:bg-white/[0.07] hover:text-white"
+                          : "bg-white/[0.05] border-white/10 text-foreground hover:bg-white/[0.1] hover:text-white"
                       }`}
                       title={`Episode ${ep.episode_number}${ep.title ? `: ${ep.title}` : ""}`}
                     >
                       <span>{ep.episode_number}</span>
-                      {isWatched && !isActive && (
-                        <Check className="w-2 h-2 lg:w-2.5 lg:h-2.5 text-emerald-400 absolute bottom-0.5 right-0.5 lg:bottom-1 lg:right-1" />
-                      )}
-                      {isActive && (
-                        <Play className="w-2 h-2 lg:w-2.5 lg:h-2.5 text-white fill-white absolute bottom-0.5 right-0.5 lg:bottom-1 lg:right-1" />
-                      )}
                     </button>
                   );
                 })}
