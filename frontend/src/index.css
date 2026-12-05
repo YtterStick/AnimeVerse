@@ -283,6 +283,11 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   visibility: visible;
 }
 
+.av-native-unlock-button {
+  top: max(env(safe-area-inset-top), 1rem);
+  right: max(env(safe-area-inset-right), 1rem);
+}
+
 [data-native-app="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] .vds-controls {
   inset: 0 auto 0 50% !important;
   width: min(100vw, 177.7778dvh) !important;
