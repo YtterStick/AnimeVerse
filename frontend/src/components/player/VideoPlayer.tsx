@@ -1,6 +1,17 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Flag, Lock, Play, RefreshCw, Sun, Unlock, Volume2 } from "lucide-react";
+import {
+  AlertCircle,
+  Expand,
+  Flag,
+  Lock,
+  Play,
+  RefreshCw,
+  Shrink,
+  Sun,
+  Unlock,
+  Volume2,
+} from "lucide-react";
 import Hls from "hls.js";
 import {
   MediaPlayer,
@@ -396,6 +407,7 @@ export function VideoPlayer({
   const unlockTimerRef = useRef<number | null>(null);
   const hudTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ time: number; side: "left" | "right" | "center" } | null>(null);
+  const pinchStartDistanceRef = useRef<number | null>(null);
   const swipeRef = useRef<{
     startX: number;
     startY: number;
@@ -461,6 +473,7 @@ export function VideoPlayer({
   const handleFullscreenChange = useCallback((fs: boolean) => {
     setIsFullscreen(fs);
     if (fs && isNativeApp) {
+      setVideoFit("cover");
       getNativeBridge()?.enterFullscreenLandscape?.();
       try {
         (screen.orientation as { lock?: (o: string) => Promise<void> })
@@ -483,9 +496,20 @@ export function VideoPlayer({
   }, [isNativeApp]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (isLocked || e.touches.length !== 1) return;
+    if (isLocked) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
+
+    if (isNativeApp && isFullscreen && e.touches.length === 2) {
+      const [first, second] = [e.touches[0], e.touches[1]];
+      pinchStartDistanceRef.current = Math.hypot(
+        first.clientX - second.clientX,
+        first.clientY - second.clientY
+      );
+      swipeRef.current = null;
+      return;
+    }
+    if (e.touches.length !== 1) return;
 
     const touch = e.touches[0];
     const rect = e.currentTarget.getBoundingClientRect();
@@ -501,7 +525,25 @@ export function VideoPlayer({
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (isLocked || !isFullscreen || !swipeRef.current || e.touches.length !== 1) return;
+    if (isLocked) return;
+    if (
+      isNativeApp &&
+      isFullscreen &&
+      e.touches.length === 2 &&
+      pinchStartDistanceRef.current !== null
+    ) {
+      const [first, second] = [e.touches[0], e.touches[1]];
+      const distance = Math.hypot(
+        first.clientX - second.clientX,
+        first.clientY - second.clientY
+      );
+      const initialDistance = pinchStartDistanceRef.current;
+      if (distance > initialDistance * 1.08) setVideoFit("cover");
+      else if (distance < initialDistance * 0.92) setVideoFit("contain");
+      if (e.cancelable) e.preventDefault();
+      return;
+    }
+    if (!isFullscreen || !swipeRef.current || e.touches.length !== 1) return;
     const touch = e.touches[0];
     const dx = touch.clientX - swipeRef.current.startX;
     const dy = swipeRef.current.startY - touch.clientY;
@@ -526,6 +568,12 @@ export function VideoPlayer({
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (pinchStartDistanceRef.current !== null) {
+      pinchStartDistanceRef.current = null;
+      swipeRef.current = null;
+      lastTapRef.current = null;
+      return;
+    }
     if (isLocked) return;
     const wasSwipe = swipeRef.current?.active;
     swipeRef.current = null;
@@ -1118,8 +1166,10 @@ export function VideoPlayer({
                 setVideoFit((fit) => (fit === "contain" ? "cover" : "contain"));
               }}
               aria-label={videoFit === "cover" ? "Fit full video on screen" : "Fill screen and crop edges"}
+              title={videoFit === "cover" ? "Fit full video" : "Fill screen"}
               className="inline-flex h-10 min-w-16 items-center justify-center rounded-full border border-white/20 bg-black/75 px-3 text-xs font-semibold text-white shadow-lg"
             >
+              {videoFit === "cover" ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
               {videoFit === "cover" ? "Fit" : "Fill"}
             </button>
           </div>
