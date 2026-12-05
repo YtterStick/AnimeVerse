@@ -149,28 +149,36 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
       {/* Split Editorial Content Container */}
       <div className="relative z-20 max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 w-full pt-24 pb-14 md:pt-28 md:pb-16 flex items-end md:items-center justify-between gap-8 lg:gap-12 min-h-[500px] md:min-h-[540px] lg:min-h-[580px]">
         <div className="flex-1 min-w-0 space-y-4">
-          {/* Metadata Strip */}
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums" key={`meta-${activeIndex}`}>
+          {/* Clean Inline Metadata Line */}
+          <div
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-white/75 tabular-nums"
+            key={`meta-${activeIndex}`}
+          >
             {score && (
-              <span className="px-2.5 py-0.5 rounded-md flex items-center gap-1.5 bg-amber-500/15 text-amber-300 border border-amber-400/25">
+              <span className="inline-flex items-center gap-1 font-semibold text-amber-400">
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                 {formatScore(score)}
               </span>
             )}
-            {rating && (
-              <span className="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-foreground/90 border border-white/10">
-                {rating}
-              </span>
-            )}
             {currentAnime.type && (
-              <span className="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-foreground/90 border border-white/10 uppercase tracking-wider text-[11px]">
-                {currentAnime.type}
-              </span>
+              <>
+                {score && <span className="text-white/30">•</span>}
+                <span className="uppercase tracking-wider text-white/90 font-semibold text-xs">
+                  {currentAnime.type.replace(/_/g, " ")}
+                </span>
+              </>
             )}
             {currentAnime.episodes && currentAnime.episodes > 0 && (
-              <span className="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-foreground/90 border border-white/10">
-                {currentAnime.episodes} eps
-              </span>
+              <>
+                <span className="text-white/30">•</span>
+                <span>{currentAnime.episodes} Episodes</span>
+              </>
+            )}
+            {rating && (
+              <>
+                <span className="text-white/30">•</span>
+                <span className="text-white/60">{rating.split(" - ")[0]}</span>
+              </>
             )}
           </div>
 

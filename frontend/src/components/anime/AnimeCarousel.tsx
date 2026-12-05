@@ -141,14 +141,14 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: Anime
         >
           {loading
             ? Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className={`${cardSizeClasses} snap-start`}>
+                <div key={i} className={`${cardSizeClasses} snap-start flex`}>
                   <SkeletonCard />
                 </div>
               ))
             : animeList?.map((anime, index) => (
                 <div
                   key={`${anime.mal_id}-${index}`}
-                  className={`${cardSizeClasses} snap-start`}
+                  className={`${cardSizeClasses} snap-start flex`}
                 >
                   <AnimeCard anime={anime} />
                 </div>
