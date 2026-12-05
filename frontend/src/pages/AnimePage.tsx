@@ -78,7 +78,7 @@ export function AnimePage() {
         <div className="relative w-full h-[30vh] sm:h-[40vh] bg-card/30" />
 
         {/* Main Content Info Skeleton */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-24 sm:-mt-32 relative z-10">
+        <div className="max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 -mt-24 sm:-mt-32 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
             {/* Left Column */}
             <div className="space-y-6">
@@ -191,7 +191,7 @@ export function AnimePage() {
       </div>
 
       {/* Main Content Info */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-24 sm:-mt-32 relative z-10">
+      <div className="max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 -mt-24 sm:-mt-32 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
           
           {/* Left Column - Poster & Metadata Panel */}

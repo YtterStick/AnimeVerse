@@ -168,8 +168,8 @@ export function HomePage() {
       <div
         className={`mx-auto w-full space-y-4 mt-6 ${
           tvMode
-            ? "max-w-[1600px] px-5 sm:px-8 lg:px-10"
-            : "max-w-7xl px-4 sm:px-6 lg:px-8"
+            ? "max-w-[1640px] px-5 sm:px-8 lg:px-10"
+            : "max-w-[1640px] px-4 sm:px-6 lg:px-8"
         }`}
       >
         {/* Continue Watching Section (Instant Local & Cloud Sync) */}
@@ -191,7 +191,7 @@ export function HomePage() {
               className={`grid px-4 md:px-0 ${
                 tvMode
                   ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-5"
-                  : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5"
+                  : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4 sm:gap-5"
               }`}
             >
               {continueWatchingItems.map((item) => {

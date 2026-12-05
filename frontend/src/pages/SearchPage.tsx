@@ -281,7 +281,7 @@ export function SearchPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8 w-full space-y-8 flex-1 flex flex-col page-enter">
+    <div className="max-w-[1640px] mx-auto px-4 py-8 sm:px-6 lg:px-8 w-full space-y-8 flex-1 flex flex-col page-enter">
       {/* Header & Search Control Area */}
       <div className="flex flex-col items-center text-center space-y-5 max-w-3xl mx-auto w-full pt-2">
         <div className="space-y-1.5">

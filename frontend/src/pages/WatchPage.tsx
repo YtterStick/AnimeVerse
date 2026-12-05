@@ -24,7 +24,7 @@ export function WatchPage() {
   const episodeNum = parseInt(episode || "", 10);
 
   const navigate = useNavigate();
-  const { tvMode, toggleTvMode } = useLayout();
+  const { tvMode } = useLayout();
   const tvCarouselRef = useRef<HTMLDivElement | null>(null);
   const { anime, loading: animeLoading } = useAnimeDetail(animeId);
   const { episodes, loading: episodesLoading } = useAnimeEpisodes(animeId);
@@ -919,21 +919,6 @@ export function WatchPage() {
               >
                 <Lightbulb className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${cinemaMode ? "text-amber-300" : "text-muted-foreground"}`} />
                 <span>{cinemaMode ? "Lights On" : "Lights Off"}</span>
-              </button>
-
-              {/* TV Mode Layout Toggle */}
-              <button
-                type="button"
-                onClick={toggleTvMode}
-                className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-semibold cursor-pointer select-none transition-colors ${
-                  tvMode
-                    ? "bg-primary/20 hover:bg-primary/30 border-primary/50 text-white"
-                    : "bg-secondary/50 hover:bg-secondary/80 border-border/40 text-muted-foreground hover:text-white"
-                }`}
-                title={tvMode ? "TV Mode is Active (Cinema layout). Click to switch to Standard layout." : "Switch to TV Cinema Mode"}
-              >
-                <Tv className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${tvMode ? "text-primary" : "text-muted-foreground"}`} />
-                <span>{tvMode ? "TV Mode (ON)" : "TV Mode"}</span>
               </button>
             </div>
           </div>

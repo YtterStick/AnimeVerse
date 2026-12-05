@@ -147,7 +147,7 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
       </button>
 
       {/* Split Editorial Content Container */}
-      <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-24 pb-14 md:pt-28 md:pb-16 flex items-end md:items-center justify-between gap-8 lg:gap-12 min-h-[500px] md:min-h-[540px] lg:min-h-[580px]">
+      <div className="relative z-20 max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 w-full pt-24 pb-14 md:pt-28 md:pb-16 flex items-end md:items-center justify-between gap-8 lg:gap-12 min-h-[500px] md:min-h-[540px] lg:min-h-[580px]">
         <div className="flex-1 min-w-0 space-y-4">
           {/* Metadata Strip */}
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums" key={`meta-${activeIndex}`}>
