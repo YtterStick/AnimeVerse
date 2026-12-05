@@ -47,6 +47,7 @@ export function Navbar() {
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -237,10 +238,10 @@ export function Navbar() {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          isScrolled
-            ? "glass-heavy border-b border-border/40 py-3 shadow-lg"
-            : "bg-gradient-to-b from-black/80 to-transparent py-5"
+        className={`fixed top-0 left-0 right-0 z-50 pt-[env(safe-area-inset-top)] transition-colors duration-200 ${
+          isScrolled || isMobileMenuOpen
+            ? "bg-[#0a0a0d]/95 border-b border-white/[0.08] py-3 shadow-lg"
+            : "bg-gradient-to-b from-black/85 to-transparent py-4 sm:py-5"
         }`}
       >
         <div className="mx-auto max-w-[1640px] px-4 sm:px-6 lg:px-8">
@@ -378,31 +379,32 @@ export function Navbar() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3">
+              {/* Quick Mobile Search Toggle */}
+              <button
+                type="button"
+                aria-label="Search anime"
+                onClick={() => {
+                  setIsMobileMenuOpen(true);
+                  window.setTimeout(() => mobileSearchInputRef.current?.focus(), 60);
+                }}
+                className="sm:hidden p-2 rounded-lg text-muted-foreground hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              >
+                <Search className="w-5 h-5" />
+              </button>
+
               <TitleLanguageToggle />
 
-              {!isInstalled && !tvMode && (
-                <button
-                  type="button"
-                  onClick={handleInstallAppClick}
-                  className="sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground bg-secondary/60 hover:bg-secondary border border-border/60 transition-colors cursor-pointer select-none shrink-0"
-                  title="Install AniVerse"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden xs:inline">Install</span>
-                </button>
-              )}
-
-              {/* Glowing Support Pill Button (hidden in TV Mode to keep header focused on couch navigation) */}
+              {/* Support Button (hidden on mobile top bar — available inside mobile drawer) */}
               {!tvMode && (
                 <button
                   type="button"
                   onClick={() => setIsDonationModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-pink-300 bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/35 hover:border-pink-500/60 shadow-sm shadow-pink-500/15 hover:shadow-pink-500/30 transition-all duration-200 cursor-pointer select-none hover:scale-105 active:scale-95 shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/85 bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 transition-colors cursor-pointer select-none shrink-0"
                   title="Support AniVerse — Keep it fast & ad-free!"
                 >
-                  <Heart className="w-3.5 h-3.5 text-pink-400 fill-pink-400/40 animate-pulse" />
-                  <span className="hidden xs:inline">Support</span>
+                  <Heart className="w-3.5 h-3.5 text-primary" />
+                  <span>Support</span>
                 </button>
               )}
 
@@ -441,10 +443,11 @@ export function Navbar() {
 
         {/* Mobile Navigation Drawer */}
         {isMobileMenuOpen && (
-          <div className="md:hidden glass-heavy border-b border-border/40 py-4 px-4 space-y-4 animate-slide-up">
+          <div className="md:hidden bg-[#0a0a0d] border-b border-white/[0.08] py-4 px-4 space-y-4 max-h-[calc(100dvh-4rem)] overflow-y-auto">
             <div ref={mobileSearchRef} className="relative w-full">
               <form onSubmit={handleSearchSubmit} className="relative w-full">
                 <input
+                  ref={mobileSearchInputRef}
                   type="text"
                   placeholder="Search anime..."
                   value={searchQuery}
@@ -455,7 +458,7 @@ export function Navbar() {
                   onFocus={() => {
                     if (searchQuery.trim().length >= 2) setShowDropdown(true);
                   }}
-                  className="w-full h-10 bg-secondary/80 border border-border/80 rounded-full px-4 pl-10 pr-8 text-sm focus:outline-none text-foreground"
+                  className="w-full h-10 bg-white/[0.06] border border-white/10 rounded-lg px-4 pl-10 pr-8 text-base sm:text-sm focus:outline-none focus:border-primary text-foreground"
                 />
                 <Search className="absolute left-3.5 top-3 w-4 h-4 text-muted-foreground pointer-events-none" />
                 {isSearching && (
@@ -536,10 +539,10 @@ export function Navbar() {
                   setIsMobileMenuOpen(false);
                   setIsDonationModalOpen(true);
                 }}
-                className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-pink-300 bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/35 flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all active:scale-95"
+                className="w-full px-3 py-2.5 rounded-lg text-xs font-semibold text-white/90 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
-                <Heart className="w-4 h-4 text-pink-400 fill-pink-400/40 animate-pulse" />
-                <span>Support AniVerse (Keep Ad-Free)</span>
+                <Heart className="w-4 h-4 text-primary" />
+                <span>Support AniVerse</span>
               </button>
 
               {!isInstalled && !tvMode && (

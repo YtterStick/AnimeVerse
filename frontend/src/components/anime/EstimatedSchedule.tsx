@@ -96,7 +96,7 @@ export function EstimatedSchedule() {
         </div>
 
         {/* Segmented Weekday Tabs */}
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-white/[0.04] border border-white/[0.08] overflow-x-auto hide-scrollbar max-w-full">
+        <div className="grid grid-cols-7 w-full md:w-auto md:inline-flex items-center gap-1 p-1 rounded-lg bg-white/[0.04] border border-white/[0.08]">
           {DAYS.map((day) => {
             const isSelected = day.id === selectedDay;
             const isToday = day.id === todayId;
@@ -106,7 +106,7 @@ export function EstimatedSchedule() {
                 key={day.id}
                 type="button"
                 onClick={() => setSelectedDay(day.id)}
-                className={`relative px-3 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer select-none shrink-0 flex items-center gap-1.5 ${
+                className={`relative px-1.5 sm:px-3.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer select-none flex items-center justify-center gap-1 ${
                   isSelected
                     ? "bg-white text-black font-bold"
                     : "text-muted-foreground hover:text-white hover:bg-white/[0.06]"

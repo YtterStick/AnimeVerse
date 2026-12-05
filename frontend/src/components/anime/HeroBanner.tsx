@@ -116,7 +116,7 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   };
 
   return (
-    <div className="relative w-full min-h-[500px] md:min-h-[540px] lg:min-h-[580px] bg-[#0a0a0d] overflow-hidden border-b border-white/[0.06] group">
+    <div className="relative w-full min-h-[390px] sm:min-h-[450px] md:min-h-[540px] lg:min-h-[580px] bg-[#0a0a0d] overflow-hidden border-b border-white/[0.06] group">
       {/* Atmospheric darkened key visual backdrop */}
       <div className="absolute inset-0">
         <img
@@ -147,7 +147,7 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
       </button>
 
       {/* Split Editorial Content Container */}
-      <div className="relative z-20 max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 w-full pt-24 pb-14 md:pt-28 md:pb-16 flex items-end md:items-center justify-between gap-8 lg:gap-12 min-h-[500px] md:min-h-[540px] lg:min-h-[580px]">
+      <div className="relative z-20 max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 w-full pt-20 pb-12 sm:pt-24 sm:pb-14 md:pt-28 md:pb-16 flex items-end md:items-center justify-between gap-8 lg:gap-12 min-h-[390px] sm:min-h-[450px] md:min-h-[540px] lg:min-h-[580px]">
         <div className="flex-1 min-w-0 space-y-4">
           {/* Clean Inline Metadata Line */}
           <div
