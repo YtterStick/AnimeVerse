@@ -401,13 +401,14 @@ export function VideoPlayer({
   const [brightness, setBrightness] = useState(1);
   const [gestureHud, setGestureHud] = useState<{
     text: string;
-    kind: "seek" | "brightness" | "volume";
+    kind: "seek" | "brightness" | "volume" | "fit";
   } | null>(null);
 
   const unlockTimerRef = useRef<number | null>(null);
   const hudTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ time: number; side: "left" | "right" | "center" } | null>(null);
   const pinchStartDistanceRef = useRef<number | null>(null);
+  const pinchActionRef = useRef<"contain" | "cover" | null>(null);
   const swipeRef = useRef<{
     startX: number;
     startY: number;
@@ -437,7 +438,7 @@ export function VideoPlayer({
   }, []);
 
   const showHud = useCallback(
-    (text: string, kind: "seek" | "brightness" | "volume") => {
+    (text: string, kind: "seek" | "brightness" | "volume" | "fit") => {
       setGestureHud({ text, kind });
       if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
       hudTimerRef.current = window.setTimeout(() => {
@@ -500,12 +501,13 @@ export function VideoPlayer({
     const target = e.target as HTMLElement | null;
     if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
 
-    if (isNativeApp && isFullscreen && e.touches.length === 2) {
+    if (isNativeApp && e.touches.length === 2) {
       const [first, second] = [e.touches[0], e.touches[1]];
       pinchStartDistanceRef.current = Math.hypot(
         first.clientX - second.clientX,
         first.clientY - second.clientY
       );
+      pinchActionRef.current = null;
       swipeRef.current = null;
       return;
     }
@@ -528,7 +530,6 @@ export function VideoPlayer({
     if (isLocked) return;
     if (
       isNativeApp &&
-      isFullscreen &&
       e.touches.length === 2 &&
       pinchStartDistanceRef.current !== null
     ) {
@@ -538,8 +539,17 @@ export function VideoPlayer({
         first.clientY - second.clientY
       );
       const initialDistance = pinchStartDistanceRef.current;
-      if (distance > initialDistance * 1.08) setVideoFit("cover");
-      else if (distance < initialDistance * 0.92) setVideoFit("contain");
+      const nextFit =
+        distance > initialDistance * 1.08
+          ? "cover"
+          : isFullscreen && distance < initialDistance * 0.92
+            ? "contain"
+            : null;
+      if (nextFit && pinchActionRef.current !== nextFit) {
+        pinchActionRef.current = nextFit;
+        if (isFullscreen || nextFit === "cover") setVideoFit(nextFit);
+        showHud(nextFit === "cover" ? "Fill screen" : "Fit video", "fit");
+      }
       if (e.cancelable) e.preventDefault();
       return;
     }
@@ -569,9 +579,20 @@ export function VideoPlayer({
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     if (pinchStartDistanceRef.current !== null) {
+      const pinchAction = pinchActionRef.current;
       pinchStartDistanceRef.current = null;
+      pinchActionRef.current = null;
       swipeRef.current = null;
       lastTapRef.current = null;
+      if (isNativeApp && !isFullscreen && pinchAction === "cover") {
+        setVideoFit("cover");
+        const player = playerRef.current;
+        if (typeof player?.enterFullscreen === "function") {
+          void player.enterFullscreen("prefer-media", e.nativeEvent).catch((error: unknown) => {
+            console.error("Could not enter fullscreen from the pinch gesture.", error);
+          });
+        }
+      }
       return;
     }
     if (isLocked) return;
@@ -1189,6 +1210,10 @@ export function VideoPlayer({
           <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-2 rounded-lg bg-black/80 border border-white/15 px-3.5 py-2 text-xs font-bold text-white shadow-lg">
             {gestureHud.kind === "brightness" && <Sun className="w-4 h-4 text-amber-300" />}
             {gestureHud.kind === "volume" && <Volume2 className="w-4 h-4 text-primary" />}
+            {gestureHud.kind === "fit" &&
+              (gestureHud.text === "Fill screen"
+                ? <Expand className="w-4 h-4 text-primary" />
+                : <Shrink className="w-4 h-4 text-primary" />)}
             <span className="tabular-nums">{gestureHud.text}</span>
           </div>
         )}

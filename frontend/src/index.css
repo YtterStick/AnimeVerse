@@ -284,11 +284,19 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 [data-native-app="true"] .vds-video-layout[data-sm] .vds-controls .vds-play-button {
+  --video-sm-play-button-size: 40px;
   transform: none !important;
-  margin-bottom: 0 !important;
+  margin: 0 !important;
+  align-self: center;
 }
 
-[data-native-app="true"] [data-media-player][data-fullscreen] video {
+[data-native-app="true"] .vds-video-layout[data-sm] .vds-controls-group[data-layout="mobile"] .vds-button {
+  transform: none !important;
+  margin-block: 0 !important;
+  align-self: center;
+}
+
+[data-native-app="true"] [data-media-player] video {
   touch-action: none !important;
 }
 
