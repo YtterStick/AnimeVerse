@@ -40,3 +40,23 @@ createRoot(rootElement).render(
     </AuthProvider>
   </StrictMode>
 );
+
+const bootSplash = document.getElementById("av-boot");
+if (bootSplash) {
+  const isStandalone =
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  let alreadyBooted = false;
+  try {
+    alreadyBooted = sessionStorage.getItem("aniverse:booted") === "1";
+    sessionStorage.setItem("aniverse:booted", "1");
+  } catch {
+    // Ignore storage errors
+  }
+  const holdMs = isStandalone && !alreadyBooted ? 650 : 0;
+  window.setTimeout(() => {
+    bootSplash.style.opacity = "0";
+    bootSplash.style.pointerEvents = "none";
+    window.setTimeout(() => bootSplash.remove(), 280);
+  }, holdMs);
+}

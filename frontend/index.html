@@ -58,6 +58,7 @@
       #av-boot {
         position: fixed;
         inset: 0;
+        z-index: 9999;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -66,6 +67,7 @@
         color: #f7f7f8;
         font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
         gap: 18px;
+        transition: opacity 0.26s ease;
       }
       @keyframes avMarkIn {
         0% { opacity: 0; transform: scale(0.84) translateY(8px); }
@@ -120,37 +122,36 @@
     </style>
   </head>
   <body>
-    <div id="root">
-      <div id="av-boot" aria-label="Loading AniVerse">
-        <svg class="av-boot-mark" width="64" height="64" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="boot-g" x1="8" y1="42" x2="40" y2="6" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stop-color="#dc2626"/>
-              <stop offset="0.55" stop-color="#eb3444"/>
-              <stop offset="1" stop-color="#fb7185"/>
-            </linearGradient>
-            <linearGradient id="boot-o" x1="2" y1="30" x2="46" y2="22" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stop-color="#fb7185" stop-opacity="0.25"/>
-              <stop offset="0.5" stop-color="#fde68a"/>
-              <stop offset="1" stop-color="#eb3444" stop-opacity="0.3"/>
-            </linearGradient>
-          </defs>
-          <path d="M3.5 36.5C2 31.5 12 24.5 25 22C35 20 43.5 21 45 23" stroke="url(#boot-o)" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
-          <path d="M24 5L41.5 42H33.2L24 21.5L14.8 42H6.5L24 5Z" fill="url(#boot-g)"/>
-          <path d="M21.2 27.4L28.8 31.6L21.2 35.8V27.4Z" fill="#fff"/>
-          <path class="av-boot-orbit" d="M45 23C46.5 28 37 35 24 38.8C13 41.5 4.8 40 3.5 36.5" stroke="url(#boot-o)" stroke-width="2.2" stroke-linecap="round"/>
-          <path class="av-boot-sparkle" d="M39.5 2.5C39.9 6.2 41 7.3 44.5 7.7C41 8.1 39.9 9.2 39.5 12.9C39.1 9.2 38 8.1 34.5 7.7C38 7.3 39.1 6.2 39.5 2.5Z" fill="#fff7ed"/>
-        </svg>
-        <div class="av-boot-wordmark">
-          <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">
-            Ani<span style="color:#eb3444;">Verse</span>
-          </div>
-          <div style="margin-top:6px;font-size:10px;font-weight:700;letter-spacing:0.42em;color:rgba(255,255,255,0.45);">
-            アニバース
-          </div>
+    <div id="root"></div>
+    <div id="av-boot" aria-label="Loading AniVerse">
+      <svg class="av-boot-mark" width="64" height="64" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="boot-g" x1="8" y1="42" x2="40" y2="6" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#dc2626"/>
+            <stop offset="0.55" stop-color="#eb3444"/>
+            <stop offset="1" stop-color="#fb7185"/>
+          </linearGradient>
+          <linearGradient id="boot-o" x1="2" y1="30" x2="46" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fb7185" stop-opacity="0.25"/>
+            <stop offset="0.5" stop-color="#fde68a"/>
+            <stop offset="1" stop-color="#eb3444" stop-opacity="0.3"/>
+          </linearGradient>
+        </defs>
+        <path d="M3.5 36.5C2 31.5 12 24.5 25 22C35 20 43.5 21 45 23" stroke="url(#boot-o)" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+        <path d="M24 5L41.5 42H33.2L24 21.5L14.8 42H6.5L24 5Z" fill="url(#boot-g)"/>
+        <path d="M21.2 27.4L28.8 31.6L21.2 35.8V27.4Z" fill="#fff"/>
+        <path class="av-boot-orbit" d="M45 23C46.5 28 37 35 24 38.8C13 41.5 4.8 40 3.5 36.5" stroke="url(#boot-o)" stroke-width="2.2" stroke-linecap="round"/>
+        <path class="av-boot-sparkle" d="M39.5 2.5C39.9 6.2 41 7.3 44.5 7.7C41 8.1 39.9 9.2 39.5 12.9C39.1 9.2 38 8.1 34.5 7.7C38 7.3 39.1 6.2 39.5 2.5Z" fill="#fff7ed"/>
+      </svg>
+      <div class="av-boot-wordmark">
+        <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">
+          Ani<span style="color:#eb3444;">Verse</span>
         </div>
-        <div class="av-boot-track"><div class="av-boot-fill"></div></div>
+        <div style="margin-top:6px;font-size:10px;font-weight:700;letter-spacing:0.42em;color:rgba(255,255,255,0.45);">
+          アニバース
+        </div>
       </div>
+      <div class="av-boot-track"><div class="av-boot-fill"></div></div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
