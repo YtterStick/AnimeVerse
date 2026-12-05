@@ -2,14 +2,14 @@
   "id": "/?app=aniverse-v2",
   "name": "AniVerse",
   "short_name": "AniVerse",
-  "description": "Stream anime in HD with SUB & DUB, smart Skip Intro, synchronized watch history, and TV Mode.",
+  "description": "Stream anime in HD with SUB & DUB, smart Skip Intro, and synchronized watch history.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
-  "background_color": "#0b0b10",
-  "theme_color": "#0b0b10",
+  "background_color": "#0a0a0d",
+  "theme_color": "#0a0a0d",
   "categories": ["entertainment", "video"],
   "icons": [
     {

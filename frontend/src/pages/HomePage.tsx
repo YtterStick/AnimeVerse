@@ -41,7 +41,7 @@ export function HomePage() {
   const [dismissedAnimeIds, setDismissedAnimeIds] = useState<Set<number>>(() => new Set());
 
   useEffect(() => {
-    document.title = "AniVerse — Watch Anime Free in HD";
+    document.title = "AniVerse";
     setLocalHistory(getRecentLocalHistory());
   }, []);
 
