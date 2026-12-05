@@ -255,7 +255,7 @@ export function Navbar() {
             <Link to="/" className="flex items-center gap-2 group" aria-label="AniVerse home">
               <Logo size={tvMode ? 40 : 38} />
               {tvMode && (
-                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-primary/15 text-primary border border-primary/35">
                   TV
                 </span>
               )}
@@ -366,7 +366,7 @@ export function Navbar() {
                   onFocus={() => {
                     if (searchQuery.trim().length >= 2) setShowDropdown(true);
                   }}
-                  className={`w-full bg-secondary/80 border border-border/80 rounded-full px-4 pl-10 text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground ${
+                  className={`w-full bg-white/[0.06] border border-white/10 rounded-lg px-4 pl-10 text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors text-foreground placeholder:text-muted-foreground/75 ${
                     tvMode ? "h-10 pr-10" : "h-9 pr-16"
                   }`}
                 />

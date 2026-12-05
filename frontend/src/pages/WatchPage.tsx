@@ -706,7 +706,7 @@ export function WatchPage() {
         className="pointer-events-none fixed inset-x-0 top-12 h-[420px] -z-10"
         style={{
           background:
-            "radial-gradient(ellipse 70% 55% at 50% 25%, hsl(262 70% 30% / 0.14), transparent 72%)",
+            "radial-gradient(ellipse 70% 55% at 50% 25%, hsl(355 75% 32% / 0.14), transparent 72%)",
         }}
       />
 
@@ -925,14 +925,14 @@ export function WatchPage() {
               <button
                 type="button"
                 onClick={toggleTvMode}
-                className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-semibold cursor-pointer select-none transition-all ${
+                className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-semibold cursor-pointer select-none transition-colors ${
                   tvMode
-                    ? "bg-purple-500/20 hover:bg-purple-500/30 border-purple-500/50 text-purple-200 shadow-sm shadow-purple-500/20"
+                    ? "bg-primary/20 hover:bg-primary/30 border-primary/50 text-white"
                     : "bg-secondary/50 hover:bg-secondary/80 border-border/40 text-muted-foreground hover:text-white"
                 }`}
                 title={tvMode ? "TV Mode is Active (Cinema layout). Click to switch to Standard layout." : "Switch to TV Cinema Mode"}
               >
-                <Tv className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-purple-400" />
+                <Tv className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${tvMode ? "text-primary" : "text-muted-foreground"}`} />
                 <span>{tvMode ? "TV Mode (ON)" : "TV Mode"}</span>
               </button>
             </div>
@@ -948,16 +948,16 @@ export function WatchPage() {
 
           {/* TV Mode Episode Shelf (Cinema Carousel) */}
           {tvMode && (
-            <div className="rounded-2xl border border-purple-500/30 bg-[#111118]/95 shadow-xl p-4 sm:p-5 space-y-3.5 animate-in fade-in duration-200">
+            <div className="rounded-xl border border-primary/30 bg-[#111116] shadow-xl p-4 sm:p-5 space-y-3.5 animate-in fade-in duration-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-border/30">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
+                  <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/35 flex items-center justify-center text-primary">
                     <Tv className="w-4 h-4" />
                   </div>
                   <div>
                     <h3 className="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
                       Episode Shelf
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-300 uppercase tracking-wider">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/15 border border-primary/35 text-primary uppercase tracking-wider tabular-nums">
                         TV Mode ({episodes.length})
                       </span>
                     </h3>
@@ -976,9 +976,9 @@ export function WatchPage() {
                           key={idx}
                           type="button"
                           onClick={() => setActiveRangeIndex(idx)}
-                          className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer shrink-0 border ${
+                          className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0 border tabular-nums ${
                             idx === activeRangeIndex
-                              ? "bg-purple-600 text-white border-purple-500 shadow-md shadow-purple-600/30"
+                              ? "bg-primary text-white border-primary"
                               : "bg-secondary/60 text-muted-foreground border-border/40 hover:text-white hover:bg-secondary"
                           }`}
                         >
@@ -995,7 +995,7 @@ export function WatchPage() {
                       size="sm"
                       variant="secondary"
                       onClick={() => scrollTvCarousel("left")}
-                      className="h-8 w-8 p-0 rounded-lg border border-border/50 text-white hover:bg-purple-500/20 cursor-pointer"
+                      className="h-8 w-8 p-0 rounded-lg border border-border/50 text-white hover:bg-primary/20 cursor-pointer"
                       title="Scroll previous episodes"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -1005,7 +1005,7 @@ export function WatchPage() {
                       size="sm"
                       variant="secondary"
                       onClick={() => scrollTvCarousel("right")}
-                      className="h-8 w-8 p-0 rounded-lg border border-border/50 text-white hover:bg-purple-500/20 cursor-pointer"
+                      className="h-8 w-8 p-0 rounded-lg border border-border/50 text-white hover:bg-primary/20 cursor-pointer"
                       title="Scroll next episodes"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -1037,18 +1037,18 @@ export function WatchPage() {
                       ref={isActive ? activeEpisodeRef : null}
                       type="button"
                       onClick={() => navigate(`/watch/${animeId}/${ep.episode_number}`)}
-                      className={`group relative flex flex-col justify-between shrink-0 w-48 sm:w-56 p-3.5 sm:p-4 rounded-2xl border text-left transition-all duration-200 cursor-pointer focus-visible:scale-[1.03] ${
+                      className={`group relative flex flex-col justify-between shrink-0 w-48 sm:w-56 p-3.5 sm:p-4 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                         isActive
-                          ? "bg-purple-600/25 border-purple-400 shadow-xl shadow-purple-500/25 ring-2 ring-purple-500 scale-[1.02]"
-                          : "bg-secondary/40 border-border/50 hover:bg-secondary/70 hover:border-purple-400/50 hover:scale-[1.01]"
+                          ? "bg-primary/20 border-primary shadow-md"
+                          : "bg-secondary/40 border-border/50 hover:bg-secondary/70 hover:border-primary/50"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-1.5">
                         <span
-                          className={`text-xs sm:text-sm font-black px-2 py-0.5 rounded-lg ${
+                          className={`text-xs sm:text-sm font-black px-2 py-0.5 rounded tabular-nums ${
                             isActive
-                              ? "bg-purple-500 text-white"
-                              : "bg-secondary/80 text-white/90 group-hover:bg-purple-500/30 group-hover:text-purple-200"
+                              ? "bg-primary text-white"
+                              : "bg-secondary/80 text-white/90 group-hover:bg-primary/20 group-hover:text-white"
                           }`}
                         >
                           EP {ep.episode_number}
@@ -1084,18 +1084,18 @@ export function WatchPage() {
 
         {/* Under-Player Ad-Free Support Banner (kept hidden in TV Mode for distraction-free cinema view) */}
         {!tvMode && (
-          <div className="relative overflow-hidden rounded-2xl border border-pink-500/30 bg-gradient-to-r from-pink-500/10 via-purple-500/5 to-amber-500/10 p-3.5 sm:p-4 shadow-lg backdrop-blur-md">
+          <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#121217] p-3.5 sm:p-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pink-500/20 to-purple-500/20 border border-pink-500/30 flex items-center justify-center shadow-md shrink-0">
-                  <Heart className="w-5 h-5 text-pink-400 fill-pink-400/30 animate-pulse" />
+                <div className="w-9 h-9 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
+                  <Heart className="w-4 h-4 text-primary fill-primary/30" />
                 </div>
                 <div className="space-y-0.5 min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-white leading-tight">
                     Enjoying AniVerse ad-free and without pop-ups?
                   </p>
                   <p className="text-[11px] sm:text-xs text-muted-foreground leading-snug">
-                    Help keep our servers fast and free by buying us a coffee ☕
+                    Help keep our servers fast and free by buying us a coffee.
                   </p>
                 </div>
               </div>
@@ -1103,7 +1103,7 @@ export function WatchPage() {
               <button
                 type="button"
                 onClick={() => setIsDonationOpen(true)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:from-pink-600 hover:to-amber-600 shadow-md shadow-pink-500/20 hover:shadow-pink-500/30 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold text-black bg-white hover:bg-neutral-200 transition-colors duration-150 cursor-pointer shrink-0"
               >
                 <Coffee className="w-3.5 h-3.5" />
                 <span>Support Now</span>
@@ -1116,7 +1116,7 @@ export function WatchPage() {
       {/* Right Column: Self-contained Episode List Card (Standard layout only) */}
       {!tvMode && (
         <div className="lg:col-span-4 xl:col-span-4 2xl:col-span-3 min-w-0">
-        <div className="rounded-2xl border border-border/40 bg-card/40 backdrop-blur-md shadow-xl flex flex-col overflow-hidden h-[280px] sm:h-[340px] lg:h-[620px] 2xl:h-[680px]">
+        <div className="rounded-xl border border-white/10 bg-[#111116] shadow-lg flex flex-col overflow-hidden h-[280px] sm:h-[340px] lg:h-[620px] 2xl:h-[680px]">
           {/* Card Header */}
           <div className="p-3 sm:p-3.5 flex items-center justify-between border-b border-border/40 bg-card/60 select-none shrink-0 gap-2">
             <div className="flex items-center gap-2 min-w-0">

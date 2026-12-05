@@ -29,14 +29,14 @@ export function LogoMark({ size = 36, className = "" }: LogoMarkProps) {
     >
       <defs>
         <linearGradient id={grad} x1="8" y1="42" x2="40" y2="6" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#7c3aed" />
-          <stop offset="0.55" stopColor="#a855f7" />
-          <stop offset="1" stopColor="#ec4899" />
+          <stop offset="0" stopColor="#dc2626" />
+          <stop offset="0.55" stopColor="#eb3444" />
+          <stop offset="1" stopColor="#fb7185" />
         </linearGradient>
         <linearGradient id={orbit} x1="2" y1="30" x2="46" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ec4899" stopOpacity="0.15" />
-          <stop offset="0.5" stopColor="#f0abfc" />
-          <stop offset="1" stopColor="#8b5cf6" stopOpacity="0.2" />
+          <stop offset="0" stopColor="#fb7185" stopOpacity="0.15" />
+          <stop offset="0.5" stopColor="#fde68a" />
+          <stop offset="1" stopColor="#eb3444" stopOpacity="0.2" />
         </linearGradient>
         <filter id={glow} x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="1.6" result="b" />
@@ -77,9 +77,9 @@ export function LogoMark({ size = 36, className = "" }: LogoMarkProps) {
       {/* Sparkle */}
       <path
         d="M39.5 2.5C39.9 6.2 41 7.3 44.5 7.7C41 8.1 39.9 9.2 39.5 12.9C39.1 9.2 38 8.1 34.5 7.7C38 7.3 39.1 6.2 39.5 2.5Z"
-        fill="#fdf4ff"
+        fill="#fff7ed"
       />
-      <circle cx="44.5" cy="14" r="1.1" fill="#f9a8d4" />
+      <circle cx="44.5" cy="14" r="1.1" fill="#fda4af" />
     </svg>
   );
 }
@@ -103,12 +103,12 @@ export function Logo({ size = 36, showTagline = true, className = "" }: LogoProp
     <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <LogoMark
         size={size}
-        className="shrink-0 drop-shadow-[0_0_10px_rgba(168,85,247,0.35)] transition-transform duration-500 group-hover:rotate-[-8deg] group-hover:scale-105"
+        className="shrink-0 drop-shadow-[0_0_8px_rgba(235,52,68,0.3)] transition-transform duration-300 group-hover:scale-105"
       />
       <span className="flex flex-col leading-none">
         <span className="text-xl font-black tracking-tight text-white">
           Ani
-          <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">
+          <span className="text-primary">
             Verse
           </span>
         </span>

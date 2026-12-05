@@ -2,33 +2,33 @@
 
 /* ============================================
    AniVerse Design System
-   Premium dark theme with purple/pink accents
+   Cinema obsidian ink with vermilion & warm gold accents
    ============================================ */
 
 @theme inline {
-  --color-background: hsl(240 10% 3.9%);
-  --color-foreground: hsl(0 0% 98%);
-  --color-card: hsl(240 6% 10%);
-  --color-card-foreground: hsl(0 0% 98%);
-  --color-popover: hsl(240 6% 10%);
-  --color-popover-foreground: hsl(0 0% 98%);
-  --color-primary: hsl(262 83% 58%);
+  --color-background: hsl(240 12% 4.2%);
+  --color-foreground: hsl(0 0% 97%);
+  --color-card: hsl(240 10% 7.2%);
+  --color-card-foreground: hsl(0 0% 97%);
+  --color-popover: hsl(240 10% 7.2%);
+  --color-popover-foreground: hsl(0 0% 97%);
+  --color-primary: hsl(355 82% 56%);
   --color-primary-foreground: hsl(0 0% 100%);
-  --color-secondary: hsl(240 5% 15%);
-  --color-secondary-foreground: hsl(0 0% 98%);
-  --color-accent: hsl(330 81% 60%);
-  --color-accent-foreground: hsl(0 0% 100%);
-  --color-muted: hsl(240 5% 18%);
-  --color-muted-foreground: hsl(240 4% 46%);
-  --color-destructive: hsl(0 63% 31%);
+  --color-secondary: hsl(240 7% 13%);
+  --color-secondary-foreground: hsl(0 0% 96%);
+  --color-accent: hsl(38 92% 52%);
+  --color-accent-foreground: hsl(0 0% 10%);
+  --color-muted: hsl(240 7% 16%);
+  --color-muted-foreground: hsl(240 5% 62%);
+  --color-destructive: hsl(0 68% 42%);
   --color-destructive-foreground: hsl(0 0% 98%);
-  --color-border: hsl(240 4% 16%);
-  --color-input: hsl(240 4% 16%);
-  --color-ring: hsl(262 83% 58%);
-  --color-primary-glow: hsl(262 83% 58% / 0.3);
-  --color-accent-glow: hsl(330 81% 60% / 0.3);
-  --color-surface: hsl(240 6% 7%);
-  --radius: 0.75rem;
+  --color-border: hsl(240 6% 15%);
+  --color-input: hsl(240 6% 15%);
+  --color-ring: hsl(355 82% 56%);
+  --color-primary-glow: hsl(355 82% 56% / 0.28);
+  --color-accent-glow: hsl(38 92% 52% / 0.24);
+  --color-surface: hsl(240 10% 6%);
+  --radius: 0.5rem;
   --font-sans: "Inter", "Noto Sans JP", system-ui, -apple-system, sans-serif;
   --font-display: "Plus Jakarta Sans", "Noto Sans JP", "Inter", system-ui, -apple-system, sans-serif;
 
@@ -52,9 +52,9 @@ html.tv-mode a:focus-visible,
 html.tv-mode input:focus-visible,
 html.tv-mode select:focus-visible,
 html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
-  outline: 3px solid #9333ea !important;
+  outline: 3px solid #eb3444 !important;
   outline-offset: 3px !important;
-  box-shadow: 0 0 22px rgba(147, 51, 234, 0.55) !important;
+  box-shadow: 0 0 18px rgba(235, 52, 68, 0.45) !important;
 }
 
 /* ============================================

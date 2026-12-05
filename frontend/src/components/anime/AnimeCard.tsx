@@ -24,7 +24,7 @@ export function AnimeCard({ anime }: AnimeCardProps) {
   return (
     <Link
       to={`/anime/${anime.mal_id}`}
-      className="group relative flex flex-col w-full bg-card rounded-xl overflow-hidden shadow-md card-hover border border-border/40"
+      className="group relative flex flex-col w-full bg-card rounded-lg overflow-hidden shadow-sm card-hover border border-white/[0.07] hover:border-white/20"
     >
       {/* Poster Image Container */}
       <div className="aspect-[2/3] w-full relative overflow-hidden bg-muted">
@@ -54,8 +54,8 @@ export function AnimeCard({ anime }: AnimeCardProps) {
             </span>
           )}
           {score !== null && score > 0 ? (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold tabular-nums flex items-center gap-1 bg-primary text-white border border-primary/25 shadow-sm">
-              <Star className="w-3 h-3 fill-white" />
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold tabular-nums flex items-center gap-1 bg-black/80 text-amber-400 border border-white/10 shadow-sm">
+              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
               {formatScore(score)}
             </span>
           ) : isUpcoming ? (
