@@ -29,6 +29,8 @@
   --color-accent-glow: hsl(330 81% 60% / 0.3);
   --color-surface: hsl(240 6% 7%);
   --radius: 0.75rem;
+  --font-sans: "Inter", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Noto Sans JP", "Inter", system-ui, -apple-system, sans-serif;
 
   /* Animations */
   --animate-shimmer: shimmer 2s linear infinite;
@@ -70,7 +72,13 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: "Inter", "Geist Sans", system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 
   /* Custom scrollbar */
@@ -143,17 +151,17 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
    ============================================ */
 
 @utility glass {
-  background: hsl(240 6% 10% / 0.7);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid hsl(240 4% 16% / 0.5);
+  background: hsl(240 6% 10% / 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid hsl(240 4% 16% / 0.55);
 }
 
 @utility glass-heavy {
-  background: hsl(240 6% 10% / 0.85);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
-  border: 1px solid hsl(240 4% 16% / 0.5);
+  background: hsl(240 6% 8% / 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid hsl(240 4% 16% / 0.6);
 }
 
 @utility gradient-text {
@@ -169,11 +177,16 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 @utility card-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.22s ease;
 
   &:hover {
-    transform: translateY(-4px) scale(1.02);
-    box-shadow: 0 20px 40px hsl(262 83% 58% / 0.15), 0 0 0 1px hsl(262 83% 58% / 0.2);
+    transform: translateY(-3px);
+  }
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .card-hover:hover {
+    transform: none;
   }
 }
 
