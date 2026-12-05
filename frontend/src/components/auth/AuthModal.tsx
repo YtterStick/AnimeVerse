@@ -6,14 +6,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Film,
   AlertTriangle,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   ChevronDown,
   Mail,
 } from "lucide-react";
+import { LogoMark } from "@/components/shared/Logo";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -109,16 +108,14 @@ export function AuthModal({ isOpen, onClose, defaultTab = "signin" }: AuthModalP
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[430px] bg-card border border-border/80 text-foreground p-6 rounded-2xl shadow-2xl">
-        <DialogHeader className="flex flex-col items-center text-center space-y-2">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center shadow-md">
-            <Film className="w-5 h-5 text-white" />
-          </div>
-          <DialogTitle className="text-xl font-bold tracking-tight text-white">
-            Welcome to AniVerse
+      <DialogContent className="sm:max-w-[400px] bg-[#111116] border border-white/10 text-foreground p-6 rounded-xl shadow-2xl">
+        <DialogHeader className="flex flex-col items-center text-center space-y-2.5">
+          <LogoMark size={38} />
+          <DialogTitle className="text-lg font-bold tracking-tight text-white">
+            Sign in to AniVerse
           </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
-            Sign in to sync your watch history, comments, and watchlist across devices.
+          <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+            Sync your watch history, comments, and watchlist across devices.
           </DialogDescription>
         </DialogHeader>
 
@@ -160,27 +157,17 @@ export function AuthModal({ isOpen, onClose, defaultTab = "signin" }: AuthModalP
               </div>
             )}
 
-            {/* Primary & Recommended: Continue with Google */}
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-primary">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Recommended • Instant &amp; No Email Wait
-                </span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30">
-                  1-Click
-                </span>
-              </div>
-
+            {/* Primary: Continue with Google */}
+            <div className="space-y-2.5">
               <Button
                 type="button"
                 variant="outline"
                 disabled={loading || googleLoading}
                 onClick={handleGoogleSignIn}
-                className="w-full h-11 bg-white hover:bg-slate-100 text-slate-900 border border-slate-200 font-semibold rounded-xl shadow-md transition-all flex items-center justify-center gap-3 cursor-pointer select-none"
+                className="w-full h-11 bg-white hover:bg-neutral-200 text-neutral-900 border-0 font-semibold rounded-lg transition-colors flex items-center justify-center gap-3 cursor-pointer select-none"
               >
                 {googleLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
+                  <Loader2 className="w-4 h-4 animate-spin text-neutral-700" />
                 ) : (
                   <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path
@@ -201,18 +188,18 @@ export function AuthModal({ isOpen, onClose, defaultTab = "signin" }: AuthModalP
                     />
                   </svg>
                 )}
-                <span className="text-xs sm:text-sm font-semibold text-slate-800">
+                <span className="text-xs sm:text-sm font-semibold text-neutral-900">
                   {googleLoading ? "Connecting to Google..." : "Continue with Google"}
                 </span>
               </Button>
 
-              <p className="text-[11px] text-muted-foreground/85 text-center leading-snug">
-                Your Gmail name &amp; photo stay private — you get a random anime profile you can customize anytime.
+              <p className="text-[11px] text-muted-foreground/80 text-center leading-snug">
+                Your Gmail name &amp; photo stay private — you get a customizable anime profile.
               </p>
             </div>
 
             {/* Secondary Collapsible Email & Password Section */}
-            <div className="pt-1">
+            <div className="pt-2 border-t border-white/[0.07]">
               <button
                 type="button"
                 onClick={() => setShowEmailForm((prev) => !prev)}
