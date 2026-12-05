@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart } from "lucide-react";
+import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Download } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
 import { DonationModal } from "@/components/shared/DonationModal";
@@ -21,6 +21,16 @@ export function Footer() {
               <p className="text-xs sm:text-sm leading-relaxed text-muted-foreground/90">
                 Explore, stream, and track your favorite anime with fast playback, multi-server fallback, and synchronized cross-device watch history.
               </p>
+              {!((window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) && (
+                <a
+                  href="/downloads/AniVerse.apk"
+                  download="AniVerse.apk"
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5 text-primary" />
+                  <span>Download Android App (APK)</span>
+                </a>
+              )}
             </div>
 
             {/* Navigation Column - with icons for all links */}
@@ -109,13 +119,13 @@ export function Footer() {
               </ul>
             </div>
 
-            {/* Single Unified Support Column (No redundancy) */}
+            {/* Support Column */}
             <div>
               <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3.5 flex items-center gap-1.5">
-                <Heart className="w-3.5 h-3.5 text-pink-400 fill-pink-400/30" />
+                <Heart className="w-3.5 h-3.5 text-primary" />
                 <span>Support AniVerse</span>
               </h3>
-              <div className="bg-card/60 border border-border/60 rounded-xl p-3.5 space-y-2.5 backdrop-blur-sm">
+              <div className="bg-card/80 border border-white/10 rounded-lg p-3.5 space-y-2.5">
                 <p className="text-xs text-muted-foreground leading-snug">
                   AniVerse is completely free and community driven. Help us cover server hosting &amp; API costs.
                 </p>
@@ -123,9 +133,9 @@ export function Footer() {
                   type="button"
                   size="sm"
                   onClick={() => setIsDonationOpen(true)}
-                  className="w-full text-xs font-bold bg-primary hover:bg-primary/90 text-white cursor-pointer h-8 rounded-lg shadow-sm"
+                  className="w-full text-xs font-bold bg-white hover:bg-neutral-200 text-black cursor-pointer h-8 rounded-md"
                 >
-                  <Heart className="w-3.5 h-3.5 mr-1.5 text-pink-300 fill-pink-300" />
+                  <Heart className="w-3.5 h-3.5 mr-1.5 text-primary fill-primary" />
                   Support AniVerse
                 </Button>
               </div>
@@ -133,11 +143,11 @@ export function Footer() {
           </div>
 
           {/* Bottom Copyright Bar */}
-          <div className="mt-10 pt-6 border-t border-border/20 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-muted-foreground/80">
+          <div className="mt-10 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-muted-foreground/80">
             <p>&copy; {new Date().getFullYear()} AniVerse. All rights reserved.</p>
             <p className="flex items-center gap-1">
               <span>Crafted for Anime Fans worldwide</span>
-              <span className="text-pink-400">♥</span>
+              <span className="text-primary">♥</span>
             </p>
           </div>
         </div>

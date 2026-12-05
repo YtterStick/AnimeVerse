@@ -11,7 +11,6 @@ import { useLayout } from "@/contexts/LayoutContext";
 import { UserMenu } from "../auth/UserMenu";
 import { AuthModal } from "../auth/AuthModal";
 import { DonationModal } from "@/components/shared/DonationModal";
-import { InstallAppModal, usePwaInstall } from "@/components/shared/InstallAppModal";
 import { animeApi } from "@/lib/api";
 import type { Anime } from "@/types";
 
@@ -20,7 +19,6 @@ export function Navbar() {
   const { watchlist } = useWatchlist();
   const { formatTitle } = useTitleLanguage();
   const { tvMode } = useLayout();
-  const { canPromptNative, isInstalled, triggerNativeInstall } = usePwaInstall();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
@@ -28,17 +26,7 @@ export function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isDonationModalOpen, setIsDonationModalOpen] = useState(false);
-  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [authDefaultTab, setAuthDefaultTab] = useState<"signin" | "signup">("signin");
-
-  const handleInstallAppClick = async () => {
-    setIsMobileMenuOpen(false);
-    if (canPromptNative) {
-      await triggerNativeInstall();
-      return;
-    }
-    setIsInstallModalOpen(true);
-  };
 
   // Search autocomplete / suggestions state
   const [suggestions, setSuggestions] = useState<Anime[]>([]);
@@ -545,15 +533,16 @@ export function Navbar() {
                 <span>Support AniVerse</span>
               </button>
 
-              {!isInstalled && !tvMode && (
-                <button
-                  type="button"
-                  onClick={handleInstallAppClick}
-                  className="sm:hidden w-full px-3 py-2.5 rounded-xl text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 border border-primary/30 flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all active:scale-95"
+              {!((window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) && (
+                <a
+                  href="/downloads/AniVerse.apk"
+                  download="AniVerse.apk"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="sm:hidden w-full px-3 py-2.5 rounded-lg text-xs font-semibold text-white bg-primary hover:bg-primary/90 flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
-                  <Download className="w-4 h-4 text-primary" />
-                  <span>Install AniVerse App</span>
-                </button>
+                  <Download className="w-4 h-4" />
+                  <span>Download Android App (APK)</span>
+                </a>
               )}
 
               <Link
@@ -607,9 +596,6 @@ export function Navbar() {
 
       {/* Support / Donation Modal overlay */}
       <DonationModal isOpen={isDonationModalOpen} onClose={() => setIsDonationModalOpen(false)} />
-
-      {/* Install App Guide Modal */}
-      <InstallAppModal isOpen={isInstallModalOpen} onClose={() => setIsInstallModalOpen(false)} />
     </>
   );
 }

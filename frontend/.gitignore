@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+*.keystore
+*.jks
+keystore.properties
+android/app/build/
+android/.gradle/
+android/app/src/main/assets/public/
