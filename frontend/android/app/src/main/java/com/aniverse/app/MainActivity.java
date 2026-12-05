@@ -28,11 +28,6 @@ public class MainActivity extends BridgeActivity {
             public void handleOnBackPressed() {
                 WebView wv = getBridge().getWebView();
                 if (isPlayerLocked) {
-                    if (wv != null) {
-                        wv.post(() -> wv.evaluateJavascript(
-                            "window.dispatchEvent(new Event('aniverse:locked-back'));", null
-                        ));
-                    }
                     return;
                 }
 

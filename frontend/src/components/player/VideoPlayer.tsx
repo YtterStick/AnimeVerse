@@ -381,14 +381,12 @@ export function VideoPlayer({
   const [sliderEl, setSliderEl] = useState<HTMLElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
-  const [showUnlockBtn, setShowUnlockBtn] = useState(false);
   const [brightness, setBrightness] = useState(1);
   const [gestureHud, setGestureHud] = useState<{
     text: string;
     kind: "seek" | "brightness" | "volume";
   } | null>(null);
 
-  const unlockTimerRef = useRef<number | null>(null);
   const hudTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ time: number; side: "left" | "right" | "center" } | null>(null);
   const swipeRef = useRef<{
@@ -410,14 +408,6 @@ export function VideoPlayer({
       }
     ).AniVerseNative;
 
-  const flashUnlockHint = useCallback(() => {
-    setShowUnlockBtn(true);
-    if (unlockTimerRef.current) window.clearTimeout(unlockTimerRef.current);
-    unlockTimerRef.current = window.setTimeout(() => {
-      setShowUnlockBtn(false);
-    }, 2800);
-  }, []);
-
   const showHud = useCallback(
     (text: string, kind: "seek" | "brightness" | "volume") => {
       setGestureHud({ text, kind });
@@ -431,28 +421,18 @@ export function VideoPlayer({
 
   useEffect(() => {
     getNativeBridge()?.setPlayerLocked?.(isLocked);
-    if (isLocked) {
-      flashUnlockHint();
-    } else {
-      setShowUnlockBtn(false);
-    }
-  }, [isLocked, flashUnlockHint]);
+  }, [isLocked]);
 
   useEffect(() => {
-    const onLockedBack = () => {
-      flashUnlockHint();
-    };
     const onExitFs = () => {
       playerRef.current?.exitFullscreen?.().catch?.(() => {});
     };
-    window.addEventListener("aniverse:locked-back", onLockedBack);
     window.addEventListener("aniverse:exit-fullscreen", onExitFs);
     return () => {
-      window.removeEventListener("aniverse:locked-back", onLockedBack);
       window.removeEventListener("aniverse:exit-fullscreen", onExitFs);
       getNativeBridge()?.exitFullscreenPortrait?.();
     };
-  }, [flashUnlockHint]);
+  }, []);
 
   const handleFullscreenChange = useCallback((fs: boolean) => {
     setIsFullscreen(fs);
@@ -1120,24 +1100,16 @@ export function VideoPlayer({
 
         {/* Bilibili-style Screen Lock Shield & Floating Unlock Pill */}
         {isLocked && (
-          <div
-            className="absolute inset-0 z-40"
-            onClick={flashUnlockHint}
-            onTouchStart={flashUnlockHint}
-          >
-            {showUnlockBtn && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsLocked(false);
-                }}
-                className="absolute left-4 top-1/2 -translate-y-1/2 inline-flex items-center gap-2 rounded-full bg-black/80 border border-white/20 px-3.5 py-2 text-xs font-semibold text-white shadow-xl cursor-pointer"
-              >
-                <Lock className="w-4 h-4 text-primary" />
-                <span>Locked • Tap to unlock</span>
-              </button>
-            )}
+          <div className="absolute inset-0 z-40">
+            <button
+              type="button"
+              onClick={() => setIsLocked(false)}
+              aria-label="Unlock Screen"
+              className="absolute left-4 top-1/2 -translate-y-1/2 inline-flex items-center gap-2 rounded-full bg-black/80 border border-white/20 px-3.5 py-2 text-xs font-semibold text-white shadow-xl cursor-pointer"
+            >
+              <Lock className="w-4 h-4 text-primary" />
+              <span>Locked • Tap to unlock</span>
+            </button>
           </div>
         )}
 
