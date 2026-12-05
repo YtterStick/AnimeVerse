@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Flag, Lock, Unlock, Play, RefreshCw, Sun, Volume2 } from "lucide-react";
+import { AlertCircle, Flag, Lock, Play, RefreshCw, Sun, Volume2 } from "lucide-react";
 import Hls from "hls.js";
 import {
   MediaPlayer,
@@ -1073,35 +1073,38 @@ export function VideoPlayer({
                 )}
               </>
             ),
-            beforeFullscreenButton: isFullscreen && isNativeApp ? (
-              <>
-                <DefaultTooltip content={isLocked ? "Unlock Screen" : "Lock Screen"} placement="top">
-                  <button
-                    type="button"
-                    onClick={() => setIsLocked((prev) => !prev)}
-                    className="vds-button"
-                    aria-label={isLocked ? "Unlock Screen" : "Lock Screen"}
-                  >
-                    {isLocked ? <Lock className="w-4 h-4 text-primary" /> : <Unlock className="w-4 h-4" />}
-                  </button>
-                </DefaultTooltip>
-                <DefaultTooltip
-                  content={videoFit === "cover" ? "Fit full video on screen" : "Fill screen (crop edges)"}
-                  placement="top"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setVideoFit((fit) => (fit === "contain" ? "cover" : "contain"))}
-                    className="vds-button px-2 text-xs font-semibold"
-                    aria-label={videoFit === "cover" ? "Fit full video on screen" : "Fill screen and crop edges"}
-                  >
-                    {videoFit === "cover" ? "Fit" : "Fill"}
-                  </button>
-                </DefaultTooltip>
-              </>
-            ) : undefined,
           }}
         />
+
+        {isNativeApp && isFullscreen && !isLocked && (
+          <div className="av-native-player-toolbar absolute right-4 top-4 z-30 flex items-center gap-2">
+            <button
+              type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsLocked(true);
+              }}
+              aria-label="Lock playback controls"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-black/75 px-3 text-xs font-semibold text-white shadow-lg"
+            >
+              <Lock className="h-4 w-4" />
+              <span>Lock</span>
+            </button>
+            <button
+              type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                setVideoFit((fit) => (fit === "contain" ? "cover" : "contain"));
+              }}
+              aria-label={videoFit === "cover" ? "Fit full video on screen" : "Fill screen and crop edges"}
+              className="inline-flex h-10 min-w-16 items-center justify-center rounded-full border border-white/20 bg-black/75 px-3 text-xs font-semibold text-white shadow-lg"
+            >
+              {videoFit === "cover" ? "Fit" : "Fill"}
+            </button>
+          </div>
+        )}
 
         {/* Brightness Dimmer Overlay */}
         {brightness < 0.99 && (

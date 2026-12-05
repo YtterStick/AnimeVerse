@@ -270,6 +270,25 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   border-radius: 0 !important;
 }
 
+[data-native-app="true"] [data-media-player][data-fullscreen] .av-native-player-toolbar {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.15s ease;
+}
+
+[data-native-app="true"] [data-media-player][data-fullscreen][data-controls] .av-native-player-toolbar {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+[data-native-app="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] .vds-controls {
+  inset: 0 auto 0 50% !important;
+  width: min(100vw, 177.7778dvh) !important;
+  transform: translateX(-50%) !important;
+}
+
 [data-native-app="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] video {
   object-fit: contain !important;
 }
