@@ -244,11 +244,11 @@ export function Navbar() {
             : "bg-gradient-to-b from-black/85 to-transparent py-4 sm:py-5"
         }`}
       >
-        <div className="mx-auto max-w-[1640px] px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1640px] px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
             {/* Logo */}
-            <Link to="/" className="flex items-center gap-2 group" aria-label="AniVerse home">
-              <Logo size={tvMode ? 40 : 38} />
+            <Link to="/" className="flex items-center gap-2 group shrink-0" aria-label="AniVerse home">
+              <Logo size={34} hideWordmarkOnXs />
               {tvMode && (
                 <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-primary/15 text-primary border border-primary/35">
                   TV

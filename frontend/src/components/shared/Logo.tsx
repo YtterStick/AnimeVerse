@@ -94,18 +94,28 @@ const JP_FONT_STACK =
 interface LogoProps {
   size?: number;
   showTagline?: boolean;
+  hideWordmarkOnXs?: boolean;
   className?: string;
 }
 
 /** Full lockup: mark + wordmark (+ katakana tagline). */
-export function Logo({ size = 36, showTagline = true, className = "" }: LogoProps) {
+export function Logo({
+  size = 36,
+  showTagline = true,
+  hideWordmarkOnXs = false,
+  className = "",
+}: LogoProps) {
   return (
-    <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+    <span className={`inline-flex items-center gap-2.5 select-none shrink-0 ${className}`}>
       <LogoMark
         size={size}
         className="shrink-0 drop-shadow-[0_0_8px_rgba(235,52,68,0.3)] transition-transform duration-300 group-hover:scale-105"
       />
-      <span className="flex flex-col leading-none">
+      <span
+        className={`${
+          hideWordmarkOnXs ? "hidden min-[400px]:flex" : "flex"
+        } flex-col leading-none`}
+      >
         <span className="text-xl font-black tracking-tight text-white">
           Ani
           <span className="text-primary">
