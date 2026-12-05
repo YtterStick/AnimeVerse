@@ -1186,21 +1186,64 @@ export function WatchPage() {
 
           {/* Range tabs (1-25, 26-50, etc.) */}
           {ranges.length > 1 && !episodeSearch && (
-            <div className="flex items-center gap-1 p-2 border-b border-white/[0.08] bg-white/[0.02] overflow-x-auto hide-scrollbar shrink-0">
-              {ranges.map(([start, end], idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setActiveRangeIndex(idx)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer shrink-0 tabular-nums ${
-                    idx === activeRangeIndex
-                      ? "bg-white text-black font-bold"
-                      : "text-muted-foreground hover:text-white hover:bg-white/[0.06]"
-                  }`}
-                >
-                  {start}-{end}
-                </button>
-              ))}
-            </div>
+            ranges.length <= 10 ? (
+              <div className="flex flex-wrap items-center gap-1 p-2 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
+                {ranges.map(([start, end], idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveRangeIndex(idx)}
+                    className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer tabular-nums ${
+                      idx === activeRangeIndex
+                        ? "bg-white text-black font-bold"
+                        : "text-muted-foreground hover:text-white hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    {start}-{end}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 p-2 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
+                <span className="text-[11px] font-medium text-muted-foreground pl-1">
+                  Range
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveRangeIndex((prev) => Math.max(0, prev - 1))}
+                    disabled={activeRangeIndex <= 0}
+                    aria-label="Previous episode range"
+                    className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <select
+                    value={activeRangeIndex}
+                    onChange={(e) => setActiveRangeIndex(Number(e.target.value))}
+                    aria-label="Episode range"
+                    className="h-7 px-2 rounded-md border border-white/10 bg-[#16161d] text-xs font-semibold text-white tabular-nums focus:outline-none focus:border-primary cursor-pointer"
+                  >
+                    {ranges.map(([start, end], idx) => (
+                      <option key={idx} value={idx}>
+                        Ep {start}–{end}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveRangeIndex((prev) => Math.min(ranges.length - 1, prev + 1))
+                    }
+                    disabled={activeRangeIndex >= ranges.length - 1}
+                    aria-label="Next episode range"
+                    className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )
           )}
 
           {/* Episode ScrollArea */}
