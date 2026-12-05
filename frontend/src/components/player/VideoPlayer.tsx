@@ -12,6 +12,8 @@ import {
   Unlock,
   Volume2,
 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { ScreenOrientation } from "@capacitor/screen-orientation";
 import Hls from "hls.js";
 import {
   MediaPlayer,
@@ -370,10 +372,8 @@ export function VideoPlayer({
   onSelectServer,
   onReport,
 }: VideoPlayerProps) {
-  const isNativeApp = Boolean(
-    (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } })
-      .Capacitor?.isNativePlatform?.()
-  );
+  const isNativeApp = Capacitor.isNativePlatform();
+  const isIosApp = Capacitor.getPlatform() === "ios";
   const playerRef = useRef<any>(null);
   const hlsInstanceRef = useRef<Hls | null>(null);
   const onQualitiesDetectedRef = useRef(onQualitiesDetected);
@@ -475,26 +475,38 @@ export function VideoPlayer({
     setIsFullscreen(fs);
     if (fs && isNativeApp) {
       setVideoFit("cover");
-      getNativeBridge()?.enterFullscreenLandscape?.();
-      try {
-        (screen.orientation as { lock?: (o: string) => Promise<void> })
-          ?.lock?.("landscape")
-          ?.catch?.(() => {});
-      } catch {
-        // Ignore browser orientation lock restriction
+      if (isIosApp) {
+        void ScreenOrientation.lock({ orientation: "landscape" }).catch((error: unknown) => {
+          console.error("Could not lock iOS orientation for fullscreen playback.", error);
+        });
+      } else {
+        getNativeBridge()?.enterFullscreenLandscape?.();
+        try {
+          (screen.orientation as { lock?: (o: string) => Promise<void> })
+            ?.lock?.("landscape")
+            ?.catch?.(() => {});
+        } catch {
+          // Ignore browser orientation lock restriction
+        }
       }
     } else if (!fs) {
       setIsLocked(false);
       if (isNativeApp) {
-        getNativeBridge()?.exitFullscreenPortrait?.();
-        try {
-          screen.orientation?.unlock?.();
-        } catch {
-          // Ignore
+        if (isIosApp) {
+          void ScreenOrientation.unlock().catch((error: unknown) => {
+            console.error("Could not unlock iOS orientation after fullscreen playback.", error);
+          });
+        } else {
+          getNativeBridge()?.exitFullscreenPortrait?.();
+          try {
+            screen.orientation?.unlock?.();
+          } catch {
+            // Ignore
+          }
         }
       }
     }
-  }, [isNativeApp]);
+  }, [isIosApp, isNativeApp]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (isLocked) return;
