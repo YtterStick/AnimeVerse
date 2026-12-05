@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Flag, Play, RefreshCw } from "lucide-react";
+import { AlertCircle, Flag, Lock, Unlock, Play, RefreshCw, Sun, Volume2 } from "lucide-react";
 import Hls from "hls.js";
 import {
   MediaPlayer,
@@ -379,6 +379,178 @@ export function VideoPlayer({
     applySafeSkipBaseline(skips, episodeNumber)
   );
   const [sliderEl, setSliderEl] = useState<HTMLElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [showUnlockBtn, setShowUnlockBtn] = useState(false);
+  const [brightness, setBrightness] = useState(1);
+  const [gestureHud, setGestureHud] = useState<{
+    text: string;
+    kind: "seek" | "brightness" | "volume";
+  } | null>(null);
+
+  const unlockTimerRef = useRef<number | null>(null);
+  const hudTimerRef = useRef<number | null>(null);
+  const lastTapRef = useRef<{ time: number; side: "left" | "right" | "center" } | null>(null);
+  const swipeRef = useRef<{
+    startX: number;
+    startY: number;
+    side: "left" | "right";
+    startVal: number;
+    active: boolean;
+  } | null>(null);
+
+  const getNativeBridge = () =>
+    (
+      window as Window & {
+        AniVerseNative?: {
+          enterFullscreenLandscape?: () => void;
+          exitFullscreenPortrait?: () => void;
+          setPlayerLocked?: (locked: boolean) => void;
+        };
+      }
+    ).AniVerseNative;
+
+  const flashUnlockHint = useCallback(() => {
+    setShowUnlockBtn(true);
+    if (unlockTimerRef.current) window.clearTimeout(unlockTimerRef.current);
+    unlockTimerRef.current = window.setTimeout(() => {
+      setShowUnlockBtn(false);
+    }, 2800);
+  }, []);
+
+  const showHud = useCallback(
+    (text: string, kind: "seek" | "brightness" | "volume") => {
+      setGestureHud({ text, kind });
+      if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
+      hudTimerRef.current = window.setTimeout(() => {
+        setGestureHud(null);
+      }, 950);
+    },
+    []
+  );
+
+  useEffect(() => {
+    getNativeBridge()?.setPlayerLocked?.(isLocked);
+    if (isLocked) {
+      flashUnlockHint();
+    } else {
+      setShowUnlockBtn(false);
+    }
+  }, [isLocked, flashUnlockHint]);
+
+  useEffect(() => {
+    const onLockedBack = () => {
+      flashUnlockHint();
+    };
+    const onExitFs = () => {
+      playerRef.current?.exitFullscreen?.().catch?.(() => {});
+    };
+    window.addEventListener("aniverse:locked-back", onLockedBack);
+    window.addEventListener("aniverse:exit-fullscreen", onExitFs);
+    return () => {
+      window.removeEventListener("aniverse:locked-back", onLockedBack);
+      window.removeEventListener("aniverse:exit-fullscreen", onExitFs);
+      getNativeBridge()?.exitFullscreenPortrait?.();
+    };
+  }, [flashUnlockHint]);
+
+  const handleFullscreenChange = useCallback((fs: boolean) => {
+    setIsFullscreen(fs);
+    const native = getNativeBridge();
+    if (fs) {
+      native?.enterFullscreenLandscape?.();
+      try {
+        (screen.orientation as { lock?: (o: string) => Promise<void> })
+          ?.lock?.("landscape")
+          ?.catch?.(() => {});
+      } catch {
+        // Ignore browser orientation lock restriction
+      }
+    } else {
+      setIsLocked(false);
+      native?.exitFullscreenPortrait?.();
+      try {
+        screen.orientation?.unlock?.();
+      } catch {
+        // Ignore
+      }
+    }
+  }, []);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isLocked || e.touches.length !== 1) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
+
+    const touch = e.touches[0];
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = (touch.clientX - rect.left) / Math.max(1, rect.width);
+    const side: "left" | "right" = relX < 0.5 ? "left" : "right";
+    swipeRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      side,
+      startVal: side === "left" ? brightness : Number(playerRef.current?.volume ?? 1),
+      active: false,
+    };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isLocked || !isFullscreen || !swipeRef.current || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - swipeRef.current.startX;
+    const dy = swipeRef.current.startY - touch.clientY;
+    if (!swipeRef.current.active) {
+      if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+        swipeRef.current.active = true;
+      } else {
+        return;
+      }
+    }
+    const delta = dy / 200;
+    if (swipeRef.current.side === "left") {
+      const next = Math.min(1, Math.max(0.25, swipeRef.current.startVal + delta));
+      setBrightness(next);
+      showHud(`Brightness ${Math.round(next * 100)}%`, "brightness");
+    } else if (playerRef.current) {
+      const next = Math.min(1, Math.max(0, swipeRef.current.startVal + delta));
+      playerRef.current.volume = next;
+      if (next > 0 && playerRef.current.muted) playerRef.current.muted = false;
+      showHud(`Volume ${Math.round(next * 100)}%`, "volume");
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isLocked) return;
+    const wasSwipe = swipeRef.current?.active;
+    swipeRef.current = null;
+    if (wasSwipe) return;
+
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
+
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = (touch.clientX - rect.left) / Math.max(1, rect.width);
+    const tapSide: "left" | "right" | "center" =
+      relX < 0.34 ? "left" : relX > 0.66 ? "right" : "center";
+    const now = Date.now();
+    const prev = lastTapRef.current;
+
+    if (prev && prev.side === tapSide && tapSide !== "center" && now - prev.time < 280) {
+      lastTapRef.current = null;
+      const player = playerRef.current;
+      if (player) {
+        const delta = tapSide === "left" ? -10 : 10;
+        const nextTime = Math.max(0, Math.min(player.duration || Infinity, (player.currentTime || 0) + delta));
+        player.currentTime = nextTime;
+        showHud(tapSide === "left" ? "-10s" : "+10s", "seek");
+      }
+    } else {
+      lastTapRef.current = { time: now, side: tapSide };
+    }
+  };
 
   const effectiveStartTime =
     resumeOverrideRef.current !== null ? resumeOverrideRef.current : initialTime;
@@ -811,7 +983,13 @@ export function VideoPlayer({
   const activeErrorMessage = !isLoadingStream ? streamError || playbackError : null;
 
   return (
-    <div className="w-full aspect-video rounded-xl overflow-hidden shadow-2xl bg-black border border-border/40 relative">
+    <div
+      data-locked={isLocked ? "true" : undefined}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      className="w-full aspect-video rounded-xl overflow-hidden shadow-2xl bg-black border border-border/40 relative select-none"
+    >
       {/* Keep <MediaPlayer> persistently mounted across episode & server transitions so Fullscreen NEVER exits */}
       <MediaPlayer
         ref={playerRef}
@@ -821,6 +999,7 @@ export function VideoPlayer({
         onCanPlay={handleCanPlay}
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
+        onFullscreenChange={handleFullscreenChange}
         onError={handleMediaError}
         onEnd={handleEnded}
         className="w-full h-full relative"
@@ -906,8 +1085,61 @@ export function VideoPlayer({
                 )}
               </>
             ),
+            beforeFullscreenButton: isFullscreen ? (
+              <DefaultTooltip content={isLocked ? "Unlock Screen" : "Lock Screen"} placement="top">
+                <button
+                  type="button"
+                  onClick={() => setIsLocked((prev) => !prev)}
+                  className="vds-button"
+                  aria-label={isLocked ? "Unlock Screen" : "Lock Screen"}
+                >
+                  {isLocked ? <Lock className="w-4 h-4 text-primary" /> : <Unlock className="w-4 h-4" />}
+                </button>
+              </DefaultTooltip>
+            ) : undefined,
           }}
         />
+
+        {/* Brightness Dimmer Overlay */}
+        {brightness < 0.99 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 bg-black"
+            style={{ opacity: Math.min(0.75, 1 - brightness) }}
+          />
+        )}
+
+        {/* Gesture HUD (Double-tap seek / Brightness / Volume) */}
+        {gestureHud && (
+          <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-2 rounded-lg bg-black/80 border border-white/15 px-3.5 py-2 text-xs font-bold text-white shadow-lg">
+            {gestureHud.kind === "brightness" && <Sun className="w-4 h-4 text-amber-300" />}
+            {gestureHud.kind === "volume" && <Volume2 className="w-4 h-4 text-primary" />}
+            <span className="tabular-nums">{gestureHud.text}</span>
+          </div>
+        )}
+
+        {/* Bilibili-style Screen Lock Shield & Floating Unlock Pill */}
+        {isLocked && (
+          <div
+            className="absolute inset-0 z-40"
+            onClick={flashUnlockHint}
+            onTouchStart={flashUnlockHint}
+          >
+            {showUnlockBtn && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsLocked(false);
+                }}
+                className="absolute left-4 top-1/2 -translate-y-1/2 inline-flex items-center gap-2 rounded-full bg-black/80 border border-white/20 px-3.5 py-2 text-xs font-semibold text-white shadow-xl cursor-pointer"
+              >
+                <Lock className="w-4 h-4 text-primary" />
+                <span>Locked • Tap to unlock</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Yellow Intro & Outro Timeline Highlights rendered right on the seekbar */}
         {activeSrc && sliderEl && duration > 0 && refinedSkips.length > 0 && createPortal(

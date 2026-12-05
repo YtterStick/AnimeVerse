@@ -229,6 +229,34 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   --vds-brand: var(--color-primary) !important;
 }
 
+/* Prevent subtitles from overlapping the bottom time/seek bar on mobile */
+.vds-video-layout[data-controls] .vds-captions {
+  bottom: 5.5rem !important;
+  transition: bottom 0.15s ease;
+}
+
+/* Center mobile middle controls cleanly */
+@media (max-width: 767px) {
+  .vds-video-layout .vds-controls-group[data-layout="mobile"] {
+    justify-content: center;
+    gap: 0.75rem;
+  }
+}
+
+/* Respect safe-area insets in fullscreen & hide controls when screen-locked */
+:fullscreen .vds-controls,
+[data-fullscreen] .vds-controls {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+[data-locked="true"] .vds-controls {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* Skeleton shimmer */
 .skeleton-shimmer {
   position: relative;
