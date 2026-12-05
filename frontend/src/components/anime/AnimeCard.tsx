@@ -33,30 +33,33 @@ export function AnimeCard({ anime }: AnimeCardProps) {
           alt={title}
           loading="lazy"
           decoding="async"
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
 
+        {/* Subtle bottom scrim so poster edge blends cleanly */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 to-transparent" />
+
         {/* Dark overlay on hover */}
-        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-          <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition-transform duration-300">
+        <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-full bg-primary flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-200">
             <Play className="w-5 h-5 text-white fill-white ml-0.5" />
           </div>
         </div>
 
-        {/* Badges */}
+        {/* Badges (solid translucent pills — zero backdrop-blur for smooth scrolling) */}
         <div className="absolute top-2 left-2 right-2 flex justify-between items-center pointer-events-none">
           {type && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-black/75 text-white border border-white/10 backdrop-blur-sm">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-black/80 text-white border border-white/10">
               {type}
             </span>
           )}
           {score !== null && score > 0 ? (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 bg-primary text-white border border-primary/20 shadow-md backdrop-blur-sm">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold tabular-nums flex items-center gap-1 bg-primary text-white border border-primary/25 shadow-sm">
               <Star className="w-3 h-3 fill-white" />
               {formatScore(score)}
             </span>
           ) : isUpcoming ? (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 bg-amber-500/90 text-black border border-amber-400/40 shadow-md backdrop-blur-sm">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold tabular-nums flex items-center gap-1 bg-amber-500 text-black border border-amber-400/50 shadow-sm">
               <CalendarDays className="w-3 h-3 text-black" />
               {anime.year ? `${anime.season ? `${anime.season} ` : ""}${anime.year}` : "Upcoming"}
             </span>

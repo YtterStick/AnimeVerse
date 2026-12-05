@@ -212,7 +212,9 @@ export function HomePage() {
                       <img
                         src={item.anime_image || "/placeholder-anime.jpg"}
                         alt={displayTitle}
-                        className="w-full h-full object-cover object-[center_20%] transition-transform duration-500 group-hover:scale-105"
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover object-[center_20%] transition-transform duration-300 group-hover:scale-105"
                       />
                       {/* Play overlay on hover */}
                       <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -245,7 +247,7 @@ export function HomePage() {
                       <p
                         className={`${
                           tvMode ? "text-xs" : "text-[10px]"
-                        } font-medium text-muted-foreground mt-1`}
+                        } font-medium tabular-nums text-muted-foreground mt-1`}
                       >
                         {formatEpisodeNumber(item.episode_number)} — {item.episode_title}
                       </p>

@@ -100,8 +100,9 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: Anime
     <div className="relative group/carousel my-8">
       {/* Title & View More */}
       <div className="flex items-center justify-between mb-4 px-4 md:px-0">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-          {title}
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+          <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
+          <span>{title}</span>
         </h2>
         {viewMoreLink && (
           <Link
@@ -122,7 +123,7 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: Anime
             type="button"
             onClick={() => handleScroll("left")}
             aria-label={`Scroll ${title} left`}
-            className={`absolute left-6 top-1/2 -translate-y-1/2 z-10 rounded-full glass border border-border/80 text-foreground flex items-center justify-center cursor-pointer hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 shadow-lg ${
+            className={`absolute left-6 top-1/2 -translate-y-1/2 z-10 rounded-full bg-black/75 border border-white/15 text-foreground flex items-center justify-center cursor-pointer hover:bg-primary hover:text-white hover:border-primary transition-opacity duration-200 shadow-lg ${
               tvMode
                 ? "w-12 h-12 opacity-85 hover:opacity-100"
                 : "w-10 h-10 opacity-0 group-hover/carousel:opacity-100"
@@ -160,7 +161,7 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: Anime
             type="button"
             onClick={() => handleScroll("right")}
             aria-label={`Scroll ${title} right`}
-            className={`absolute right-6 top-1/2 -translate-y-1/2 z-10 rounded-full glass border border-border/80 text-foreground flex items-center justify-center cursor-pointer hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 shadow-lg ${
+            className={`absolute right-6 top-1/2 -translate-y-1/2 z-10 rounded-full bg-black/75 border border-white/15 text-foreground flex items-center justify-center cursor-pointer hover:bg-primary hover:text-white hover:border-primary transition-opacity duration-200 shadow-lg ${
               tvMode
                 ? "w-12 h-12 opacity-85 hover:opacity-100"
                 : "w-10 h-10 opacity-0 group-hover/carousel:opacity-100"

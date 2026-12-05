@@ -17,7 +17,7 @@ interface HeroBannerProps {
 export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   const navigate = useNavigate();
   const { addToWatchlist, removeFromWatchlist, isInWatchlist } = useWatchlist();
-  const { formatTitle } = useTitleLanguage();
+  const { formatTitle, language } = useTitleLanguage();
   const toast = useToast();
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -69,6 +69,14 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
 
   const currentAnime = bannerList[activeIndex];
   const title = formatTitle(currentAnime);
+  const secondaryTitle =
+    language === "en"
+      ? currentAnime.title_japanese && currentAnime.title_japanese !== title
+        ? currentAnime.title_japanese
+        : null
+      : currentAnime.title_english && currentAnime.title_english !== title
+        ? currentAnime.title_english
+        : null;
   const bannerImage = currentAnime.images?.webp?.large_image_url || currentAnime.images?.jpg?.large_image_url;
   const synopsis = currentAnime.synopsis || "No synopsis available.";
   const rating = currentAnime.rating;
@@ -114,35 +122,35 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
         <img
           src={bannerImage}
           alt={title}
-          className="w-full h-full object-cover object-top opacity-50 md:opacity-60 scale-105 animate-fade-in filter blur-[1px] md:blur-0"
+          className="w-full h-full object-cover object-top opacity-55 md:opacity-65 animate-fade-in"
           key={activeIndex} // Force re-render image to animate
         />
         {/* Gradients */}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-black/30" />
-        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/20 to-transparent hidden md:block" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-black/25" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/35 to-transparent hidden md:block" />
       </div>
 
       {/* Slide Navigation Controls */}
       <button
         onClick={handlePrev}
         aria-label="Previous featured anime"
-        className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-full glass border border-border/60 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-75 md:opacity-0 md:group-hover:opacity-100 transition-all duration-300"
+        className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-full bg-black/65 border border-white/15 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-75 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
       <button
         onClick={handleNext}
         aria-label="Next featured anime"
-        className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-full glass border border-border/60 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-75 md:opacity-0 md:group-hover:opacity-100 transition-all duration-300"
+        className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-25 p-2 rounded-full bg-black/65 border border-white/15 text-foreground hover:bg-primary hover:text-white cursor-pointer hover:border-primary opacity-75 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200"
       >
         <ChevronRight className="w-5 h-5" />
       </button>
 
       {/* Content Container */}
       <div className="absolute inset-0 flex items-end">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pb-10 md:pb-16 z-20 space-y-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pb-10 md:pb-16 z-20 space-y-3.5">
           {/* Badge Rows */}
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold" key={`meta-${activeIndex}`}>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums" key={`meta-${activeIndex}`}>
             {score && (
               <span className="px-2.5 py-0.5 rounded-full flex items-center gap-1.5 bg-primary text-white border border-primary/20 shadow-md">
                 <Star className="w-3.5 h-3.5 fill-white" />
@@ -150,24 +158,33 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
               </span>
             )}
             {rating && (
-              <span className="px-2.5 py-0.5 rounded-full bg-secondary/80 text-foreground border border-border/40">
+              <span className="px-2.5 py-0.5 rounded-full bg-secondary/85 text-foreground border border-border/40">
                 {rating}
               </span>
             )}
             {currentAnime.type && (
-              <span className="px-2.5 py-0.5 rounded-full bg-secondary/80 text-foreground border border-border/40">
+              <span className="px-2.5 py-0.5 rounded-full bg-secondary/85 text-foreground border border-border/40">
                 {currentAnime.type}
+              </span>
+            )}
+            {currentAnime.episodes && currentAnime.episodes > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-black/60 text-foreground/90 border border-white/15">
+                {currentAnime.episodes} eps
               </span>
             )}
           </div>
 
           {/* Anime Title */}
-          <h1
-            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-white max-w-3xl line-clamp-2 leading-tight drop-shadow-md drop-shadow-black/20"
-            key={`title-${activeIndex}`}
-          >
-            {title}
-          </h1>
+          <div className="space-y-1" key={`title-${activeIndex}`}>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-white max-w-3xl line-clamp-2 leading-tight drop-shadow-md drop-shadow-black/20">
+              {title}
+            </h1>
+            {secondaryTitle && (
+              <p className="text-xs sm:text-sm font-medium text-white/65 truncate max-w-2xl">
+                {secondaryTitle}
+              </p>
+            )}
+          </div>
 
           {/* Synopsis Excerpt */}
           <p
@@ -178,10 +195,10 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
           </p>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex items-center gap-3 pt-1.5">
             <Button
               onClick={handlePlayClick}
-              className="bg-primary hover:bg-primary/90 text-white rounded-full px-6 py-5 font-semibold flex items-center gap-2 shadow-lg shadow-primary/20 transition-all transform hover:scale-[1.03]"
+              className="bg-primary hover:bg-primary/90 text-white rounded-full px-6 py-5 font-semibold flex items-center gap-2 shadow-lg shadow-primary/20 transition-transform duration-150 hover:scale-[1.02]"
             >
               <Play className="w-4 h-4 fill-white text-white" />
               Watch Now
@@ -189,7 +206,7 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
             <Button
               variant="outline"
               onClick={handleWatchlistClick}
-              className="rounded-full px-6 py-5 border-border/60 hover:bg-secondary text-foreground flex items-center gap-2 transition-all transform hover:scale-[1.03]"
+              className="rounded-full px-6 py-5 border-border/60 bg-black/35 hover:bg-secondary text-foreground flex items-center gap-2 transition-colors duration-150"
             >
               {isSaved ? (
                 <>
@@ -213,8 +230,9 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
           <button
             key={i}
             onClick={() => setActiveIndex(i)}
-            className={`w-2.5 h-2.5 rounded-full transition-all cursor-pointer ${
-              i === activeIndex ? "bg-primary w-6" : "bg-muted hover:bg-muted/80"
+            aria-label={`Go to featured slide ${i + 1}`}
+            className={`h-2 rounded-full transition-all cursor-pointer ${
+              i === activeIndex ? "bg-primary w-6" : "w-2 bg-white/30 hover:bg-white/55"
             }`}
           />
         ))}
