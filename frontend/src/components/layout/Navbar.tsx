@@ -11,6 +11,7 @@ import { useLayout } from "@/contexts/LayoutContext";
 import { UserMenu } from "../auth/UserMenu";
 import { AuthModal } from "../auth/AuthModal";
 import { DonationModal } from "@/components/shared/DonationModal";
+import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
 import { animeApi } from "@/lib/api";
 import type { Anime } from "@/types";
 
@@ -26,6 +27,7 @@ export function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isDonationModalOpen, setIsDonationModalOpen] = useState(false);
+  const [isApkModalOpen, setIsApkModalOpen] = useState(false);
   const [authDefaultTab, setAuthDefaultTab] = useState<"signin" | "signup">("signin");
 
   // Search autocomplete / suggestions state
@@ -537,7 +539,10 @@ export function Navbar() {
                 <a
                   href="/downloads/AniVerse.apk"
                   download="AniVerse.apk"
-                  onClick={() => setIsMobileMenuOpen(false)}
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsApkModalOpen(true);
+                  }}
                   className="sm:hidden w-full px-3 py-2.5 rounded-lg text-xs font-semibold text-white bg-primary hover:bg-primary/90 flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4" />
@@ -596,6 +601,9 @@ export function Navbar() {
 
       {/* Support / Donation Modal overlay */}
       <DonationModal isOpen={isDonationModalOpen} onClose={() => setIsDonationModalOpen(false)} />
+
+      {/* Android APK Install Guide Modal */}
+      <ApkDownloadModal isOpen={isApkModalOpen} onClose={() => setIsApkModalOpen(false)} />
     </>
   );
 }

@@ -4,9 +4,11 @@ import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Downlo
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
 import { DonationModal } from "@/components/shared/DonationModal";
+import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
 
 export function Footer() {
   const [isDonationOpen, setIsDonationOpen] = useState(false);
+  const [isApkModalOpen, setIsApkModalOpen] = useState(false);
 
   return (
     <>
@@ -25,6 +27,7 @@ export function Footer() {
                 <a
                   href="/downloads/AniVerse.apk"
                   download="AniVerse.apk"
+                  onClick={() => setIsApkModalOpen(true)}
                   className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5 text-primary" />
@@ -155,6 +158,9 @@ export function Footer() {
 
       {/* Donation Modal Triggered from Footer */}
       <DonationModal isOpen={isDonationOpen} onClose={() => setIsDonationOpen(false)} />
+
+      {/* Android APK Install Guide Modal */}
+      <ApkDownloadModal isOpen={isApkModalOpen} onClose={() => setIsApkModalOpen(false)} />
     </>
   );
 }
