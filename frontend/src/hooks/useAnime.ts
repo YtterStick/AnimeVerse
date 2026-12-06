@@ -152,30 +152,33 @@ export function useAnimeSearch(
   page = 1,
   category = "",
   statusFilter = "",
-  typeFilter = ""
+  typeFilter = "",
+  adult = ""
 ) {
   return usePaginatedAnimeQuery<Anime[]>(
     () => {
-      // If user selected a direct category without extra query, genres, status, or format
-      if (category === "trending" && !query && !genres && !statusFilter && !typeFilter) {
+      const resolvedAdult = adult || (category === "adult" ? "only" : "");
+
+      // If user selected a direct category without extra query, genres, status, format, or adult override
+      if (category === "trending" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.trending(page);
       }
-      if (category === "top-airing" && !query && !genres && !statusFilter && !typeFilter) {
+      if (category === "top-airing" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.topAiring(page);
       }
-      if (category === "upcoming" && !query && !genres && !statusFilter && !typeFilter) {
+      if (category === "upcoming" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.upcoming(page);
       }
-      if (category === "newly-released" && !query && !genres && !statusFilter && !typeFilter) {
+      if (category === "newly-released" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.newlyReleased(page);
       }
-      if (category === "movies" && !query && !genres && !statusFilter && (!typeFilter || typeFilter === "movie")) {
+      if (category === "movies" && !query && !genres && !statusFilter && (!typeFilter || typeFilter === "movie") && !resolvedAdult) {
         return animeApi.movies(page);
       }
-      if (category === "popular" && !query && !genres && !statusFilter && !typeFilter) {
+      if (category === "popular" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.popular(page);
       }
-      if (category === "top-rated" && !query && !genres && !statusFilter && !typeFilter) {
+      if (category === "top-rated" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.topRated(page);
       }
 
@@ -186,14 +189,14 @@ export function useAnimeSearch(
       if (category === "top-rated") orderBy = "score";
       if (category === "trending") orderBy = "trending";
       if (category === "newly-released") orderBy = "newly-released";
-      if (category === "popular") orderBy = "popularity";
+      if (category === "popular" || category === "adult") orderBy = "popularity";
       if (!status && category === "top-airing") status = "airing";
       if (!status && category === "upcoming") status = "upcoming";
       if (!resolvedType && category === "movies") resolvedType = "movie";
 
-      return animeApi.search(query, page, genres, orderBy, status, resolvedType);
+      return animeApi.search(query, page, genres, orderBy, status, resolvedType, resolvedAdult);
     },
-    [query, genres, page, category, statusFilter, typeFilter]
+    [query, genres, page, category, statusFilter, typeFilter, adult]
   );
 }
 

@@ -209,16 +209,22 @@ export async function fetchMediaListFallback(
   extraVars: Record<string, unknown> = {}
 ): Promise<ApiResponse<Anime[]>> {
   const query = `
-    query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
+    query ($page: Int, $perPage: Int, $sort: [MediaSort], $isAdult: Boolean, $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
       Page(page: $page, perPage: $perPage) {
         pageInfo { total perPage currentPage lastPage hasNextPage }
-        media(type: ANIME, isAdult: false, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
+        media(type: ANIME, isAdult: $isAdult, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
           ${MEDIA_FIELDS}
         }
       }
     }
   `;
-  const data = await queryAniListBrowser(query, { page, perPage, sort, ...extraVars });
+  const data = await queryAniListBrowser(query, {
+    page,
+    perPage,
+    sort,
+    ...extraVars,
+    isAdult: "isAdult" in extraVars ? extraVars.isAdult : false,
+  });
   const pageInfo = data?.Page?.pageInfo || {};
   const list = (data?.Page?.media || [])
     .filter((m: any) => m && (m.idMal || m.id))
@@ -281,8 +287,19 @@ export const anilistBrowserFallback = {
   topRated: (page = 1) =>
     fetchMediaListFallback(["SCORE_DESC", "POPULARITY_DESC"], page, 25),
 
-  search: (query: string, page = 1, genres = "", orderBy = "", status = "", type = "") => {
+  search: (
+    query: string,
+    page = 1,
+    genres = "",
+    orderBy = "",
+    status = "",
+    type = "",
+    adult = ""
+  ) => {
     const extraVars: Record<string, unknown> = {};
+    if (adult === "only") extraVars.isAdult = true;
+    else if (adult === "include" || adult === "true") extraVars.isAdult = undefined;
+    else extraVars.isAdult = false;
     if (query.trim()) extraVars.search = query.trim();
     const normStatus = status.toLowerCase();
     if (normStatus === "airing") extraVars.status = "RELEASING";

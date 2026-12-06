@@ -288,7 +288,8 @@ export const animeApi = {
     genres = "",
     orderBy = "",
     status = "",
-    type = ""
+    type = "",
+    adult = ""
   ) => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
@@ -297,9 +298,10 @@ export const animeApi = {
     if (orderBy) params.set("order_by", orderBy);
     if (status) params.set("status", status);
     if (type) params.set("type", type);
+    if (adult) params.set("adult", adult);
     return withBrowserFallback<ApiResponse<Anime[]>>(
       `/anime/search?${params.toString()}`,
-      () => anilistBrowserFallback.search(query, page, genres, orderBy, status, type)
+      () => anilistBrowserFallback.search(query, page, genres, orderBy, status, type, adult)
     );
   },
 

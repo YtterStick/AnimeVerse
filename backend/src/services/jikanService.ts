@@ -708,7 +708,7 @@ async function fetchAniListMediaList(
   extraVars: Record<string, any> = {}
 ) {
   const query = `
-    query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
+    query ($page: Int, $perPage: Int, $sort: [MediaSort], $isAdult: Boolean, $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
       Page(page: $page, perPage: $perPage) {
         pageInfo {
           total
@@ -717,19 +717,22 @@ async function fetchAniListMediaList(
           lastPage
           hasNextPage
         }
-        media(type: ANIME, isAdult: false, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
+        media(type: ANIME, isAdult: $isAdult, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
           ${ANILIST_MEDIA_FIELDS}
         }
       }
     }
   `;
 
-  const data = await queryAniList(query, {
+  const resolvedVars = {
     page,
     perPage,
     sort,
     ...extraVars,
-  });
+    isAdult: "isAdult" in extraVars ? extraVars.isAdult : false,
+  };
+
+  const data = await queryAniList(query, resolvedVars);
 
   const pageInfo = data?.Page?.pageInfo || {};
   const rawMedia = data?.Page?.media || [];
@@ -1007,7 +1010,8 @@ export const jikanService = {
     genres = "",
     orderBy = "",
     status = "",
-    type = ""
+    type = "",
+    adult = ""
   ) => {
     const trimmed = query.trim();
     const tokens = genres
@@ -1114,6 +1118,17 @@ export const jikanService = {
 
     if (anilistGenreIn.length > 0) extraVars.genre_in = anilistGenreIn;
     if (anilistTagIn.length > 0) extraVars.tag_in = anilistTagIn;
+
+    if (adult === "only") {
+      extraVars.isAdult = true;
+      jikanParams.sfw = false;
+    } else if (adult === "include" || adult === "true") {
+      extraVars.isAdult = undefined;
+      jikanParams.sfw = false;
+    } else {
+      extraVars.isAdult = false;
+      jikanParams.sfw = true;
+    }
 
     const aniListSort =
       orderBy === "score"

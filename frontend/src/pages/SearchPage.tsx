@@ -37,6 +37,7 @@ import {
   Bot,
   DoorOpen,
   CalendarDays,
+  ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -110,6 +111,12 @@ export const CATEGORY_CONFIG: Record<
     badge: "Upcoming Releases",
     icon: CalendarDays,
   },
+  adult: {
+    title: "18+ & Uncensored Anime",
+    subtitle: "Mature and uncensored releases — only visible in Discover",
+    badge: "18+ / Uncensored",
+    icon: ShieldAlert,
+  },
 };
 
 const CATEGORY_TABS = [
@@ -120,6 +127,7 @@ const CATEGORY_TABS = [
   { value: "top-airing", label: "Top Airing", icon: Radio },
   { value: "popular", label: "Most Popular", icon: Flame },
   { value: "top-rated", label: "Top Rated", icon: Star },
+  { value: "adult", label: "18+ / Uncensored", icon: ShieldAlert },
 ];
 
 export function SearchPage() {
@@ -133,6 +141,7 @@ export function SearchPage() {
   const urlCategory = queryParams.get("category") || "";
   const urlType = (queryParams.get("type") || "").toLowerCase();
   const urlStatus = (queryParams.get("status") || "").toLowerCase();
+  const urlAdult = (queryParams.get("adult") || "").toLowerCase();
   const urlPage = Math.max(1, parseInt(queryParams.get("page") || "1", 10));
 
   const selectedGenres = useMemo(() => {
@@ -166,6 +175,7 @@ export function SearchPage() {
     Boolean(urlCategory) ||
     Boolean(urlType) ||
     Boolean(urlStatus) ||
+    Boolean(urlAdult) ||
     urlPage > 1;
 
   // Paginated Search & Category Hook
@@ -174,7 +184,15 @@ export function SearchPage() {
     pagination,
     loading: searchLoading,
     error: searchError,
-  } = useAnimeSearch(urlQuery, selectedGenres.join(","), urlPage, urlCategory, urlStatus, urlType);
+  } = useAnimeSearch(
+    urlQuery,
+    selectedGenres.join(","),
+    urlPage,
+    urlCategory,
+    urlStatus,
+    urlType,
+    urlAdult
+  );
 
   // Discover showcase hooks (active when in default overview mode)
   const { data: newlyReleasedList, loading: newlyReleasedLoading } = useNewlyReleased();
@@ -189,7 +207,8 @@ export function SearchPage() {
     newPage = 1,
     newCategory = urlCategory,
     newStatus = urlStatus,
-    newType = urlType
+    newType = urlType,
+    newAdult = urlAdult
   ) => {
     const params = new URLSearchParams();
     if (newQuery.trim()) {
@@ -206,6 +225,9 @@ export function SearchPage() {
     }
     if (newStatus) {
       params.set("status", newStatus);
+    }
+    if (newAdult) {
+      params.set("adult", newAdult);
     }
     if (newPage > 1) {
       params.set("page", String(newPage));
@@ -230,7 +252,8 @@ export function SearchPage() {
   const toggleCategory = (catValue: string) => {
     const nextCategory = !catValue || urlCategory === catValue ? "" : catValue;
     const nextType = nextCategory === "movies" ? "" : urlType;
-    updateSearch(searchTerm, selectedGenres, 1, nextCategory, urlStatus, nextType);
+    const nextAdult = nextCategory === "adult" ? "" : urlAdult;
+    updateSearch(searchTerm, selectedGenres, 1, nextCategory, urlStatus, nextType, nextAdult);
   };
 
   const toggleTypeFilter = (typeValue: string) => {
@@ -246,6 +269,19 @@ export function SearchPage() {
   const toggleStatusFilter = (statusValue: string) => {
     const nextStatus = urlStatus === statusValue ? "" : statusValue;
     updateSearch(searchTerm, selectedGenres, 1, urlCategory, nextStatus, urlType);
+  };
+
+  const toggleAdultFilter = () => {
+    if (urlCategory === "adult") {
+      updateSearch(searchTerm, selectedGenres, 1, "", urlStatus, urlType, "");
+      return;
+    }
+    const nextAdult = urlAdult === "include" ? "" : "include";
+    updateSearch(searchTerm, selectedGenres, 1, urlCategory, urlStatus, urlType, nextAdult);
+  };
+
+  const removeAdult = () => {
+    updateSearch(searchTerm, selectedGenres, 1, urlCategory, urlStatus, urlType, "");
   };
 
   const removeGenre = (genreName: string) => {
@@ -412,6 +448,21 @@ export function SearchPage() {
                   </button>
                 );
               })}
+
+              <span className="text-border/60">|</span>
+
+              <button
+                type="button"
+                onClick={toggleAdultFilter}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer select-none ${
+                  urlAdult === "include" || urlCategory === "adult"
+                    ? "bg-rose-600 text-white border-rose-500 shadow-sm shadow-rose-500/30"
+                    : "bg-secondary/60 hover:bg-secondary text-muted-foreground hover:text-foreground border-border/40"
+                }`}
+              >
+                <ShieldAlert className="w-3 h-3" />
+                <span>Include 18+</span>
+              </button>
             </div>
 
             {hasFilters && (
@@ -559,6 +610,21 @@ export function SearchPage() {
                       onClick={removeStatus}
                       className="hover:text-white rounded-full p-0.5 hover:bg-primary/40 transition-colors cursor-pointer"
                       title="Clear status filter"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+
+                {urlAdult && urlCategory !== "adult" && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                    <ShieldAlert className="w-3 h-3" />
+                    <span>18+ Included</span>
+                    <button
+                      type="button"
+                      onClick={removeAdult}
+                      className="hover:text-white rounded-full p-0.5 hover:bg-rose-500/40 transition-colors cursor-pointer"
+                      title="Exclude 18+ results"
                     >
                       <X className="w-3 h-3" />
                     </button>
