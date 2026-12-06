@@ -358,7 +358,7 @@ export const mangaApi = {
 
   getChapterPages: async (
     chapterId: string
-  ): Promise<{ pages: string[]; dataSaverPages: string[] }> => {
+  ): Promise<{ pages: string[]; dataSaverPages: string[]; referer?: string }> => {
     const res = await fetch(`${API_BASE}/manga/chapter/${encodeURIComponent(chapterId)}/pages`, {
       signal: AbortSignal.timeout(15_000),
     });

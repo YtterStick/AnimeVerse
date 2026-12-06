@@ -21,14 +21,18 @@ import { buildStreamProxyUrl } from "@/lib/api";
  *  3. MangaDex official `uploads.mangadex.org` origin via Worker proxy
  *  4. Data-saver variant via Worker proxy (if available)
  */
-function buildPageCandidates(primaryUrl: string, altUrl?: string): string[] {
+function buildPageCandidates(
+  primaryUrl: string,
+  altUrl?: string,
+  referer = "https://mangadex.org/"
+): string[] {
   const candidates: string[] = [];
   const pushUnique = (u: string) => {
     if (u && !candidates.includes(u)) candidates.push(u);
   };
 
   pushUnique(primaryUrl);
-  pushUnique(buildStreamProxyUrl(primaryUrl, { referer: "https://mangadex.org/" }));
+  pushUnique(buildStreamProxyUrl(primaryUrl, { referer }));
 
   const pathMatch = primaryUrl.match(/(\/(?:data|data-saver)\/[a-f0-9]+\/[^?#]+)$/i);
   if (pathMatch) {
@@ -37,7 +41,7 @@ function buildPageCandidates(primaryUrl: string, altUrl?: string): string[] {
   }
 
   if (altUrl && altUrl !== primaryUrl) {
-    pushUnique(buildStreamProxyUrl(altUrl, { referer: "https://mangadex.org/" }));
+    pushUnique(buildStreamProxyUrl(altUrl, { referer }));
   }
 
   return candidates;
@@ -47,6 +51,7 @@ interface MangaPageImageProps {
   pageNumber: number;
   primaryUrl: string;
   altUrl?: string;
+  referer?: string;
   canLoad: boolean;
   onSettled?: () => void;
   onClick?: () => void;
@@ -57,14 +62,15 @@ function MangaPageImage({
   pageNumber,
   primaryUrl,
   altUrl,
+  referer,
   canLoad,
   onSettled,
   onClick,
   className = "",
 }: MangaPageImageProps) {
   const candidates = useMemo(
-    () => buildPageCandidates(primaryUrl, altUrl),
-    [primaryUrl, altUrl]
+    () => buildPageCandidates(primaryUrl, altUrl, referer),
+    [primaryUrl, altUrl, referer]
   );
 
   const [attemptIdx, setAttemptIdx] = useState(0);
@@ -170,6 +176,7 @@ export function MangaReaderPage() {
 
   const [pages, setPages] = useState<string[]>([]);
   const [dataSaverPages, setDataSaverPages] = useState<string[]>([]);
+  const [pageReferer, setPageReferer] = useState<string>("https://mangadex.org/");
   const [useDataSaver, setUseDataSaver] = useState(false);
   const [readingMode, setReadingMode] = useState<"vertical" | "page">(() => {
     try {
@@ -217,6 +224,10 @@ export function MangaReaderPage() {
         if (cancelled) return;
         setPages(res.pages || []);
         setDataSaverPages(res.dataSaverPages || []);
+        setPageReferer(
+          res.referer ||
+            (chapterId.startsWith("wc:") ? "https://weebcentral.com/" : "https://mangadex.org/")
+        );
         setLoading(false);
       })
       .catch((err) => {
@@ -437,6 +448,7 @@ export function MangaReaderPage() {
                 pageNumber={idx + 1}
                 primaryUrl={src}
                 altUrl={alternatePages[idx]}
+                referer={pageReferer}
                 canLoad={idx < unlockedCount}
                 onSettled={() => {
                   setUnlockedCount((prev) =>
@@ -454,6 +466,7 @@ export function MangaReaderPage() {
               pageNumber={pageIndex + 1}
               primaryUrl={activePages[pageIndex]}
               altUrl={alternatePages[pageIndex]}
+              referer={pageReferer}
               canLoad={true}
               onClick={() => {
                 if (pageIndex < activePages.length - 1) {

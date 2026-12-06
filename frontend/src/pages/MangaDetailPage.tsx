@@ -451,7 +451,8 @@ export function MangaDetailPage() {
                           {ch.title ? ` — ${ch.title}` : ""}
                         </p>
                         <p className="text-[11px] text-neutral-500 truncate">
-                          {ch.scanlationGroup || "English"} · {ch.pages} pages
+                          {ch.scanlationGroup || "English"}
+                          {ch.pages > 0 ? ` · ${ch.pages} pages` : ""}
                         </p>
                       </div>
                       <BookOpen className="w-3.5 h-3.5 text-neutral-500 group-hover:text-primary shrink-0" />
