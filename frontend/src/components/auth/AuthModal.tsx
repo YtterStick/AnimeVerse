@@ -25,7 +25,7 @@ function isEmailRateLimitError(msg: string): boolean {
 }
 
 export function AuthModal({ isOpen, onClose, defaultTab = "signin" }: AuthModalProps) {
-  const { isConfigured, signInWithEmail, signUpWithEmail, signInWithGoogle } = useAuth();
+  const { user, isConfigured, signInWithEmail, signUpWithEmail, signInWithGoogle } = useAuth();
   const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<"signin" | "signup">(defaultTab);
@@ -49,6 +49,30 @@ export function AuthModal({ isOpen, onClose, defaultTab = "signin" }: AuthModalP
       setGoogleLoading(false);
     }
   }, [isOpen, defaultTab]);
+
+  // Auto-close modal once Google OAuth completes via native deep-link callback
+  useEffect(() => {
+    if (isOpen && user) {
+      if (googleLoading) {
+        toast.success("Signed in to AniVerse");
+      }
+      setGoogleLoading(false);
+      onClose();
+    }
+  }, [isOpen, user, googleLoading, onClose, toast]);
+
+  // Reset Google button loading state if the user returns from Chrome Custom Tabs without finishing sign-in
+  useEffect(() => {
+    if (!isOpen || !googleLoading) return;
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        // Give the deep-link callback a moment to exchange the code before clearing spinner
+        setTimeout(() => setGoogleLoading(false), 1800);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [isOpen, googleLoading]);
 
   const handleGoogleSignIn = async () => {
     setError(null);

@@ -147,10 +147,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      const normalizedPath = callbackUrl.pathname.replace(/\/+$/, "");
       if (
         callbackUrl.protocol !== "com.aniverse.app:" ||
         callbackUrl.hostname !== "auth" ||
-        callbackUrl.pathname !== "/callback" ||
+        normalizedPath !== "/callback" ||
         handledCallbacks.has(url)
       ) {
         return;
@@ -163,24 +164,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.warn("Could not close the OAuth browser after returning to AniVerse.", error);
       }
 
+      const hashParams = new URLSearchParams(callbackUrl.hash.replace(/^#/, ""));
       const callbackError =
         callbackUrl.searchParams.get("error_description") ||
-        callbackUrl.searchParams.get("error");
+        callbackUrl.searchParams.get("error") ||
+        hashParams.get("error_description") ||
+        hashParams.get("error");
       if (callbackError) {
         console.error("Google sign-in failed.", callbackError);
         return;
       }
 
-      const code = callbackUrl.searchParams.get("code");
-      if (!code) {
-        console.error("The native sign-in callback did not include an authorization code.");
+      const code = callbackUrl.searchParams.get("code") || hashParams.get("code");
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) {
+          console.error("Could not complete native sign-in.", error);
+        }
         return;
       }
 
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) {
-        console.error("Could not complete native sign-in.", error);
+      const accessToken =
+        hashParams.get("access_token") || callbackUrl.searchParams.get("access_token");
+      const refreshToken =
+        hashParams.get("refresh_token") || callbackUrl.searchParams.get("refresh_token");
+      if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+        if (error) {
+          console.error("Could not restore native sign-in session.", error);
+        }
+        return;
       }
+
+      console.error("The native sign-in callback did not include an authorization code or session tokens.");
     };
 
     void (async () => {

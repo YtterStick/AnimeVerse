@@ -7,6 +7,13 @@ export function AuthCallbackPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    // Check immediately in case Supabase already completed the PKCE code exchange
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        navigate("/", { replace: true });
+      }
+    });
+
     // Supabase client automatically handles hash fragments or code exchanges in the background.
     // We listen to the session state and redirect to home once loaded.
     const {
