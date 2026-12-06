@@ -36,10 +36,13 @@
         'error',
         function (e) {
           var target = e.target || e.srcElement;
-          var isScriptTag = target && target.tagName === 'SCRIPT';
+          var isLocalScriptTag =
+            target &&
+            target.tagName === 'SCRIPT' &&
+            (!target.src || target.src.indexOf(window.location.origin) === 0);
           var msg = (e && e.message ? e.message : '').toLowerCase();
           if (
-            isScriptTag ||
+            isLocalScriptTag ||
             msg.indexOf('failed to load module script') !== -1 ||
             msg.indexOf('dynamically imported module') !== -1 ||
             msg.indexOf('mime type') !== -1

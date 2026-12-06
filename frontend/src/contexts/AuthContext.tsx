@@ -36,6 +36,7 @@ interface AuthContextType {
     password: string
   ) => Promise<{ needsEmailConfirmation: boolean }>;
   signInWithGoogle: () => Promise<void>;
+  signInWithGoogleIdToken: (idToken: string, nonce: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (updates: { username?: string; avatarUrl?: string }) => Promise<void>;
 }
@@ -374,6 +375,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const signInWithGoogleIdToken = useCallback(async (idToken: string, nonce: string) => {
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: "google",
+      token: idToken,
+      nonce,
+    });
+    if (error) throw error;
+  }, []);
+
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
@@ -481,6 +491,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithEmail,
         signUpWithEmail,
         signInWithGoogle,
+        signInWithGoogleIdToken,
         signOut,
         updateProfile,
       }}
