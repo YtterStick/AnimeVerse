@@ -118,12 +118,9 @@ export function MangaNavbar() {
     >
       <div className="mx-auto max-w-[1640px] px-3 sm:px-6 lg:px-8 py-3.5">
         <div className="flex items-center justify-between gap-3">
-          {/* Brand: AniVerse Manga */}
+          {/* Brand: AniVerse */}
           <Link to="/manga" className="flex items-center gap-2 shrink-0" aria-label="AniVerse Manga home">
             <Logo size={34} hideWordmarkOnXs />
-            <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/12 text-[10px] font-bold uppercase tracking-widest text-neutral-200">
-              Manga
-            </span>
           </Link>
 
           {/* Desktop Navigation */}
