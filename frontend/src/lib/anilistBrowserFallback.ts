@@ -289,6 +289,15 @@ function getNewlyReleasedDateBounds(): {
   };
 }
 
+function getStreamableMovieMaxDate(): number {
+  const cutoff = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
+  return (
+    cutoff.getUTCFullYear() * 10000 +
+    (cutoff.getUTCMonth() + 1) * 100 +
+    cutoff.getUTCDate()
+  );
+}
+
 export async function fetchMediaListFallback(
   sort: string[],
   page = 1,
@@ -358,15 +367,16 @@ export const anilistBrowserFallback = {
   newlyReleased: (page = 1) =>
     fetchMediaListFallback(["START_DATE_DESC", "POPULARITY_DESC"], page, 25, {
       status_in: ["RELEASING", "FINISHED"],
-      format_in: ["TV", "MOVIE", "ONA", "OVA"],
+      format_in: ["TV", "ONA"],
       ...getNewlyReleasedDateBounds(),
-      popularity_greater: 800,
+      popularity_greater: 2000,
     }),
 
   movies: (page = 1) =>
     fetchMediaListFallback(["POPULARITY_DESC", "SCORE_DESC"], page, 25, {
       format: "MOVIE",
       status_in: ["RELEASING", "FINISHED"],
+      startDate_lesser: getStreamableMovieMaxDate(),
     }),
 
   popular: (page = 1) => fetchMediaListFallback(["POPULARITY_DESC"], page, 25),
@@ -401,14 +411,15 @@ export const anilistBrowserFallback = {
 
     if (normType === "movie" && !extraVars.status && !query.trim()) {
       extraVars.status_in = ["RELEASING", "FINISHED"];
+      extraVars.startDate_lesser = getStreamableMovieMaxDate();
     }
 
     const isNewlyReleased = orderBy === "newly-released" || orderBy === "start_date";
     if (isNewlyReleased) {
       if (!extraVars.status) extraVars.status_in = ["RELEASING", "FINISHED"];
-      if (!extraVars.format) extraVars.format_in = ["TV", "MOVIE", "ONA", "OVA"];
+      if (!extraVars.format) extraVars.format_in = ["TV", "ONA"];
       Object.assign(extraVars, getNewlyReleasedDateBounds());
-      if (!query.trim() && !genres) extraVars.popularity_greater = 500;
+      if (!query.trim() && !genres) extraVars.popularity_greater = 2000;
     }
 
     if (genres) {

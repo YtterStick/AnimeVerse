@@ -701,6 +701,20 @@ function getNewlyReleasedDateBounds(): {
   };
 }
 
+/**
+ * Japanese theatrical anime movies typically take ~6 months after cinema premiere
+ * before digital/Blu-ray streaming releases exist. Cap general movie browse feeds
+ * to titles released at least 180 days ago so browse rows stay 100% playable.
+ */
+function getStreamableMovieMaxDate(): number {
+  const cutoff = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
+  return (
+    cutoff.getUTCFullYear() * 10000 +
+    (cutoff.getUTCMonth() + 1) * 100 +
+    cutoff.getUTCDate()
+  );
+}
+
 async function fetchAniListMediaList(
   sort: string[],
   page: number,
@@ -1087,6 +1101,7 @@ export const jikanService = {
 
     if (normType === "movie" && !extraVars.status && !trimmed) {
       extraVars.status_in = ["RELEASING", "FINISHED"];
+      extraVars.startDate_lesser = getStreamableMovieMaxDate();
     }
 
     if (isNewlyReleased) {
@@ -1094,11 +1109,12 @@ export const jikanService = {
         extraVars.status_in = ["RELEASING", "FINISHED"];
       }
       if (!extraVars.format) {
-        extraVars.format_in = ["TV", "MOVIE", "ONA", "OVA"];
+        // Exclude cinema-only theatrical movies & OVAs that have no digital release yet
+        extraVars.format_in = ["TV", "ONA"];
       }
       Object.assign(extraVars, getNewlyReleasedDateBounds());
       if (!trimmed && genreNames.length === 0) {
-        extraVars.popularity_greater = 500;
+        extraVars.popularity_greater = 2000;
       }
     }
 
@@ -1194,11 +1210,11 @@ export const jikanService = {
     );
   },
 
-  // Get newly released anime (recently premiered / released, excluding unreleased)
+  // Get newly released anime (recently premiered streamable TV & ONA series)
   getNewlyReleased: async (page = 1) => {
     return executeJikanRequest<any>(
       "/anime",
-      { status: "airing", order_by: "start_date", sort: "desc", page, limit: 25 },
+      { status: "airing", type: "tv", order_by: "start_date", sort: "desc", page, limit: 25 },
       () =>
         fetchAniListMediaList(
           ["START_DATE_DESC", "POPULARITY_DESC"],
@@ -1206,15 +1222,15 @@ export const jikanService = {
           25,
           {
             status_in: ["RELEASING", "FINISHED"],
-            format_in: ["TV", "MOVIE", "ONA", "OVA"],
+            format_in: ["TV", "ONA"],
             ...getNewlyReleasedDateBounds(),
-            popularity_greater: 800,
+            popularity_greater: 2000,
           }
         )
     );
   },
 
-  // Get all released anime movies sorted by popularity & score
+  // Get streamable released anime movies sorted by popularity & score
   getMovies: async (page = 1) => {
     return executeJikanRequest<any>(
       "/anime",
@@ -1227,6 +1243,7 @@ export const jikanService = {
           {
             format: "MOVIE",
             status_in: ["RELEASING", "FINISHED"],
+            startDate_lesser: getStreamableMovieMaxDate(),
           }
         )
     );
