@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,6 +10,152 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { mangaApi, type MangaChapter, type MangaItem } from "@/lib/mangaApi";
+import { buildStreamProxyUrl } from "@/lib/api";
+
+/**
+ * Builds an ordered list of fallback image URLs for a MangaDex chapter page so a
+ * rate-limited or flaky MangaDex@Home community node never leaves a broken image:
+ *  1. Direct MangaDex@Home URL (fast, 0 proxy bytes)
+ *  2. Same URL routed through our Cloudflare Worker edge proxy (bypasses IP 429 / ISP blocks)
+ *  3. MangaDex official `uploads.mangadex.org` origin via Worker proxy
+ *  4. Data-saver variant via Worker proxy (if available)
+ */
+function buildPageCandidates(primaryUrl: string, altUrl?: string): string[] {
+  const candidates: string[] = [];
+  const pushUnique = (u: string) => {
+    if (u && !candidates.includes(u)) candidates.push(u);
+  };
+
+  pushUnique(primaryUrl);
+  pushUnique(buildStreamProxyUrl(primaryUrl, { referer: "https://mangadex.org/" }));
+
+  const pathMatch = primaryUrl.match(/(\/(?:data|data-saver)\/[a-f0-9]+\/[^?#]+)$/i);
+  if (pathMatch) {
+    const originUrl = `https://uploads.mangadex.org${pathMatch[1]}`;
+    pushUnique(buildStreamProxyUrl(originUrl, { referer: "https://mangadex.org/" }));
+  }
+
+  if (altUrl && altUrl !== primaryUrl) {
+    pushUnique(buildStreamProxyUrl(altUrl, { referer: "https://mangadex.org/" }));
+  }
+
+  return candidates;
+}
+
+interface MangaPageImageProps {
+  pageNumber: number;
+  primaryUrl: string;
+  altUrl?: string;
+  canLoad: boolean;
+  onSettled?: () => void;
+  onClick?: () => void;
+  className?: string;
+}
+
+function MangaPageImage({
+  pageNumber,
+  primaryUrl,
+  altUrl,
+  canLoad,
+  onSettled,
+  onClick,
+  className = "",
+}: MangaPageImageProps) {
+  const candidates = useMemo(
+    () => buildPageCandidates(primaryUrl, altUrl),
+    [primaryUrl, altUrl]
+  );
+
+  const [attemptIdx, setAttemptIdx] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const settledRef = useRef(false);
+  const retryTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    setAttemptIdx(0);
+    setLoaded(false);
+    setFailed(false);
+    settledRef.current = false;
+    return () => {
+      if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
+    };
+  }, [primaryUrl, altUrl]);
+
+  const markSettled = () => {
+    if (!settledRef.current) {
+      settledRef.current = true;
+      onSettled?.();
+    }
+  };
+
+  const handleLoad = () => {
+    setLoaded(true);
+    setFailed(false);
+    markSettled();
+  };
+
+  const handleError = () => {
+    if (attemptIdx + 1 < candidates.length) {
+      const nextIdx = attemptIdx + 1;
+      retryTimerRef.current = window.setTimeout(() => {
+        setAttemptIdx(nextIdx);
+      }, 280 * nextIdx);
+    } else {
+      setFailed(true);
+      markSettled();
+    }
+  };
+
+  const handleManualRetry = () => {
+    setFailed(false);
+    setLoaded(false);
+    setAttemptIdx(0);
+  };
+
+  if (failed) {
+    return (
+      <div className="w-full max-w-[860px] py-12 px-4 rounded-lg bg-card/60 border border-white/[0.08] flex flex-col items-center justify-center gap-2.5 text-center my-1">
+        <p className="text-xs font-medium text-neutral-400">
+          Page {pageNumber} failed to load
+        </p>
+        <button
+          type="button"
+          onClick={handleManualRetry}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-white cursor-pointer transition-colors"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Retry Page {pageNumber}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-full flex justify-center">
+      {!loaded && (
+        <div className="w-full max-w-[860px] aspect-[2/3] bg-card/50 border border-white/[0.04] flex items-center justify-center">
+          <div className="flex flex-col items-center gap-2 text-neutral-500">
+            <div className="w-5 h-5 border-2 border-primary/70 border-t-transparent rounded-full animate-spin" />
+            <span className="text-[11px] font-medium tabular-nums">Page {pageNumber}</span>
+          </div>
+        </div>
+      )}
+      {canLoad && (
+        <img
+          src={candidates[attemptIdx]}
+          alt={`Page ${pageNumber}`}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={handleLoad}
+          onError={handleError}
+          onClick={onClick}
+          className={`${className} ${loaded ? "block" : "sr-only"}`}
+        />
+      )}
+    </div>
+  );
+}
 
 export function MangaReaderPage() {
   const { id, chapterId } = useParams<{ id: string; chapterId: string }>();
@@ -32,11 +178,13 @@ export function MangaReaderPage() {
     }
   });
   const [pageIndex, setPageIndex] = useState(0);
+  // Progressive release window in Vertical mode: start with 4 pages and unlock more
+  // as earlier pages settle so MangaDex@Home nodes never 429 from a 30-image burst.
+  const [unlockedCount, setUnlockedCount] = useState(4);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  // Ensure manga metadata and chapter list exist on direct URL visits
   useEffect(() => {
     if (!mangaId || manga) return;
     mangaApi
@@ -59,6 +207,7 @@ export function MangaReaderPage() {
     setLoading(true);
     setError(null);
     setPageIndex(0);
+    setUnlockedCount(4);
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
     mangaApi
@@ -97,6 +246,8 @@ export function MangaReaderPage() {
 
   const activePages =
     useDataSaver && dataSaverPages.length > 0 ? dataSaverPages : pages;
+  const alternatePages =
+    useDataSaver && dataSaverPages.length > 0 ? pages : dataSaverPages;
 
   // Keyboard navigation in Single Page mode
   useEffect(() => {
@@ -138,7 +289,7 @@ export function MangaReaderPage() {
   return (
     <div className="min-h-screen bg-[#070709] text-white flex flex-col">
       {/* Reader Control Bar */}
-      <div className="sticky top-[62px] sm:top-[66px] z-30 bg-[#0a0a0d]/95 backdrop-blur-md border-b border-white/[0.08] px-3 sm:px-6 py-2.5">
+      <div className="sticky top-[68px] sm:top-[72px] z-30 bg-[#0a0a0d]/95 backdrop-blur-md border-b border-white/[0.08] px-3 sm:px-6 py-2.5">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
@@ -269,38 +420,43 @@ export function MangaReaderPage() {
             </button>
           </div>
         ) : readingMode === "vertical" ? (
-          <div className="flex flex-col items-center gap-1">
+          <div className="flex flex-col items-center gap-0.5">
             {activePages.map((src, idx) => (
-              <img
-                key={src}
-                src={src}
-                alt={`Page ${idx + 1}`}
-                loading={idx < 3 ? "eager" : "lazy"}
-                referrerPolicy="no-referrer"
+              <MangaPageImage
+                key={`${chapterId}-${idx}-${useDataSaver ? "ds" : "hd"}`}
+                pageNumber={idx + 1}
+                primaryUrl={src}
+                altUrl={alternatePages[idx]}
+                canLoad={idx < unlockedCount}
+                onSettled={() => {
+                  setUnlockedCount((prev) =>
+                    prev <= idx + 3 ? Math.min(activePages.length, idx + 4) : prev
+                  );
+                }}
                 className="w-full max-w-[860px] h-auto select-none bg-[#111]"
               />
             ))}
           </div>
         ) : (
           <div className="flex flex-col items-center space-y-3">
-            <div className="relative w-full flex justify-center">
-              <img
-                src={activePages[pageIndex]}
-                alt={`Page ${pageIndex + 1} of ${activePages.length}`}
-                referrerPolicy="no-referrer"
-                onClick={() => {
-                  if (pageIndex < activePages.length - 1) {
-                    setPageIndex((i) => i + 1);
-                    window.scrollTo({ top: 0, behavior: "instant" });
-                  } else if (nextChapter) {
-                    navigate(`/manga/${mangaId}/read/${nextChapter.id}`, {
-                      state: { manga, chapters },
-                    });
-                  }
-                }}
-                className="max-h-[85vh] w-auto max-w-full object-contain cursor-pointer select-none"
-              />
-            </div>
+            <MangaPageImage
+              key={`${chapterId}-p-${pageIndex}-${useDataSaver ? "ds" : "hd"}`}
+              pageNumber={pageIndex + 1}
+              primaryUrl={activePages[pageIndex]}
+              altUrl={alternatePages[pageIndex]}
+              canLoad={true}
+              onClick={() => {
+                if (pageIndex < activePages.length - 1) {
+                  setPageIndex((i) => i + 1);
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                } else if (nextChapter) {
+                  navigate(`/manga/${mangaId}/read/${nextChapter.id}`, {
+                    state: { manga, chapters },
+                  });
+                }
+              }}
+              className="max-h-[85vh] w-auto max-w-full object-contain cursor-pointer select-none"
+            />
 
             <div className="flex items-center gap-4 text-xs text-neutral-300 tabular-nums">
               <button
