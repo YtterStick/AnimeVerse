@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
 import {
   Star,
   Calendar,
   Play,
-  Plus,
-  Check,
   AlertCircle,
   RefreshCw,
   ChevronDown,
   ChevronUp,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAnimeDetail, useAnimeEpisodes } from "@/hooks/useAnime";
 import { useWatchHistory, useWatchlist } from "@/hooks/useWatchHistory";
@@ -17,12 +17,25 @@ import { getRecentLocalHistory, isEpisodeFinished } from "@/lib/watchProgress";
 import { EpisodeList } from "@/components/anime/EpisodeList";
 import { AnimeSeasons } from "@/components/anime/AnimeSeasons";
 import { GenreBadge } from "@/components/anime/GenreBadge";
+import { WatchlistButton } from "@/components/anime/WatchlistButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { formatScore } from "@/lib/utils";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
 import { useToast } from "@/contexts/ToastContext";
 import type { Anime } from "@/types";
+
+function extractYoutubeId(trailer: Anime["trailer"] | null | undefined): string | null {
+  if (!trailer) return null;
+  if (trailer.youtube_id && /^[a-zA-Z0-9_-]{11}$/.test(trailer.youtube_id)) {
+    return trailer.youtube_id;
+  }
+  const raw = (trailer as { embed_url?: string | null }).embed_url || trailer.url || "";
+  const match = raw.match(
+    /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+}
 
 export function AnimePage() {
   const { id } = useParams<{ id: string }>();
@@ -31,12 +44,15 @@ export function AnimePage() {
   const initialAnime = (location.state as { anime?: Anime } | null)?.anime ?? null;
 
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
-  const [watchlistAnimKey, setWatchlistAnimKey] = useState(0);
-  const [justAddedBurst, setJustAddedBurst] = useState(false);
+  const [trailerReady, setTrailerReady] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(true);
+  const trailerIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     setSynopsisExpanded(false);
+    setTrailerReady(false);
+    setTrailerMuted(true);
   }, [animeId]);
 
   const { anime, loading: detailLoading, error: detailError, retry } = useAnimeDetail(
@@ -196,17 +212,33 @@ export function AnimePage() {
   const showAltTitle = Boolean(altTitle && altTitle !== title);
 
   const isSaved = isInWatchlist(anime.mal_id);
+  const youtubeId = extractYoutubeId(anime.trailer);
+  const trailerEmbedUrl = youtubeId
+    ? `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&playsinline=1&controls=0&loop=1&playlist=${youtubeId}&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1`
+    : null;
+
+  const toggleTrailerMute = () => {
+    const nextMuted = !trailerMuted;
+    setTrailerMuted(nextMuted);
+    try {
+      trailerIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({
+          event: "command",
+          func: nextMuted ? "mute" : "unMute",
+          args: [],
+        }),
+        "*"
+      );
+    } catch {
+      // Ignore postMessage restriction
+    }
+  };
 
   const handleWatchlistToggle = async () => {
-    setWatchlistAnimKey((k) => k + 1);
     try {
       if (isSaved) {
-        setJustAddedBurst(false);
         await removeFromWatchlist(anime.mal_id);
-        toast.info(`Removed "${title}" from Watchlist`);
       } else {
-        setJustAddedBurst(true);
-        window.setTimeout(() => setJustAddedBurst(false), 520);
         await addToWatchlist({
           anime_id: anime.mal_id,
           anime_title: anime.title_english || anime.title,
@@ -218,10 +250,8 @@ export function AnimePage() {
             null,
           anime_type: anime.type,
         });
-        toast.success(`Added "${title}" to Watchlist`);
       }
     } catch {
-      setJustAddedBurst(false);
       toast.error("Couldn't update your watchlist. Please try again.");
     }
   };
@@ -270,48 +300,16 @@ export function AnimePage() {
   };
 
   const renderWatchlistButton = (compact = false) => (
-    <Button
-      key={`anime-wl-${watchlistAnimKey}`}
-      variant={isUpcoming && !anime.trailer?.url ? "default" : "outline"}
+    <WatchlistButton
+      isSaved={isSaved}
       onClick={handleWatchlistToggle}
-      className={`relative rounded-lg h-11 ${
-        compact ? "px-4" : "px-5"
-      } border flex items-center justify-center gap-2 font-semibold transition-colors cursor-pointer active:scale-[0.97] ${
-        watchlistAnimKey > 0 ? "watchlist-btn-pop" : ""
-      } ${
-        isSaved
-          ? "bg-primary/15 border-primary/45 text-white hover:bg-primary/25"
-          : isUpcoming && !anime.trailer?.url
-            ? "bg-primary hover:bg-primary/90 text-white border-transparent flex-1"
-            : "border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-white"
+      savedLabel={compact ? "Saved" : "In Watchlist"}
+      unsavedLabel={compact ? "My List" : "Add to List"}
+      emphasizeUnsaved={Boolean(isUpcoming && !anime.trailer?.url)}
+      className={`${compact ? "px-4" : "px-5"} ${
+        isUpcoming && !anime.trailer?.url ? "flex-1" : ""
       }`}
-    >
-      {justAddedBurst && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-lg border border-primary/80 watchlist-ring-burst"
-        />
-      )}
-      {isSaved ? (
-        <>
-          <Check
-            key={`anime-wl-saved-${watchlistAnimKey}`}
-            className={`w-4 h-4 text-primary shrink-0 ${
-              watchlistAnimKey > 0 ? "watchlist-icon-pop" : ""
-            }`}
-          />
-          <span>{compact ? "Saved" : "In Watchlist"}</span>
-        </>
-      ) : (
-        <>
-          <Plus
-            key={`anime-wl-add-${watchlistAnimKey}`}
-            className={`w-4 h-4 shrink-0 ${watchlistAnimKey > 0 ? "watchlist-icon-pop" : ""}`}
-          />
-          <span>{compact ? "My List" : "Add to List"}</span>
-        </>
-      )}
-    </Button>
+    />
   );
 
   const inlineMeta = (
@@ -367,16 +365,59 @@ export function AnimePage() {
 
   return (
     <div className="w-full pb-24 lg:pb-16 page-enter">
-      {/* Compact Atmospheric Backdrop */}
-      <div className="relative w-full h-[200px] sm:h-[260px] lg:h-[340px] bg-[#09090b] overflow-hidden">
+      {/* Atmospheric Backdrop + Auto-Playing Muted Trailer Preview */}
+      <div
+        className={`relative w-full bg-[#09090b] overflow-hidden ${
+          trailerEmbedUrl
+            ? "h-[235px] sm:h-[295px] lg:h-[400px]"
+            : "h-[200px] sm:h-[260px] lg:h-[340px]"
+        }`}
+      >
         <img
           src={bannerImage}
           alt=""
           aria-hidden="true"
-          className="w-full h-full object-cover object-center opacity-35 blur-sm scale-105"
+          className={`w-full h-full object-cover object-center scale-105 transition-opacity duration-500 ${
+            trailerReady ? "opacity-0" : "opacity-35 blur-sm"
+          }`}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/75 to-black/30" />
-        <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-background/80 via-transparent to-transparent" />
+
+        {trailerEmbedUrl && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden flex items-center justify-center">
+            <iframe
+              ref={trailerIframeRef}
+              key={youtubeId}
+              src={trailerEmbedUrl}
+              title={`${title} trailer preview`}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
+              onLoad={() => setTrailerReady(true)}
+              className={`min-w-full min-h-full aspect-video border-0 scale-[1.24] sm:scale-[1.18] transition-opacity duration-700 ${
+                trailerReady ? "opacity-80" : "opacity-0"
+              }`}
+            />
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/60 to-black/30" />
+        <div className="pointer-events-none hidden lg:block absolute inset-0 bg-gradient-to-r from-background/85 via-transparent to-transparent" />
+
+        {trailerEmbedUrl && (
+          <button
+            type="button"
+            onClick={toggleTrailerMute}
+            aria-label={trailerMuted ? "Unmute trailer preview" : "Mute trailer preview"}
+            title={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+            className="absolute top-3 right-3 sm:top-4 sm:right-6 z-20 inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-black/55 hover:bg-black/75 border border-white/15 text-white/90 text-xs font-medium backdrop-blur-sm transition-colors cursor-pointer"
+          >
+            {trailerMuted ? (
+              <VolumeX className="w-3.5 h-3.5" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 text-primary" />
+            )}
+            <span className="hidden sm:inline">{trailerMuted ? "Muted" : "Sound On"}</span>
+          </button>
+        )}
       </div>
 
       {/* Main Content Container */}

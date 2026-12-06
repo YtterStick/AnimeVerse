@@ -669,44 +669,5 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   animation: qrPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Tactile Watchlist Toggle Animations */
-@keyframes watchlistBtnBounce {
-  0% { transform: scale(1); }
-  28% { transform: scale(0.94); }
-  68% { transform: scale(1.04); }
-  100% { transform: scale(1); }
-}
-
-@keyframes watchlistIconPop {
-  0% { transform: scale(0.45) rotate(-18deg); opacity: 0.4; }
-  58% { transform: scale(1.24) rotate(6deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
-}
-
-@keyframes watchlistRingBurst {
-  0% { transform: scale(0.96); opacity: 0.65; }
-  100% { transform: scale(1.08, 1.24); opacity: 0; }
-}
-
-.watchlist-btn-pop {
-  animation: watchlistBtnBounce 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.watchlist-icon-pop {
-  animation: watchlistIconPop 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.watchlist-ring-burst {
-  animation: watchlistRingBurst 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .watchlist-btn-pop,
-  .watchlist-icon-pop,
-  .watchlist-ring-burst {
-    animation: none;
-  }
-}
-
 
 

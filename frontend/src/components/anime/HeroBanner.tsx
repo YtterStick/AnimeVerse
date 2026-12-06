@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Play, Plus, Check, Star, ChevronLeft, ChevronRight } from "lucide-react";
+import { Play, Star, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WatchlistButton } from "@/components/anime/WatchlistButton";
 import type { Anime } from "@/types";
 import { useWatchlist } from "@/hooks/useWatchHistory";
 import { truncateText, formatScore } from "@/lib/utils";
@@ -20,8 +21,6 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   const { formatTitle, language } = useTitleLanguage();
   const toast = useToast();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [watchlistAnimKey, setWatchlistAnimKey] = useState(0);
-  const [justAddedBurst, setJustAddedBurst] = useState(false);
 
   const bannerList = trendingList?.slice(0, 5) || [];
 
@@ -91,25 +90,18 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   };
 
   const handleWatchlistClick = async () => {
-    setWatchlistAnimKey((k) => k + 1);
     try {
       if (isSaved) {
-        setJustAddedBurst(false);
         await removeFromWatchlist(currentAnime.mal_id);
-        toast.info(`Removed "${title}" from Watchlist`);
       } else {
-        setJustAddedBurst(true);
-        window.setTimeout(() => setJustAddedBurst(false), 520);
         await addToWatchlist({
           anime_id: currentAnime.mal_id,
           anime_title: formatTitle(currentAnime),
           anime_image: currentAnime.images?.webp?.image_url || currentAnime.images?.jpg?.image_url,
           anime_type: currentAnime.type,
         });
-        toast.success(`Added "${title}" to Watchlist`);
       }
     } catch {
-      setJustAddedBurst(false);
       toast.error("Couldn't update your watchlist. Please try again.");
     }
   };
@@ -213,47 +205,16 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
           <div className="flex items-center gap-3 pt-1.5">
             <Button
               onClick={handlePlayClick}
-              className="bg-white hover:bg-neutral-200 text-black rounded-lg px-6 py-5 font-bold flex items-center gap-2 shadow-lg transition-colors duration-150 cursor-pointer"
+              className="bg-white hover:bg-neutral-200 text-black rounded-lg h-11 px-6 font-bold flex items-center gap-2 shadow-lg transition-colors duration-150 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-black text-black" />
               Watch Now
             </Button>
-            <Button
-              key={`wl-btn-${watchlistAnimKey}`}
-              variant="outline"
+            <WatchlistButton
+              isSaved={isSaved}
               onClick={handleWatchlistClick}
-              className={`relative rounded-lg px-5 py-5 border flex items-center gap-2 transition-colors duration-150 cursor-pointer active:scale-[0.97] ${
-                watchlistAnimKey > 0 ? "watchlist-btn-pop" : ""
-              } ${
-                isSaved
-                  ? "border-primary/45 bg-primary/15 hover:bg-primary/25 text-white"
-                  : "border-white/15 bg-white/[0.07] hover:bg-white/[0.14] text-white"
-              }`}
-            >
-              {justAddedBurst && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-lg border border-primary/80 watchlist-ring-burst"
-                />
-              )}
-              {isSaved ? (
-                <>
-                  <Check
-                    key={`wl-icon-saved-${watchlistAnimKey}`}
-                    className={`w-4 h-4 text-primary ${watchlistAnimKey > 0 ? "watchlist-icon-pop" : ""}`}
-                  />
-                  <span>In Watchlist</span>
-                </>
-              ) : (
-                <>
-                  <Plus
-                    key={`wl-icon-add-${watchlistAnimKey}`}
-                    className={`w-4 h-4 ${watchlistAnimKey > 0 ? "watchlist-icon-pop" : ""}`}
-                  />
-                  <span>Add to List</span>
-                </>
-              )}
-            </Button>
+              className="px-5"
+            />
           </div>
         </div>
 
