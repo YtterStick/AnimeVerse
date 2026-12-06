@@ -678,8 +678,15 @@ export function VideoPlayer({
       provider.library = Hls;
       provider.config = {
         loader: createResilientHlsLoader(),
-        maxBufferLength: 120,
-        maxMaxBufferLength: 300,
+        // Always start at highest quality (1080p) on both desktop & mobile instead of
+        // hls.js's 500 Kbps default estimate; ABR still steps down automatically if real
+        // internet bandwidth drops. Never cap 1080p to mobile CSS viewport width.
+        capLevelToPlayerSize: false,
+        abrEwmaDefaultEstimate: 6_000_000,
+        abrBandWidthFactor: 0.95,
+        abrBandWidthUpFactor: 0.85,
+        maxBufferLength: 60,
+        maxMaxBufferLength: 180,
         backBufferLength: 60,
         maxBufferHole: 0.5,
         nudgeOffset: 0.2,
@@ -699,13 +706,32 @@ export function VideoPlayer({
       provider.onInstance((hls) => {
         hlsInstanceRef.current = hls;
         hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+          const levels = data?.levels || [];
           const heights = Array.from(
             new Set(
-              (data?.levels || [])
+              levels
                 .map((lvl: any) => Number(lvl?.height))
                 .filter((h: number) => Number.isFinite(h) && h > 0)
             )
           ).sort((a, b) => a - b);
+
+          // Force initial startLevel to highest available resolution (e.g. 1080p) while
+          // leaving ABR auto-adaptation enabled if the user's connection slows down.
+          if (levels.length > 1) {
+            let bestIdx = 0;
+            for (let i = 1; i < levels.length; i++) {
+              const curH = Number(levels[i]?.height) || 0;
+              const bestH = Number(levels[bestIdx]?.height) || 0;
+              const curB = Number(levels[i]?.bitrate) || 0;
+              const bestB = Number(levels[bestIdx]?.bitrate) || 0;
+              if (curH > bestH || (curH === bestH && curB > bestB)) {
+                bestIdx = i;
+              }
+            }
+            hls.startLevel = bestIdx;
+            hls.nextLevel = bestIdx;
+          }
+
           if (heights.length > 0) {
             onQualitiesDetectedRef.current?.(heights);
           }

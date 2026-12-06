@@ -70,11 +70,31 @@ export function deobfuscateZokoPayload(encoded: string): ZokoEmbedPayload | null
   }
 }
 
+function inferLangCodeFromLabel(label: string, fallbackLang?: string): string {
+  const lower = label.toLowerCase();
+  if (/\benglish\b/.test(lower)) return "en";
+  if (/\barabic\b/.test(lower)) return "ar";
+  if (/\bfrench\b|fran[cç]ais/.test(lower)) return "fr";
+  if (/\bgerman\b|deutsch/.test(lower)) return "de";
+  if (/\bitalian\b|italiano/.test(lower)) return "it";
+  if (/\bportuguese\b|portugu[eê]s/.test(lower)) return "pt";
+  if (/\brussian\b/.test(lower)) return "ru";
+  if (/\bspanish\b|espa[nñ]ol/.test(lower)) return "es";
+  if (/\bjapanese\b/.test(lower)) return "ja";
+  if (/\bindonesian\b/.test(lower)) return "id";
+  if (/\bthai\b/.test(lower)) return "th";
+  if (/\bvietnamese\b/.test(lower)) return "vi";
+  if (/\bkorean\b/.test(lower)) return "ko";
+  if (/\bchinese\b/.test(lower)) return "zh";
+  return (fallbackLang || "und").trim().toLowerCase() || "und";
+}
+
 /** Clean noisy ZokoAnime subtitle track labels (e.g. "English (English - Dialog - (SRT))"). */
 export function formatZokoSubtitleLabel(rawLabel?: string, lang?: string): string {
   const trimmed = (rawLabel || "").trim();
-  const isEnglish =
-    (lang || "").toLowerCase().startsWith("en") || /\benglish\b/i.test(trimmed);
+  const isEnglish = trimmed
+    ? /\benglish\b/i.test(trimmed)
+    : (lang || "").toLowerCase().startsWith("en");
 
   if (isEnglish) {
     if (/signs\s*&?\s*songs/i.test(trimmed)) return "English (Signs & Songs)";
@@ -101,15 +121,16 @@ function normalizeZokoSubtitles(
     const subUrl = sanitizeUrl(raw?.src || raw?.url || "");
     if (!subUrl || !subUrl.startsWith("http")) continue;
 
-    const lang = (raw.lang || "en").trim().toLowerCase();
-    const label = formatZokoSubtitleLabel(raw.label, lang);
+    const rawLang = (raw.lang || "").trim().toLowerCase();
+    const label = formatZokoSubtitleLabel(raw.label, rawLang);
+    const inferredLang = inferLangCodeFromLabel(label, rawLang);
     const isSigns = /signs\s*&?\s*songs/i.test(label);
-    const isEnglish = lang.startsWith("en") || /^english/i.test(label);
+    const isEnglish = inferredLang === "en" || /^english/i.test(label);
 
     let priority = 0;
     if (isEnglish && !isSigns) priority += 100;
     else if (isEnglish) priority += 40;
-    if (raw.default && !isSigns) priority += 20;
+    if (raw.default && isEnglish && !isSigns) priority += 20;
 
     scored.push({
       priority,
@@ -117,7 +138,7 @@ function normalizeZokoSubtitles(
         id: `zoko-sub-track-${i}`,
         url: options.buildStreamProxyUrl(subUrl, ZOKO_MEDIA_REFERER),
         label,
-        lang: isEnglish ? "en" : lang || "en",
+        lang: inferredLang,
         type: "vtt",
       },
     });

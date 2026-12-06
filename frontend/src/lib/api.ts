@@ -519,17 +519,16 @@ export const streamApi = {
       fresh,
     };
 
-    // 1. Resolve KAA directly in the browser + Cloudflare Worker first (0 bytes on Render)
-    const clientServers = await resolveKaaClient(animeId, episode).catch(() => []);
-
-    // 2. When KAA returns nothing (or user clicked Retry), resolve ZokoAnime cleanly via Worker
-    // before falling back to Render so shows like Special A get clean non-Italian SUB+DUB quickly.
+    // 1. Resolve ZokoAnime (high-bitrate crisp 1080p SUB+DUB with English soft-subs & skip markers)
+    // and KAA in parallel directly in the browser + Cloudflare Worker (0 bytes on Render).
     let zokoServers: MultiStreamResult["servers"] = [];
+    let clientServers: MultiStreamResult["servers"] = [];
     let backendValue: MultiStreamResult | null = null;
 
     if (fresh) {
-      [zokoServers, backendValue] = await Promise.all([
+      [zokoServers, clientServers, backendValue] = await Promise.all([
         resolveZokoClient(animeId, episode, zokoOptions).catch(() => []),
+        resolveKaaClient(animeId, episode).catch(() => []),
         fetchApi<MultiStreamResult>(
           `/stream/${animeId}/${episode}?fresh=1`,
           { timeoutMs: 8500, maxAttempts: 1 }
@@ -538,9 +537,12 @@ export const streamApi = {
           return null;
         }),
       ]);
-    } else if (clientServers.length === 0) {
-      zokoServers = await resolveZokoClient(animeId, episode, zokoOptions).catch(() => []);
-      if (zokoServers.length === 0) {
+    } else {
+      [zokoServers, clientServers] = await Promise.all([
+        resolveZokoClient(animeId, episode, zokoOptions).catch(() => []),
+        resolveKaaClient(animeId, episode).catch(() => []),
+      ]);
+      if (zokoServers.length === 0 && clientServers.length === 0) {
         backendValue = await fetchApi<MultiStreamResult>(
           `/stream/${animeId}/${episode}`,
           { timeoutMs: 8500, maxAttempts: 1 }
@@ -567,9 +569,9 @@ export const streamApi = {
     const italianBackend = backendServers.filter((s) => isItalianHardsubServer(s.id));
     const hasKaa = backendServers.some((s) => s.id.startsWith("kaa-"));
     const mergedClean = [
+      ...zokoServers,
       ...(hasKaa ? [] : clientServers),
       ...nonItalianBackend,
-      ...zokoServers,
     ];
 
     res.servers = [...mergedClean, ...italianBackend];
