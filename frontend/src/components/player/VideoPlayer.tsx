@@ -380,6 +380,12 @@ export function VideoPlayer({
   onQualitiesDetectedRef.current = onQualitiesDetected;
   const autoSkippedRef = useRef<Set<string>>(new Set());
   const hasSeekedInitialRef = useRef(false);
+  const hasCanPlayRef = useRef(false);
+  const startupWatchdogRef = useRef<number | undefined>(undefined);
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
   const shouldAutoPlayOnLoadRef = useRef(true);
   const lastPlaybackTimeRef = useRef<number>(initialTime > 0 ? initialTime : 0);
   const recoveryAttemptsRef = useRef<number>(0);
@@ -729,7 +735,6 @@ export function VideoPlayer({
               }
             }
             hls.startLevel = bestIdx;
-            hls.nextLevel = bestIdx;
           }
 
           if (heights.length > 0) {
@@ -984,6 +989,11 @@ export function VideoPlayer({
   // Seek to initial position, activate subtitles, and ensure playback starts on episode transitions
   const handleCanPlay = () => {
     if (!activeSrc) return;
+    hasCanPlayRef.current = true;
+    if (startupWatchdogRef.current) {
+      window.clearTimeout(startupWatchdogRef.current);
+      startupWatchdogRef.current = undefined;
+    }
     seekToInitialIfReady();
     if (playerRef.current?.duration) {
       setDuration(playerRef.current.duration);
@@ -994,6 +1004,32 @@ export function VideoPlayer({
       Promise.resolve(playerRef.current?.play?.()).catch(() => {});
     }
   };
+
+  // Startup watchdog: if the active server stalls for >8.5s without producing a playable frame
+  // and another server is available, automatically fail over instead of waiting 20-40s.
+  const serverCount = availableServers?.length || 0;
+  useEffect(() => {
+    hasCanPlayRef.current = false;
+    if (startupWatchdogRef.current) {
+      window.clearTimeout(startupWatchdogRef.current);
+      startupWatchdogRef.current = undefined;
+    }
+    if (!activeSrc || isLoadingStream || serverCount <= 1) return;
+
+    startupWatchdogRef.current = window.setTimeout(() => {
+      if (!hasCanPlayRef.current && lastPlaybackTimeRef.current <= 0.5) {
+        console.warn("[VideoPlayer] Server startup exceeded 8.5s — triggering fast failover");
+        onErrorRef.current?.({ detail: { message: "Server startup timed out" } });
+      }
+    }, 8500);
+
+    return () => {
+      if (startupWatchdogRef.current) {
+        window.clearTimeout(startupWatchdogRef.current);
+        startupWatchdogRef.current = undefined;
+      }
+    };
+  }, [activeSrc, isLoadingStream, serverCount]);
 
   const handleLoadedMetadata = () => {
     if (!activeSrc) return;

@@ -328,7 +328,30 @@ export function WatchPage() {
         if (!cancelled) {
           if (res.servers && res.servers.length > 0) {
             let targetIdx = res.default >= 0 ? res.default : 0;
-            if (preferredCategoryRef.current) {
+            const targetCat = preferredCategoryRef.current || (res.servers[targetIdx]?.category || "SUB");
+
+            // Prefer the best remembered working server for this specific anime (if available)
+            let savedServerName: string | null = null;
+            try {
+              savedServerName = localStorage.getItem(`aniverse:best-server:${animeId}`);
+            } catch {
+              savedServerName = null;
+            }
+            if (savedServerName) {
+              const savedIdx = res.servers.findIndex(
+                (s, idx) =>
+                  (s.category || "SUB") === targetCat &&
+                  getCleanServerName(s.name, idx).toLowerCase() === savedServerName!.toLowerCase()
+              );
+              if (savedIdx !== -1) {
+                targetIdx = savedIdx;
+              } else if (preferredCategoryRef.current) {
+                const catIdx = res.servers.findIndex(
+                  (s) => (s.category || "SUB") === preferredCategoryRef.current
+                );
+                if (catIdx !== -1) targetIdx = catIdx;
+              }
+            } else if (preferredCategoryRef.current) {
               const catIdx = res.servers.findIndex(
                 (s) => (s.category || "SUB") === preferredCategoryRef.current
               );
@@ -482,12 +505,20 @@ export function WatchPage() {
   };
 
   const handleServerChange = (index: number) => {
-    // Retain playback timestamp and SUB/DUB preference across episodes
+    // Retain playback timestamp, SUB/DUB preference, and best server for this anime
     const cur = Math.floor(currentPlaybackTimeRef.current);
     if (cur > 0) setInitialTime(cur);
     const chosen = multiStream?.servers?.[index];
     if (chosen) {
       preferredCategoryRef.current = chosen.category || "SUB";
+      try {
+        localStorage.setItem(
+          `aniverse:best-server:${animeId}`,
+          getCleanServerName(chosen.name, index)
+        );
+      } catch {
+        // Ignore storage errors
+      }
     }
     setSelectedServer(index);
   };
@@ -525,8 +556,14 @@ export function WatchPage() {
       const curTime = Math.floor(currentPlaybackTimeRef.current);
       if (curTime > 0) setInitialTime(curTime);
 
+      const nextCleanName = getCleanServerName(nextServer.name, nextIndex);
+      try {
+        localStorage.setItem(`aniverse:best-server:${animeId}`, nextCleanName);
+      } catch {
+        // Ignore storage errors
+      }
       setServerToast(
-        `Server "${getCleanServerName(currentServer?.name, selectedServer)}" is unavailable for this episode. Switched to "${getCleanServerName(nextServer.name, nextIndex)}".`
+        `Server "${getCleanServerName(currentServer?.name, selectedServer)}" was slow or unavailable. Switched to "${nextCleanName}".`
       );
       setSelectedServer(nextIndex);
       return;

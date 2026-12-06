@@ -169,21 +169,108 @@ export function mapAniListToAnime(m: any): Anime {
   };
 }
 
-async function queryAniListBrowser(query: string, variables: Record<string, unknown> = {}) {
-  const res = await fetch(ANILIST_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(7000),
-  });
-  if (!res.ok) {
-    throw new Error(`AniList browser fallback HTTP ${res.status}`);
+const ANILIST_CACHE_TTL_MS = 15 * 60 * 1000;
+const ANILIST_MAX_CACHE = 80;
+const anilistMemoryCache = new Map<string, { expiresAt: number; data: any }>();
+const anilistInFlight = new Map<string, Promise<any>>();
+let anilistRateLimitedUntil = 0;
+
+export function isAniListRateLimited(): boolean {
+  return Date.now() < anilistRateLimitedUntil;
+}
+
+function getAniListCacheKey(query: string, variables: Record<string, unknown>): string {
+  return `${query.replace(/\s+/g, " ").trim()}::${JSON.stringify(variables)}`;
+}
+
+function readAniListCache(key: string): any | null {
+  const now = Date.now();
+  const mem = anilistMemoryCache.get(key);
+  if (mem && mem.expiresAt > now) return mem.data;
+  try {
+    const raw = window.sessionStorage?.getItem(`aniverse:al:${key.slice(0, 120)}:${key.length}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { k: string; expiresAt: number; data: any };
+    if (parsed?.k === key && parsed.expiresAt > now) {
+      anilistMemoryCache.set(key, { expiresAt: parsed.expiresAt, data: parsed.data });
+      return parsed.data;
+    }
+  } catch {
+    // Ignore storage errors
   }
-  const json = await res.json();
-  return json?.data;
+  return null;
+}
+
+function writeAniListCache(key: string, data: any): void {
+  const expiresAt = Date.now() + ANILIST_CACHE_TTL_MS;
+  if (anilistMemoryCache.size >= ANILIST_MAX_CACHE) {
+    const oldest = anilistMemoryCache.keys().next().value;
+    if (oldest) anilistMemoryCache.delete(oldest);
+  }
+  anilistMemoryCache.set(key, { expiresAt, data });
+  try {
+    window.sessionStorage?.setItem(
+      `aniverse:al:${key.slice(0, 120)}:${key.length}`,
+      JSON.stringify({ k: key, expiresAt, data })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+async function queryAniListBrowser(query: string, variables: Record<string, unknown> = {}) {
+  const cacheKey = getAniListCacheKey(query, variables);
+  const cached = readAniListCache(cacheKey);
+  if (cached !== null) return cached;
+
+  if (isAniListRateLimited()) {
+    throw new Error("AniList rate-limited (cooldown active)");
+  }
+
+  const existing = anilistInFlight.get(cacheKey);
+  if (existing) return existing;
+
+  const task = (async () => {
+    try {
+      const res = await fetch(ANILIST_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(7000),
+      });
+      if (res.status === 429) {
+        const retryAfter = parseInt(res.headers.get("Retry-After") || "", 10);
+        const cooldownMs = Number.isFinite(retryAfter)
+          ? Math.max(30_000, Math.min(retryAfter * 1000, 90_000))
+          : 60_000;
+        anilistRateLimitedUntil = Date.now() + cooldownMs;
+        throw new Error("AniList browser fallback HTTP 429");
+      }
+      if (!res.ok) {
+        throw new Error(`AniList browser fallback HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      if (json?.data) {
+        writeAniListCache(cacheKey, json.data);
+      }
+      return json?.data;
+    } catch (err) {
+      // AniList omits Access-Control-Allow-Origin on 429 responses, so Chrome surfaces
+      // them as TypeError ("Failed to fetch"). Trip a 45s cooldown so we don't spam 429s.
+      if (err instanceof TypeError) {
+        anilistRateLimitedUntil = Math.max(anilistRateLimitedUntil, Date.now() + 45_000);
+      }
+      throw err;
+    } finally {
+      anilistInFlight.delete(cacheKey);
+    }
+  })();
+
+  anilistInFlight.set(cacheKey, task);
+  return task;
 }
 
 function getNewlyReleasedDateBounds(): {
@@ -454,51 +541,80 @@ export const anilistBrowserFallback = {
   },
 
   episodes: async (id: number): Promise<ApiResponse<Episode[]>> => {
-    const data = await queryAniListBrowser(
-      `query ($idMal: Int) {
-        Media(idMal: $idMal, type: ANIME) {
-          episodes
-          nextAiringEpisode { episode }
-          streamingEpisodes { title }
+    try {
+      const data = await queryAniListBrowser(
+        `query ($idMal: Int) {
+          Media(idMal: $idMal, type: ANIME) {
+            episodes
+            nextAiringEpisode { episode }
+            streamingEpisodes { title }
+          }
+        }`,
+        { idMal: id }
+      );
+      const m = data?.Media;
+      const titleMap = new Map<number, string>();
+      for (const se of m?.streamingEpisodes || []) {
+        const match = String(se.title || "").match(/Episode\s+(\d+)\s*[-–:]?\s*(.*)/i);
+        if (match) {
+          const epNum = parseInt(match[1], 10);
+          if (!isNaN(epNum)) titleMap.set(epNum, match[2]?.trim() || `Episode ${epNum}`);
         }
-      }`,
-      { idMal: id }
-    );
-    const m = data?.Media;
-    const titleMap = new Map<number, string>();
-    for (const se of m?.streamingEpisodes || []) {
-      const match = String(se.title || "").match(/Episode\s+(\d+)\s*[-–:]?\s*(.*)/i);
-      if (match) {
-        const epNum = parseInt(match[1], 10);
-        if (!isNaN(epNum)) titleMap.set(epNum, match[2]?.trim() || `Episode ${epNum}`);
       }
-    }
-    const airedCount = m?.nextAiringEpisode?.episode
-      ? Math.max(1, m.nextAiringEpisode.episode - 1)
-      : m?.episodes || titleMap.size || 12;
-    const total = Math.max(airedCount, titleMap.size, 1);
-    const eps: Episode[] = [];
-    for (let i = 1; i <= total; i++) {
-      eps.push({
-        mal_id: i,
-        title: titleMap.get(i) || `Episode ${i}`,
-        title_japanese: null,
-        title_romanji: null,
-        aired: null,
-        filler: false,
-        recap: false,
-        episode_number: i,
+      const airedCount = m?.nextAiringEpisode?.episode
+        ? Math.max(1, m.nextAiringEpisode.episode - 1)
+        : m?.episodes || titleMap.size || 12;
+      const total = Math.max(airedCount, titleMap.size, 1);
+      const eps: Episode[] = [];
+      for (let i = 1; i <= total; i++) {
+        eps.push({
+          mal_id: i,
+          title: titleMap.get(i) || `Episode ${i}`,
+          title_japanese: null,
+          title_romanji: null,
+          aired: null,
+          filler: false,
+          recap: false,
+          episode_number: i,
+        });
+      }
+      return {
+        data: eps,
+        pagination: {
+          last_visible_page: 1,
+          has_next_page: false,
+          current_page: 1,
+          items: { count: eps.length, total: eps.length, per_page: eps.length },
+        },
+      };
+    } catch {
+      // Fallback to Jikan episodes API if AniList is rate-limited
+      const jikanRes = await fetch(`https://api.jikan.moe/v4/anime/${id}/episodes`, {
+        signal: AbortSignal.timeout(4500),
       });
+      if (!jikanRes.ok) throw new Error(`Episodes fallback HTTP ${jikanRes.status}`);
+      const json = await jikanRes.json();
+      const raw = Array.isArray(json?.data) ? json.data : [];
+      const eps: Episode[] = raw.map((ep: any, idx: number) => ({
+        mal_id: ep.mal_id || idx + 1,
+        title: ep.title || `Episode ${ep.mal_id || idx + 1}`,
+        title_japanese: ep.title_japanese || null,
+        title_romanji: ep.title_romanji || null,
+        aired: ep.aired || null,
+        filler: Boolean(ep.filler),
+        recap: Boolean(ep.recap),
+        episode_number: ep.mal_id || idx + 1,
+      }));
+      return {
+        data: eps,
+        pagination: {
+          last_visible_page: 1,
+          has_next_page: false,
+          current_page: 1,
+          items: { count: eps.length, total: eps.length, per_page: eps.length },
+        },
+      };
     }
-    return {
-      data: eps,
-      pagination: {
-        last_visible_page: 1,
-        has_next_page: false,
-        current_page: 1,
-        items: { count: eps.length, total: eps.length, per_page: eps.length },
-      },
-    };
   },
 
   recommendations: async (id: number): Promise<ApiResponse<any[]>> => {

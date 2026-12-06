@@ -14,7 +14,7 @@ import type {
   WatchHistoryEntry,
   WatchlistEntry,
 } from "@/types";
-import { anilistBrowserFallback } from "./anilistBrowserFallback";
+import { anilistBrowserFallback, isAniListRateLimited } from "./anilistBrowserFallback";
 import { resolveKaaClient } from "./kaaDirectResolver";
 import { resolveKnownStream } from "./knownStreamResolver";
 import { resolveExternalEnglishSubtitles } from "./subtitleFallbackResolver";
@@ -53,15 +53,40 @@ export const STREAM_PROXY_BASE = CONFIGURED_STREAM_PROXY
  */
 let renderColdUntil = 0;
 let lastWakeTriggerAt = 0;
+let renderIsWarm = false;
+let renderProbeStarted = false;
 
 function markRenderColdAndWake(): void {
   const now = Date.now();
+  renderIsWarm = false;
   renderColdUntil = now + 25_000;
   if (now - lastWakeTriggerAt > 45_000) {
     lastWakeTriggerAt = now;
     const wakeUrl = `${API_BASE}/health`;
-    fetch(wakeUrl, { cache: "no-store" }).catch(() => {});
+    fetch(wakeUrl, { cache: "no-store" })
+      .then((res) => {
+        if (res.ok) {
+          renderIsWarm = true;
+          renderColdUntil = 0;
+        }
+      })
+      .catch(() => {});
   }
+}
+
+function probeRenderWarmthBackground(): void {
+  if (import.meta.env.DEV || renderProbeStarted || renderIsWarm) return;
+  renderProbeStarted = true;
+  fetch(`${API_BASE}/health`, { cache: "no-store", signal: AbortSignal.timeout(12_000) })
+    .then((res) => {
+      if (res.ok) {
+        renderIsWarm = true;
+        renderColdUntil = 0;
+      }
+    })
+    .catch(() => {
+      renderProbeStarted = false;
+    });
 }
 
 function isTransientBackendError(err: unknown): boolean {
@@ -260,10 +285,27 @@ async function withBrowserFallback<T>(
   fallback: () => Promise<T>,
   timeoutMs = 3800
 ): Promise<T> {
-  // In production, Render free tier sleeps and returns 502 (without CORS headers)
-  // after 3-6s. Resolve read-only anime metadata directly via browser AniList/Jikan
-  // first (~250ms, zero 502/CORS errors), falling back to Render only if needed.
   if (!import.meta.env.DEV) {
+    probeRenderWarmthBackground();
+
+    // Once Render is warm, prefer its shared server-side cache (fast ~120ms, zero AniList 429s).
+    // Also route directly to Render whenever the user's browser IP hit AniList's 429 cooldown.
+    if ((renderIsWarm && Date.now() >= renderColdUntil) || isAniListRateLimited()) {
+      try {
+        const res = await fetchApi<T>(endpoint, {
+          timeoutMs: renderIsWarm ? Math.min(timeoutMs, 2800) : 5000,
+          maxAttempts: 1,
+        });
+        renderIsWarm = true;
+        return res;
+      } catch {
+        markRenderColdAndWake();
+        return fallback();
+      }
+    }
+
+    // While Render is cold-booting in the background, resolve immediately via cached browser
+    // AniList/Jikan (~250ms, zero 3-6s cold wait), falling back to Render if AniList fails.
     try {
       return await fallback();
     } catch {
@@ -520,15 +562,41 @@ export const streamApi = {
     };
 
     // 1. Resolve ZokoAnime (high-bitrate crisp 1080p SUB+DUB with English soft-subs & skip markers)
-    // and KAA in parallel directly in the browser + Cloudflare Worker (0 bytes on Render).
+    // and KAA (multi-quality 1080p/720p/360p) in parallel directly via browser + Cloudflare Worker.
+    // Never let one slow resolver stall playback: once either returns servers, cap wait for the
+    // slower resolver to 2.5s so both servers appear cleanly without a 15-20s startup delay.
     let zokoServers: MultiStreamResult["servers"] = [];
     let clientServers: MultiStreamResult["servers"] = [];
     let backendValue: MultiStreamResult | null = null;
 
+    const resolveZokoAndKaa = async () => {
+      const zokoPromise = resolveZokoClient(animeId, episode, zokoOptions).catch(() => [] as MultiStreamResult["servers"]);
+      const kaaPromise = resolveKaaClient(animeId, episode).catch(() => [] as MultiStreamResult["servers"]);
+
+      const waitWithCap = <T,>(p: Promise<T>, ms: number, fallbackVal: T): Promise<T> =>
+        Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallbackVal), ms))]);
+
+      const firstReady = await Promise.race([
+        zokoPromise.then((list) => ({ who: "zoko" as const, list })),
+        kaaPromise.then((list) => ({ who: "kaa" as const, list })),
+      ]);
+
+      if (firstReady.who === "zoko") {
+        zokoServers = firstReady.list;
+        clientServers = firstReady.list.length > 0
+          ? await waitWithCap(kaaPromise, 2500, [])
+          : await kaaPromise;
+      } else {
+        clientServers = firstReady.list;
+        zokoServers = firstReady.list.length > 0
+          ? await waitWithCap(zokoPromise, 2500, [])
+          : await zokoPromise;
+      }
+    };
+
     if (fresh) {
-      [zokoServers, clientServers, backendValue] = await Promise.all([
-        resolveZokoClient(animeId, episode, zokoOptions).catch(() => []),
-        resolveKaaClient(animeId, episode).catch(() => []),
+      const [_, backendRes] = await Promise.all([
+        resolveZokoAndKaa(),
         fetchApi<MultiStreamResult>(
           `/stream/${animeId}/${episode}?fresh=1`,
           { timeoutMs: 8500, maxAttempts: 1 }
@@ -537,11 +605,9 @@ export const streamApi = {
           return null;
         }),
       ]);
+      backendValue = backendRes;
     } else {
-      [zokoServers, clientServers] = await Promise.all([
-        resolveZokoClient(animeId, episode, zokoOptions).catch(() => []),
-        resolveKaaClient(animeId, episode).catch(() => []),
-      ]);
+      await resolveZokoAndKaa();
       if (zokoServers.length === 0 && clientServers.length === 0) {
         backendValue = await fetchApi<MultiStreamResult>(
           `/stream/${animeId}/${episode}`,

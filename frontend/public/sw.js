@@ -1,4 +1,4 @@
-const SHELL_CACHE = "aniverse-shell-v3";
+const SHELL_CACHE = "aniverse-shell-v4";
 const PRECACHE_URLS = [
   "/favicon.svg",
   "/pwa-192x192.png",
@@ -60,7 +60,10 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match("/") || caches.match(request))
+        .catch(async () => {
+          const cached = (await caches.match("/")) || (await caches.match(request));
+          return cached || Response.error();
+        })
     );
     return;
   }
@@ -74,7 +77,9 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request))
+      .catch(async () => {
+        const cached = await caches.match(request);
+        return cached || Response.error();
+      })
   );
 });
-

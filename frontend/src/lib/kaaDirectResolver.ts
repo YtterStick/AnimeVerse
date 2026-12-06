@@ -48,7 +48,7 @@ export async function resolveKaaClient(
         ? `${BACKEND_URL}/api/stream/slug/${animeId}`
         : `/api/stream/slug/${animeId}`;
       try {
-        const slugRes = await fetch(slugApi, { signal: AbortSignal.timeout(6000) })
+        const slugRes = await fetch(slugApi, { signal: AbortSignal.timeout(2600) })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null);
         slug = slugRes?.slug || null;
