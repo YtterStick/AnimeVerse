@@ -73,11 +73,11 @@ export function WatchlistPage() {
       <div className="border-b border-border/20 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-            <Heart className="w-7 h-7 text-primary fill-primary" />
-            My Watchlist
+            <Heart className="w-6 h-6 text-primary fill-primary shrink-0" />
+            <span>My Watchlist</span>
             {watchlist.length > 0 && (
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30">
-                {watchlist.length} {watchlist.length === 1 ? "anime" : "titles"}
+              <span className="text-sm sm:text-base font-medium text-neutral-500 tabular-nums">
+                ({watchlist.length})
               </span>
             )}
           </h1>

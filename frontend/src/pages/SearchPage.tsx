@@ -17,7 +17,7 @@ import {
   Flame,
   Star,
   Radio,
-  Sparkles,
+  Clock,
   Wand2,
   Check,
   RotateCcw,
@@ -73,7 +73,7 @@ export const CATEGORY_CONFIG: Record<
     title: "Newly Released Anime",
     subtitle: "Fresh anime series and movies that recently started streaming",
     badge: "Newly Released",
-    icon: Sparkles,
+    icon: Clock,
   },
   movies: {
     title: "All Anime Movies",
@@ -128,7 +128,7 @@ export const CATEGORY_CONFIG: Record<
 const CATEGORY_TABS = [
   { value: "", label: "All" },
   { value: "netflix", label: "Netflix Series", icon: Flame },
-  { value: "newly-released", label: "Newly Released", icon: Sparkles },
+  { value: "newly-released", label: "Newly Released", icon: Clock },
   { value: "movies", label: "Anime Movies", icon: Film },
   { value: "trending", label: "Trending", icon: Flame },
   { value: "top-airing", label: "Top Airing", icon: Radio },
@@ -703,8 +703,8 @@ export function SearchPage() {
           <section className="space-y-4">
             <div className="flex items-center justify-between border-b border-border/30 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 text-emerald-400" />
+                <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center">
+                  <Clock className="w-4 h-4 text-primary" />
                 </div>
                 <div>
                   <h2 className="text-lg sm:text-xl font-bold text-white leading-tight">
