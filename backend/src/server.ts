@@ -11,6 +11,7 @@ import cors from "cors";
 import zlib from "zlib";
 import env from "./config/env";
 import animeRoutes from "./routes/anime";
+import mangaRoutes from "./routes/manga";
 import streamRoutes from "./routes/stream";
 import historyRoutes from "./routes/history";
 import watchlistRoutes from "./routes/watchlist";
@@ -109,6 +110,7 @@ app.head("/api/health", (_req, res) => res.status(200).end());
 
 // Register API Routes
 app.use("/api/anime", animeRoutes);
+app.use("/api/manga", mangaRoutes);
 app.use("/api/stream", streamRoutes);
 app.use("/api/history", historyRoutes);
 app.use("/api/watchlist", watchlistRoutes);

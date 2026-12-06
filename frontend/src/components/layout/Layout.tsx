@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
-import { ArrowUp, Home, Compass, Film, Heart } from "lucide-react";
+import { ArrowUp, Home, Compass, Film, Heart, BookOpen } from "lucide-react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { useWatchlist } from "@/hooks/useWatchHistory";
@@ -22,6 +22,7 @@ export function Layout() {
     location.search.includes("category=movies") || location.search.includes("type=movie");
   const isHome = location.pathname === "/";
   const isDiscover = location.pathname === "/search" && !isMovies;
+  const isManga = location.pathname.startsWith("/manga");
   const isWatchlist = location.pathname === "/watchlist";
 
   return (
@@ -44,7 +45,7 @@ export function Layout() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0a0a0d]/95 border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4 h-14">
+        <div className="grid grid-cols-5 h-14">
           <Link
             to="/"
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
@@ -71,6 +72,15 @@ export function Layout() {
           >
             <Film className={`w-4 h-4 ${isMovies ? "text-primary" : ""}`} />
             <span>Movies</span>
+          </Link>
+          <Link
+            to="/manga"
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              isManga ? "text-white font-semibold" : "text-muted-foreground"
+            }`}
+          >
+            <BookOpen className={`w-4 h-4 ${isManga ? "text-primary" : ""}`} />
+            <span>Manga</span>
           </Link>
           <Link
             to="/watchlist"

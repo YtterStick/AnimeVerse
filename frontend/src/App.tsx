@@ -10,6 +10,9 @@ import { HomePage } from "@/pages/HomePage";
 // from ~1,055 kB down to ~250 kB.
 const AnimePage = lazy(() => import("@/pages/AnimePage"));
 const SearchPage = lazy(() => import("@/pages/SearchPage"));
+const MangaPage = lazy(() => import("@/pages/MangaPage"));
+const MangaDetailPage = lazy(() => import("@/pages/MangaDetailPage"));
+const MangaReaderPage = lazy(() => import("@/pages/MangaReaderPage"));
 const WatchPage = lazy(() => import("@/pages/WatchPage"));
 const WatchlistPage = lazy(() => import("@/pages/WatchlistPage"));
 const HistoryPage = lazy(() => import("@/pages/HistoryPage"));
@@ -38,6 +41,9 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route path="anime/:id" element={<Suspense fallback={<PageLoader />}><AnimePage /></Suspense>} />
           <Route path="search" element={<Suspense fallback={<PageLoader />}><SearchPage /></Suspense>} />
+          <Route path="manga" element={<Suspense fallback={<PageLoader />}><MangaPage /></Suspense>} />
+          <Route path="manga/:id" element={<Suspense fallback={<PageLoader />}><MangaDetailPage /></Suspense>} />
+          <Route path="manga/:id/read/:chapterId" element={<Suspense fallback={<PageLoader />}><MangaReaderPage /></Suspense>} />
           <Route path="watch/:id/:episode" element={<Suspense fallback={<PageLoader />}><WatchPage /></Suspense>} />
           <Route path="watchlist" element={<Suspense fallback={<PageLoader />}><WatchlistPage /></Suspense>} />
           <Route path="history" element={<Suspense fallback={<PageLoader />}><HistoryPage /></Suspense>} />

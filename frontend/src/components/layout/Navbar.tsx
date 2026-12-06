@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWatchlist } from "@/hooks/useWatchHistory";
 import { Button } from "@/components/ui/button";
-import { Search, Heart, LogIn, Menu, X, History, Star, ArrowRight, Loader2, Film, Home, Compass, User, Download } from "lucide-react";
+import { Search, Heart, LogIn, Menu, X, History, Star, ArrowRight, Loader2, Film, Home, Compass, User, Download, BookOpen } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { TitleLanguageToggle } from "@/components/shared/TitleLanguageToggle";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
@@ -300,6 +300,21 @@ export function Navbar() {
                 <span>Movies</span>
               </Link>
               <Link
+                to="/manga"
+                className={`transition-all duration-200 flex items-center gap-1.5 ${
+                  tvMode ? "px-3 py-1.5 rounded-xl" : ""
+                } ${
+                  location.pathname.startsWith("/manga")
+                    ? tvMode
+                      ? "bg-primary/20 text-primary font-semibold border border-primary/30"
+                      : "text-primary font-semibold"
+                    : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+                }`}
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Manga</span>
+              </Link>
+              <Link
                 to="/history"
                 className={`transition-all duration-200 flex items-center gap-1.5 ${
                   tvMode ? "px-3 py-1.5 rounded-xl" : ""
@@ -495,6 +510,18 @@ export function Navbar() {
               >
                 <Film className="w-4 h-4" />
                 <span>Anime Movies</span>
+              </Link>
+              <Link
+                to="/manga"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className={`px-3 py-2 rounded-lg text-sm transition-all flex items-center gap-2.5 ${
+                  location.pathname.startsWith("/manga")
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
+                }`}
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Manga &amp; Manhwa</span>
               </Link>
               <Link
                 to="/history"
