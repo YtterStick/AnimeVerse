@@ -230,11 +230,11 @@ export function Navbar() {
       <header
         className={`fixed top-0 left-0 right-0 z-50 pt-[env(safe-area-inset-top)] transition-colors duration-200 ${
           isScrolled || isMobileMenuOpen
-            ? "bg-[#0a0a0d]/95 border-b border-white/[0.08] py-3 shadow-lg"
-            : "bg-gradient-to-b from-black/85 to-transparent py-4 sm:py-5"
+            ? "bg-[#0a0a0d]/95 backdrop-blur-md border-b border-white/[0.08] shadow-lg"
+            : "bg-gradient-to-b from-black/85 to-transparent"
         }`}
       >
-        <div className="mx-auto max-w-[1640px] px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1640px] px-3 sm:px-6 lg:px-8 py-3.5">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             {/* Logo */}
             <Link to="/" className="flex items-center gap-2 group shrink-0" aria-label="AniVerse home">
