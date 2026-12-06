@@ -45,14 +45,14 @@ export function AnimePage() {
 
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [trailerReady, setTrailerReady] = useState(false);
-  const [trailerMuted, setTrailerMuted] = useState(true);
+  const [trailerMuted, setTrailerMuted] = useState(false);
   const trailerIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     setSynopsisExpanded(false);
     setTrailerReady(false);
-    setTrailerMuted(true);
+    setTrailerMuted(false);
   }, [animeId]);
 
   const { anime, loading: detailLoading, error: detailError, retry } = useAnimeDetail(
@@ -214,7 +214,7 @@ export function AnimePage() {
   const isSaved = isInWatchlist(anime.mal_id);
   const youtubeId = extractYoutubeId(anime.trailer);
   const trailerEmbedUrl = youtubeId
-    ? `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&playsinline=1&controls=0&loop=1&playlist=${youtubeId}&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1`
+    ? `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=0&playsinline=1&controls=0&loop=1&playlist=${youtubeId}&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1`
     : null;
 
   const toggleTrailerMute = () => {
