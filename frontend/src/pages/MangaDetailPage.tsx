@@ -17,6 +17,12 @@ import {
   type MangaChapter,
   type MangaItem,
 } from "@/lib/mangaApi";
+import {
+  isMangaInLibrary,
+  subscribeMangaStorage,
+  toggleMangaInLibrary,
+} from "@/lib/mangaStorage";
+import { WatchlistButton } from "@/components/anime/WatchlistButton";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function MangaDetailPage() {
@@ -36,6 +42,14 @@ export function MangaDetailPage() {
   const [chapterQuery, setChapterQuery] = useState("");
   const [descending, setDescending] = useState(false);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
+  const [inLibrary, setInLibrary] = useState(() => (mangaId ? isMangaInLibrary(mangaId) : false));
+
+  useEffect(() => {
+    setInLibrary(mangaId ? isMangaInLibrary(mangaId) : false);
+    return subscribeMangaStorage(() => {
+      setInLibrary(mangaId ? isMangaInLibrary(mangaId) : false);
+    });
+  }, [mangaId]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -232,7 +246,7 @@ export function MangaDetailPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {firstChapter && (
                   <Link
                     to={`/manga/${manga.id}/read/${firstChapter.id}`}
@@ -240,16 +254,23 @@ export function MangaDetailPage() {
                     className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-bold transition-colors"
                   >
                     <BookOpen className="w-4 h-4" />
-                    Read Chapter {firstChapter.chapter || "1"}
+                    Read Ch. {firstChapter.chapter || "1"}
                   </Link>
                 )}
+                <WatchlistButton
+                  isSaved={inLibrary}
+                  onClick={() => toggleMangaInLibrary(manga)}
+                  savedLabel="Saved"
+                  unsavedLabel="Library"
+                  className="px-4"
+                />
                 {manga.animeAdaptationId && (
                   <Link
                     to={`/anime/${manga.animeAdaptationId}`}
                     className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-white text-sm font-semibold transition-colors"
                   >
                     <Tv className="w-4 h-4" />
-                    Watch Anime
+                    Anime
                   </Link>
                 )}
               </div>
@@ -297,6 +318,13 @@ export function MangaDetailPage() {
                     Read Chapter {firstChapter.chapter || "1"}
                   </Link>
                 )}
+                <WatchlistButton
+                  isSaved={inLibrary}
+                  onClick={() => toggleMangaInLibrary(manga)}
+                  savedLabel="In Library"
+                  unsavedLabel="Add to Library"
+                  className="px-5"
+                />
                 {manga.animeAdaptationId && (
                   <Link
                     to={`/anime/${manga.animeAdaptationId}`}
@@ -346,7 +374,7 @@ export function MangaDetailPage() {
                   {manga.genres.map((g) => (
                     <Link
                       key={g}
-                      to={`/manga?genre=${encodeURIComponent(g)}`}
+                      to={`/manga/browse?genres=${encodeURIComponent(g)}`}
                       className="px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-neutral-200 transition-colors"
                     >
                       {g}

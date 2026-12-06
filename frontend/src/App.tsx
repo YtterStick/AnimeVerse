@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ScrollToTop } from "@/components/shared/ScrollToTop";
 import { Layout } from "@/components/layout/Layout";
+import { MangaLayout } from "@/components/layout/MangaLayout";
 import { HomePage } from "@/pages/HomePage";
 
 // ─── Lazy-loaded routes ──────────────────────────────────────────────────────
@@ -10,7 +11,9 @@ import { HomePage } from "@/pages/HomePage";
 // from ~1,055 kB down to ~250 kB.
 const AnimePage = lazy(() => import("@/pages/AnimePage"));
 const SearchPage = lazy(() => import("@/pages/SearchPage"));
+const MangaHomePage = lazy(() => import("@/pages/MangaHomePage"));
 const MangaPage = lazy(() => import("@/pages/MangaPage"));
+const MangaLibraryPage = lazy(() => import("@/pages/MangaLibraryPage"));
 const MangaDetailPage = lazy(() => import("@/pages/MangaDetailPage"));
 const MangaReaderPage = lazy(() => import("@/pages/MangaReaderPage"));
 const WatchPage = lazy(() => import("@/pages/WatchPage"));
@@ -37,13 +40,20 @@ export function App() {
     <BrowserRouter useTransitions={false}>
       <ScrollToTop />
       <Routes>
+        {/* Dedicated AniVerse Manga / Manhwa Shell */}
+        <Route path="/manga" element={<MangaLayout />}>
+          <Route index element={<Suspense fallback={<PageLoader />}><MangaHomePage /></Suspense>} />
+          <Route path="browse" element={<Suspense fallback={<PageLoader />}><MangaPage /></Suspense>} />
+          <Route path="library" element={<Suspense fallback={<PageLoader />}><MangaLibraryPage /></Suspense>} />
+          <Route path=":id" element={<Suspense fallback={<PageLoader />}><MangaDetailPage /></Suspense>} />
+          <Route path=":id/read/:chapterId" element={<Suspense fallback={<PageLoader />}><MangaReaderPage /></Suspense>} />
+        </Route>
+
+        {/* AniVerse Anime Shell */}
         <Route path="/" element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="anime/:id" element={<Suspense fallback={<PageLoader />}><AnimePage /></Suspense>} />
           <Route path="search" element={<Suspense fallback={<PageLoader />}><SearchPage /></Suspense>} />
-          <Route path="manga" element={<Suspense fallback={<PageLoader />}><MangaPage /></Suspense>} />
-          <Route path="manga/:id" element={<Suspense fallback={<PageLoader />}><MangaDetailPage /></Suspense>} />
-          <Route path="manga/:id/read/:chapterId" element={<Suspense fallback={<PageLoader />}><MangaReaderPage /></Suspense>} />
           <Route path="watch/:id/:episode" element={<Suspense fallback={<PageLoader />}><WatchPage /></Suspense>} />
           <Route path="watchlist" element={<Suspense fallback={<PageLoader />}><WatchlistPage /></Suspense>} />
           <Route path="history" element={<Suspense fallback={<PageLoader />}><HistoryPage /></Suspense>} />

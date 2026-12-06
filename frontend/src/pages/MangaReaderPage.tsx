@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { mangaApi, type MangaChapter, type MangaItem } from "@/lib/mangaApi";
+import { saveMangaReadProgress } from "@/lib/mangaStorage";
 import { buildStreamProxyUrl } from "@/lib/api";
 
 /**
@@ -241,8 +242,17 @@ export function MangaReaderPage() {
   useEffect(() => {
     if (manga) {
       document.title = `${manga.title}${currentChapter?.chapter ? ` Ch. ${currentChapter.chapter}` : ""} • AniVerse`;
+      if (chapterId) {
+        saveMangaReadProgress({
+          mangaId: manga.id,
+          title: manga.title,
+          cover: manga.coverMedium || manga.coverLarge,
+          chapterId,
+          chapterLabel: currentChapter?.chapter ? `Chapter ${currentChapter.chapter}` : "Reading",
+        });
+      }
     }
-  }, [manga, currentChapter]);
+  }, [manga, currentChapter, chapterId]);
 
   const activePages =
     useDataSaver && dataSaverPages.length > 0 ? dataSaverPages : pages;

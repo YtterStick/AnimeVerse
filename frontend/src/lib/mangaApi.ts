@@ -3,6 +3,7 @@ import { isAniListRateLimited } from "./anilistBrowserFallback";
 
 export type MangaCategory = "all" | "manga" | "manhwa" | "manhua" | "novel" | "one-shot" | "adult";
 export type MangaSort = "trending" | "popular" | "score" | "updated";
+export type MangaStatusFilter = "" | "releasing" | "finished" | "hiatus";
 
 export interface MangaItem {
   id: number;
@@ -211,25 +212,33 @@ export const mangaApi = {
     query = "",
     category = "all",
     sort = "trending",
-    genre = "",
+    genres = [],
+    status = "",
+    adult = false,
     page = 1,
     perPage = 24,
   }: {
     query?: string;
     category?: MangaCategory;
     sort?: MangaSort;
-    genre?: string;
+    genres?: string[];
+    status?: MangaStatusFilter;
+    adult?: boolean;
     page?: number;
     perPage?: number;
   }): Promise<MangaPaginatedResult> => {
     const variables: Record<string, unknown> = {
       page,
       perPage,
-      isAdult: category === "adult" ? true : false,
+      isAdult: category === "adult" ? true : adult ? undefined : false,
     };
 
     if (query.trim()) variables.search = query.trim();
-    if (genre) variables.genre_in = [genre];
+    if (genres.length > 0) variables.genre_in = genres;
+
+    if (status === "releasing") variables.status = "RELEASING";
+    else if (status === "finished") variables.status = "FINISHED";
+    else if (status === "hiatus") variables.status = "HIATUS";
 
     if (category === "manga") {
       variables.format = "MANGA";
@@ -261,6 +270,7 @@ export const mangaApi = {
         $perPage: Int,
         $sort: [MediaSort],
         $isAdult: Boolean,
+        $status: MediaStatus,
         $format: MediaFormat,
         $countryOfOrigin: CountryCode,
         $search: String,
@@ -271,6 +281,7 @@ export const mangaApi = {
           media(
             type: MANGA,
             isAdult: $isAdult,
+            status: $status,
             sort: $sort,
             format: $format,
             countryOfOrigin: $countryOfOrigin,
