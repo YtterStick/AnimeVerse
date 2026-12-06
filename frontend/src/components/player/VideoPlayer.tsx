@@ -1,9 +1,12 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
 import {
   AlertCircle,
   Expand,
+  Film,
   Flag,
+  Home,
   Lock,
   Play,
   RefreshCw,
@@ -235,6 +238,12 @@ interface VideoPlayerProps {
   isLoadingStream?: boolean;
   /** Error message when no stream servers could be resolved for this episode */
   streamError?: string | null;
+  /** Friendly non-error state for theatrical movies awaiting official digital/Blu-ray release */
+  theatricalNotice?: {
+    title: string;
+    releaseDate?: string | null;
+    trailerUrl?: string | null;
+  } | null;
   onProgress?: (currentTime: number, duration: number) => void;
   initialTime?: number;
   subtitles?: SubtitleTrack[];
@@ -354,6 +363,7 @@ export function VideoPlayer({
   poster,
   isLoadingStream = false,
   streamError = null,
+  theatricalNotice = null,
   onProgress,
   initialTime = 0,
   subtitles = [],
@@ -1417,8 +1427,62 @@ export function VideoPlayer({
           </div>
         )}
 
+        {/* Friendly Non-Error Notice for Theatrical Movies Awaiting Official Digital Release */}
+        {!isLoadingStream && !activeSrc && theatricalNotice && (
+          <div className="absolute inset-0 z-50 bg-[#09090b]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-4 animate-fade-in select-none overflow-hidden">
+            {poster && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-15 blur-xl scale-110"
+                style={{ backgroundImage: `url(${poster})` }}
+              />
+            )}
+            <div className="relative z-10 flex flex-col items-center space-y-3.5 max-w-md">
+              <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                <Film className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
+                  Theatrical Release · Awaiting Digital
+                </p>
+                <h3 className="text-base sm:text-lg font-bold text-white">
+                  No Official Digital Stream Yet
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                  &ldquo;{theatricalNotice.title}&rdquo;
+                  {theatricalNotice.releaseDate
+                    ? ` premiered in theaters (${theatricalNotice.releaseDate}). `
+                    : " is a theatrical movie release. "}
+                  There is no official Blu-ray or digital streaming release yet — nothing is broken, and it will appear here automatically once released.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-center gap-2.5 flex-wrap pt-1">
+                {theatricalNotice.trailerUrl && (
+                  <a
+                    href={theatricalNotice.trailerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-semibold bg-white text-black hover:bg-neutral-200 transition-colors cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-black" />
+                    Watch Official Trailer
+                  </a>
+                )}
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/15 transition-colors"
+                >
+                  <Home className="w-3.5 h-3.5" />
+                  Back to Home
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* In-Player Stream Error & Quick Server Switch Overlay (also visible inside Fullscreen) */}
-        {activeErrorMessage && (
+        {!theatricalNotice && activeErrorMessage && (
           <div className="absolute inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-4 animate-fade-in select-none">
             <div className="w-14 h-14 rounded-full bg-destructive/20 border border-destructive/40 flex items-center justify-center text-destructive">
               <AlertCircle className="w-7 h-7" />

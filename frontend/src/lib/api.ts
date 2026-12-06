@@ -376,6 +376,12 @@ export const animeApi = {
       () => anilistBrowserFallback.upcoming(page)
     ),
 
+  netflix: (page = 1) =>
+    withBrowserFallback<ApiResponse<Anime[]>>(
+      `/anime/netflix?page=${page}`,
+      () => anilistBrowserFallback.netflix(page)
+    ),
+
   newlyReleased: (page = 1) =>
     withBrowserFallback<ApiResponse<Anime[]>>(
       `/anime/newly-released?page=${page}`,

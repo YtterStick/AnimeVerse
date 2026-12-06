@@ -117,10 +117,17 @@ export const CATEGORY_CONFIG: Record<
     badge: "18+ / Uncensored",
     icon: ShieldAlert,
   },
+  netflix: {
+    title: "Netflix Anime Series",
+    subtitle: "Official Netflix originals and licensed series available to stream",
+    badge: "Netflix Series",
+    icon: Flame,
+  },
 };
 
 const CATEGORY_TABS = [
   { value: "", label: "All" },
+  { value: "netflix", label: "Netflix Series", icon: Flame },
   { value: "newly-released", label: "Newly Released", icon: Sparkles },
   { value: "movies", label: "Anime Movies", icon: Film },
   { value: "trending", label: "Trending", icon: Flame },

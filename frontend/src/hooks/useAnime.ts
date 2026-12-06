@@ -126,6 +126,10 @@ export function useUpcoming() {
   return useAnimeQuery<Anime[]>(() => animeApi.upcoming(), [], "upcoming");
 }
 
+export function useNetflixSeries() {
+  return useAnimeQuery<Anime[]>(() => animeApi.netflix(), [], "netflix-series");
+}
+
 export function useNewlyReleased() {
   return useAnimeQuery<Anime[]>(() => animeApi.newlyReleased(), [], "newly-released");
 }
@@ -169,6 +173,9 @@ export function useAnimeSearch(
       if (category === "upcoming" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.upcoming(page);
       }
+      if (category === "netflix" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
+        return animeApi.netflix(page);
+      }
       if (category === "newly-released" && !query && !genres && !statusFilter && !typeFilter && !resolvedAdult) {
         return animeApi.newlyReleased(page);
       }
@@ -188,6 +195,7 @@ export function useAnimeSearch(
       let resolvedType = typeFilter;
       if (category === "top-rated") orderBy = "score";
       if (category === "trending") orderBy = "trending";
+      if (category === "netflix") orderBy = "netflix";
       if (category === "newly-released") orderBy = "newly-released";
       if (category === "popular" || category === "adult") orderBy = "popularity";
       if (!status && category === "top-airing") status = "airing";

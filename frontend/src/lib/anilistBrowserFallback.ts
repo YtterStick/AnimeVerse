@@ -305,10 +305,10 @@ export async function fetchMediaListFallback(
   extraVars: Record<string, unknown> = {}
 ): Promise<ApiResponse<Anime[]>> {
   const query = `
-    query ($page: Int, $perPage: Int, $sort: [MediaSort], $isAdult: Boolean, $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
+    query ($page: Int, $perPage: Int, $sort: [MediaSort], $isAdult: Boolean, $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $licensedBy_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
       Page(page: $page, perPage: $perPage) {
         pageInfo { total perPage currentPage lastPage hasNextPage }
-        media(type: ANIME, isAdult: $isAdult, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
+        media(type: ANIME, isAdult: $isAdult, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, licensedBy_in: $licensedBy_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
           ${MEDIA_FIELDS}
         }
       }
@@ -364,6 +364,13 @@ export const anilistBrowserFallback = {
       status: "NOT_YET_RELEASED",
     }),
 
+  netflix: (page = 1) =>
+    fetchMediaListFallback(["TRENDING_DESC", "POPULARITY_DESC"], page, 25, {
+      licensedBy_in: ["Netflix"],
+      format_in: ["TV", "ONA"],
+      status_in: ["RELEASING", "FINISHED"],
+    }),
+
   newlyReleased: (page = 1) =>
     fetchMediaListFallback(["START_DATE_DESC", "POPULARITY_DESC"], page, 25, {
       status_in: ["RELEASING", "FINISHED"],
@@ -414,6 +421,12 @@ export const anilistBrowserFallback = {
       extraVars.startDate_lesser = getStreamableMovieMaxDate();
     }
 
+    if (orderBy === "netflix") {
+      extraVars.licensedBy_in = ["Netflix"];
+      if (!extraVars.status) extraVars.status_in = ["RELEASING", "FINISHED"];
+      if (!extraVars.format) extraVars.format_in = ["TV", "ONA"];
+    }
+
     const isNewlyReleased = orderBy === "newly-released" || orderBy === "start_date";
     if (isNewlyReleased) {
       if (!extraVars.status) extraVars.status_in = ["RELEASING", "FINISHED"];
@@ -439,7 +452,7 @@ export const anilistBrowserFallback = {
     const sort =
       orderBy === "score"
         ? ["SCORE_DESC", "POPULARITY_DESC"]
-        : orderBy === "trending"
+        : orderBy === "trending" || orderBy === "netflix"
         ? ["TRENDING_DESC", "POPULARITY_DESC"]
         : isNewlyReleased
         ? ["START_DATE_DESC", "POPULARITY_DESC"]

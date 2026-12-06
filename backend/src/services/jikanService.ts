@@ -722,7 +722,7 @@ async function fetchAniListMediaList(
   extraVars: Record<string, any> = {}
 ) {
   const query = `
-    query ($page: Int, $perPage: Int, $sort: [MediaSort], $isAdult: Boolean, $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
+    query ($page: Int, $perPage: Int, $sort: [MediaSort], $isAdult: Boolean, $status: MediaStatus, $status_in: [MediaStatus], $format: MediaFormat, $format_in: [MediaFormat], $search: String, $genre_in: [String], $tag_in: [String], $licensedBy_in: [String], $startDate_greater: FuzzyDateInt, $startDate_lesser: FuzzyDateInt, $popularity_greater: Int) {
       Page(page: $page, perPage: $perPage) {
         pageInfo {
           total
@@ -731,7 +731,7 @@ async function fetchAniListMediaList(
           lastPage
           hasNextPage
         }
-        media(type: ANIME, isAdult: $isAdult, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
+        media(type: ANIME, isAdult: $isAdult, sort: $sort, status: $status, status_in: $status_in, format: $format, format_in: $format_in, search: $search, genre_in: $genre_in, tag_in: $tag_in, licensedBy_in: $licensedBy_in, startDate_greater: $startDate_greater, startDate_lesser: $startDate_lesser, popularity_greater: $popularity_greater) {
           ${ANILIST_MEDIA_FIELDS}
         }
       }
@@ -1104,6 +1104,16 @@ export const jikanService = {
       extraVars.startDate_lesser = getStreamableMovieMaxDate();
     }
 
+    if (orderBy === "netflix") {
+      extraVars.licensedBy_in = ["Netflix"];
+      if (!extraVars.status) {
+        extraVars.status_in = ["RELEASING", "FINISHED"];
+      }
+      if (!extraVars.format) {
+        extraVars.format_in = ["TV", "ONA"];
+      }
+    }
+
     if (isNewlyReleased) {
       if (!extraVars.status) {
         extraVars.status_in = ["RELEASING", "FINISHED"];
@@ -1207,6 +1217,20 @@ export const jikanService = {
           25,
           { status: "NOT_YET_RELEASED" }
         )
+    );
+  },
+
+  // Get Netflix-licensed anime series (TV & ONA) sorted by trending & popularity
+  getNetflixSeries: async (page = 1) => {
+    return fetchAniListMediaList(
+      ["TRENDING_DESC", "POPULARITY_DESC"],
+      page,
+      25,
+      {
+        licensedBy_in: ["Netflix"],
+        format_in: ["TV", "ONA"],
+        status_in: ["RELEASING", "FINISHED"],
+      }
     );
   },
 

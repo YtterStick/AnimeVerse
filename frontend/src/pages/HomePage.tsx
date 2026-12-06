@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Play, ChevronRight, X } from "lucide-react";
-import { useTrending, useTopAiring, useNewlyReleased, usePopular } from "@/hooks/useAnime";
+import { useTrending, useTopAiring, useNetflixSeries, usePopular } from "@/hooks/useAnime";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
 import {
   getRecentLocalHistory,
@@ -32,7 +32,7 @@ export function HomePage() {
   const { tvMode } = useLayout();
   const { formatTitle } = useTitleLanguage();
   const { data: trending, loading: trendingLoading } = useTrending();
-  const { data: newlyReleased, loading: newlyReleasedLoading } = useNewlyReleased();
+  const { data: netflixSeries, loading: netflixLoading } = useNetflixSeries();
   const { data: topAiring, loading: topAiringLoading } = useTopAiring();
   const { data: popular, loading: popularLoading } = usePopular();
   const { history, deleteEntry } = useWatchHistory();
@@ -273,10 +273,11 @@ export function HomePage() {
           viewMoreLink="/search?category=trending"
         />
         <AnimeCarousel
-          title="Newly Released"
-          animeList={newlyReleased}
-          loading={newlyReleasedLoading}
-          viewMoreLink="/search?category=newly-released"
+          title="Netflix Anime Series"
+          badge="NETFLIX"
+          animeList={netflixSeries}
+          loading={netflixLoading}
+          viewMoreLink="/search?category=netflix"
         />
         <AnimeCarousel
           title="Top Airing"

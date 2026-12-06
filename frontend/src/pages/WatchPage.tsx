@@ -826,12 +826,24 @@ export function WatchPage() {
               title={`${title} — Episode ${episodeNum}`}
               poster={coverImage}
               isLoadingStream={streamLoading}
+              theatricalNotice={
+                !streamLoading && !activeServer && isMovieRelease
+                  ? {
+                      title,
+                      releaseDate:
+                        anime?.aired?.string && anime.aired.string !== "N/A"
+                          ? anime.aired.string
+                          : anime?.year
+                            ? String(anime.year)
+                            : null,
+                      trailerUrl: anime?.trailer?.url || null,
+                    }
+                  : null
+              }
               streamError={
-                !streamLoading && (streamError || !activeServer)
-                  ? isMovieRelease
-                    ? "This theatrical movie may not have a digital or Blu-ray release available yet."
-                    : streamError ||
-                      "Unable to retrieve stream sources for this episode. The providers may be temporarily down."
+                !streamLoading && (streamError || !activeServer) && !isMovieRelease
+                  ? streamError ||
+                    "Unable to retrieve stream sources for this episode. The providers may be temporarily down."
                   : null
               }
               onProgress={handleProgress}

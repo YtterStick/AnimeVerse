@@ -188,6 +188,19 @@ export function AnimePage() {
     anime?.status === "Upcoming" ||
     anime?.status === "NOT_YET_RELEASED";
 
+  const isRecentTheatricalMovie = useMemo(() => {
+    if (!anime || isUpcoming) return false;
+    if ((anime.type || "").toUpperCase() !== "MOVIE") return false;
+    const rawDate = anime.aired?.from || (anime.year ? `${anime.year}-06-01` : null);
+    if (!rawDate) return false;
+    const parsed = Date.parse(rawDate);
+    if (!Number.isFinite(parsed)) {
+      return Boolean(anime.year && anime.year >= new Date().getUTCFullYear());
+    }
+    const ageDays = (Date.now() - parsed) / (1000 * 60 * 60 * 24);
+    return ageDays < 210;
+  }, [anime, isUpcoming]);
+
   if (detailLoading) {
     return (
       <div className="w-full pb-24 lg:pb-16 animate-pulse">
@@ -635,6 +648,21 @@ export function AnimePage() {
                   <p className="text-xs text-amber-200/80 leading-relaxed">
                     Not yet released ({anime.aired?.string || anime.season || "Release Date TBA"}).
                     Add it to your Watchlist so you won&apos;t miss the premiere.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Recent Theatrical Movie Notice */}
+            {isRecentTheatricalMovie && (
+              <div className="bg-white/[0.04] border border-white/10 rounded-xl p-3.5 flex items-start gap-3 text-neutral-200">
+                <Calendar className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold text-white">
+                    Recent Theatrical Release
+                  </p>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    This film recently premiered in theaters ({anime.aired?.string || anime.year}). If digital or Blu-ray streaming isn&apos;t available yet, save it to your Watchlist and check back after its home release.
                   </p>
                 </div>
               </div>

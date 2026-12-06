@@ -101,6 +101,21 @@ router.get("/upcoming", async (req: Request, res: Response) => {
   }
 });
 
+// GET /api/anime/netflix
+router.get("/netflix", async (req: Request, res: Response) => {
+  try {
+    const page = parseInt(req.query.page as string, 10) || 1;
+    const data = await jikanService.getNetflixSeries(page);
+    res.json(data);
+  } catch (error: any) {
+    console.warn("[AnimeRoute] Netflix series failed:", error.message);
+    res.json({
+      data: [],
+      pagination: { last_visible_page: 1, has_next_page: false, current_page: 1 },
+    });
+  }
+});
+
 // GET /api/anime/newly-released
 router.get("/newly-released", async (req: Request, res: Response) => {
   try {

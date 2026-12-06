@@ -11,9 +11,10 @@ interface AnimeCarouselProps {
   animeList: Anime[] | null;
   loading: boolean;
   viewMoreLink?: string;
+  badge?: string;
 }
 
-export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: AnimeCarouselProps) {
+export function AnimeCarousel({ title, animeList, loading, viewMoreLink, badge }: AnimeCarouselProps) {
   const { tvMode } = useLayout();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
@@ -103,6 +104,11 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink }: Anime
         <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
           <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
           <span className="truncate">{title}</span>
+          {badge && (
+            <span className="shrink-0 px-2 py-0.5 rounded bg-[#E50914] text-white text-[10px] font-black tracking-widest uppercase">
+              {badge}
+            </span>
+          )}
         </h2>
         {viewMoreLink && (
           <Link
