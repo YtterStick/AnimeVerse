@@ -8,13 +8,13 @@ import { useLayout } from "@/contexts/LayoutContext";
 
 interface AnimeCarouselProps {
   title: string;
+  subtitle?: string;
   animeList: Anime[] | null;
   loading: boolean;
   viewMoreLink?: string;
-  badge?: string;
 }
 
-export function AnimeCarousel({ title, animeList, loading, viewMoreLink, badge }: AnimeCarouselProps) {
+export function AnimeCarousel({ title, subtitle, animeList, loading, viewMoreLink }: AnimeCarouselProps) {
   const { tvMode } = useLayout();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
@@ -100,16 +100,18 @@ export function AnimeCarousel({ title, animeList, loading, viewMoreLink, badge }
   return (
     <div className="relative group/carousel my-8">
       {/* Title & View More */}
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
-          <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
-          <span className="truncate">{title}</span>
-          {badge && (
-            <span className="shrink-0 px-2 py-0.5 rounded bg-[#E50914] text-white text-[10px] font-black tracking-widest uppercase">
-              {badge}
-            </span>
+      <div className="flex items-end justify-between gap-3 mb-4">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
+            <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
+            <span className="truncate">{title}</span>
+          </h2>
+          {subtitle && (
+            <p className="text-[11px] sm:text-xs font-medium text-neutral-500 tracking-wider pl-3.5 truncate">
+              {subtitle}
+            </p>
           )}
-        </h2>
+        </div>
         {viewMoreLink && (
           <Link
             to={viewMoreLink}

@@ -175,11 +175,16 @@ export function HomePage() {
         {/* Continue Watching Section (Instant Local & Cloud Sync) */}
         {continueWatchingItems.length > 0 && (
           <div className="relative my-8 animate-fade-in">
-            <div className="flex items-center justify-between gap-3 mb-4">
-              <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
-                <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
-                <span className="truncate">Continue Watching</span>
-              </h2>
+            <div className="flex items-end justify-between gap-3 mb-4">
+              <div className="min-w-0 space-y-0.5">
+                <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
+                  <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
+                  <span className="truncate">Continue Watching</span>
+                </h2>
+                <p className="text-[11px] sm:text-xs font-medium text-neutral-500 tracking-wider pl-3.5 truncate">
+                  視聴を続ける
+                </p>
+              </div>
               <Link
                 to="/history"
                 className="text-xs sm:text-sm text-primary hover:text-primary/80 flex items-center gap-1 font-semibold transition-colors whitespace-nowrap shrink-0"
@@ -268,25 +273,28 @@ export function HomePage() {
         {/* Anime Rows */}
         <AnimeCarousel
           title="Trending Now"
+          subtitle="今人気のアニメ"
           animeList={trending}
           loading={trendingLoading}
           viewMoreLink="/search?category=trending"
         />
         <AnimeCarousel
           title="Netflix Anime Series"
-          badge="NETFLIX"
+          subtitle="Netflix アニメシリーズ"
           animeList={netflixSeries}
           loading={netflixLoading}
           viewMoreLink="/search?category=netflix"
         />
         <AnimeCarousel
           title="Top Airing"
+          subtitle="放送中の人気作品"
           animeList={topAiring}
           loading={topAiringLoading}
           viewMoreLink="/search?category=top-airing"
         />
         <AnimeCarousel
           title="Most Popular"
+          subtitle="歴代人気ランキング"
           animeList={popular}
           loading={popularLoading}
           viewMoreLink="/search?category=popular"

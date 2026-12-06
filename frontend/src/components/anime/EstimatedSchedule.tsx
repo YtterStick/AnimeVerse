@@ -85,13 +85,13 @@ export function EstimatedSchedule() {
     <section className="w-full space-y-5 my-10">
       {/* Header with Title and Day Navigation */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-4">
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
             <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
             <span>Airing Schedule</span>
           </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Broadcast times in GMT
+          <p className="text-[11px] sm:text-xs font-medium text-neutral-500 tracking-wider pl-3.5">
+            放送スケジュール · Broadcast times in GMT
           </p>
         </div>
 
