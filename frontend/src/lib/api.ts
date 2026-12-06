@@ -260,6 +260,17 @@ async function withBrowserFallback<T>(
   fallback: () => Promise<T>,
   timeoutMs = 3800
 ): Promise<T> {
+  // In production, Render free tier sleeps and returns 502 (without CORS headers)
+  // after 3-6s. Resolve read-only anime metadata directly via browser AniList/Jikan
+  // first (~250ms, zero 502/CORS errors), falling back to Render only if needed.
+  if (!import.meta.env.DEV) {
+    try {
+      return await fallback();
+    } catch {
+      return fetchApi<T>(endpoint, { timeoutMs, maxAttempts: 1 });
+    }
+  }
+
   if (Date.now() < renderColdUntil) {
     return fallback();
   }

@@ -36,6 +36,7 @@ export function AnimeCard({ anime }: AnimeCardProps) {
   return (
     <Link
       to={`/anime/${anime.mal_id}`}
+      state={{ anime }}
       className="group relative flex flex-col w-full h-full bg-card rounded-lg overflow-hidden shadow-sm card-hover border border-white/[0.07] hover:border-white/20"
     >
       {/* Clean Unobstructed Poster Image */}

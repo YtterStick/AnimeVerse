@@ -20,6 +20,8 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   const { formatTitle, language } = useTitleLanguage();
   const toast = useToast();
   const [activeIndex, setActiveIndex] = useState(0);
+  const [watchlistAnimKey, setWatchlistAnimKey] = useState(0);
+  const [justAddedBurst, setJustAddedBurst] = useState(false);
 
   const bannerList = trendingList?.slice(0, 5) || [];
 
@@ -89,11 +91,15 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   };
 
   const handleWatchlistClick = async () => {
+    setWatchlistAnimKey((k) => k + 1);
     try {
       if (isSaved) {
+        setJustAddedBurst(false);
         await removeFromWatchlist(currentAnime.mal_id);
         toast.info(`Removed "${title}" from Watchlist`);
       } else {
+        setJustAddedBurst(true);
+        window.setTimeout(() => setJustAddedBurst(false), 520);
         await addToWatchlist({
           anime_id: currentAnime.mal_id,
           anime_title: formatTitle(currentAnime),
@@ -103,6 +109,7 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
         toast.success(`Added "${title}" to Watchlist`);
       }
     } catch {
+      setJustAddedBurst(false);
       toast.error("Couldn't update your watchlist. Please try again.");
     }
   };
@@ -212,19 +219,38 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
               Watch Now
             </Button>
             <Button
+              key={`wl-btn-${watchlistAnimKey}`}
               variant="outline"
               onClick={handleWatchlistClick}
-              className="rounded-lg px-5 py-5 border-white/15 bg-white/[0.07] hover:bg-white/[0.14] text-white flex items-center gap-2 transition-colors duration-150 cursor-pointer"
+              className={`relative rounded-lg px-5 py-5 border flex items-center gap-2 transition-colors duration-150 cursor-pointer active:scale-[0.97] ${
+                watchlistAnimKey > 0 ? "watchlist-btn-pop" : ""
+              } ${
+                isSaved
+                  ? "border-primary/45 bg-primary/15 hover:bg-primary/25 text-white"
+                  : "border-white/15 bg-white/[0.07] hover:bg-white/[0.14] text-white"
+              }`}
             >
+              {justAddedBurst && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-lg border border-primary/80 watchlist-ring-burst"
+                />
+              )}
               {isSaved ? (
                 <>
-                  <Check className="w-4 h-4 text-primary" />
-                  In Watchlist
+                  <Check
+                    key={`wl-icon-saved-${watchlistAnimKey}`}
+                    className={`w-4 h-4 text-primary ${watchlistAnimKey > 0 ? "watchlist-icon-pop" : ""}`}
+                  />
+                  <span>In Watchlist</span>
                 </>
               ) : (
                 <>
-                  <Plus className="w-4 h-4" />
-                  Add to List
+                  <Plus
+                    key={`wl-icon-add-${watchlistAnimKey}`}
+                    className={`w-4 h-4 ${watchlistAnimKey > 0 ? "watchlist-icon-pop" : ""}`}
+                  />
+                  <span>Add to List</span>
                 </>
               )}
             </Button>

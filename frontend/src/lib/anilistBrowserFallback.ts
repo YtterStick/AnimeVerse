@@ -416,7 +416,7 @@ export const anilistBrowserFallback = {
   byId: async (id: number): Promise<{ data: Anime }> => {
     try {
       const jikanRes = await fetch(`https://api.jikan.moe/v4/anime/${id}`, {
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(3200),
       });
       if (jikanRes.ok) {
         const json = await jikanRes.json();

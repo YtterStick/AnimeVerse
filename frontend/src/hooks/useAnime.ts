@@ -200,9 +200,10 @@ export function useAnimeSearch(
   );
 }
 
-export function useAnimeDetail(id: number) {
+export function useAnimeDetail(id: number, initialAnime?: Anime | null) {
   const cacheKey = `anime-detail:${id}`;
-  const cached = getCached<Anime>(cacheKey);
+  const validInitial = initialAnime && initialAnime.mal_id === id ? initialAnime : null;
+  const cached = getCached<Anime>(cacheKey) ?? validInitial;
   const [anime, setAnime] = useState<Anime | null>(cached ?? null);
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
@@ -216,8 +217,8 @@ export function useAnimeDetail(id: number) {
   useEffect(() => {
     let cancelled = false;
 
-    // Show cached data instantly if available
-    const hit = getCached<Anime>(cacheKey);
+    // Show cached or router-state data instantly if available
+    const hit = getCached<Anime>(cacheKey) ?? (initialAnime && initialAnime.mal_id === id ? initialAnime : null);
     if (hit) {
       setAnime(hit);
       setLoading(false);
