@@ -1153,9 +1153,9 @@ export function VideoPlayer({
         onError={handleMediaError}
         onEnd={handleEnded}
         className="w-full h-full relative"
-        autoPlay
-        preload="auto"
-        load="eager"
+        autoPlay={Boolean(activeSrc)}
+        preload={activeSrc ? "auto" : "none"}
+        load={activeSrc ? "eager" : "idle"}
         crossOrigin={needsCors ? "anonymous" : undefined}
       >
         <MediaProvider>

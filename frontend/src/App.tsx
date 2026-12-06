@@ -31,7 +31,7 @@ function PageLoader() {
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter useTransitions={false}>
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Layout />}>

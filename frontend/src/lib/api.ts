@@ -552,7 +552,8 @@ export const streamApi = {
   getStreamUrl: async (
     animeId: number,
     episode: number,
-    fresh = false
+    fresh = false,
+    onAdditionalServers?: (extraServers: MultiStreamResult["servers"]) => void
   ): Promise<MultiStreamResult> => {
     const zokoOptions = {
       buildProxyUrls: buildEdgeWithRenderBackup,
@@ -563,34 +564,64 @@ export const streamApi = {
 
     // 1. Resolve ZokoAnime (high-bitrate crisp 1080p SUB+DUB with English soft-subs & skip markers)
     // and KAA (multi-quality 1080p/720p/360p) in parallel directly via browser + Cloudflare Worker.
-    // Never let one slow resolver stall playback: once either returns servers, cap wait for the
-    // slower resolver to 2.5s so both servers appear cleanly without a 15-20s startup delay.
+    // Never stall playback waiting for the slower resolver, AND never drop the slower resolver:
+    // if KAA finishes a second after Zoko, deliver it via `onAdditionalServers` so Nova HD
+    // (with full 1080p/720p/360p quality options) always appears alongside Mirage HD.
     let zokoServers: MultiStreamResult["servers"] = [];
     let clientServers: MultiStreamResult["servers"] = [];
     let backendValue: MultiStreamResult | null = null;
 
     const resolveZokoAndKaa = async () => {
-      const zokoPromise = resolveZokoClient(animeId, episode, zokoOptions).catch(() => [] as MultiStreamResult["servers"]);
-      const kaaPromise = resolveKaaClient(animeId, episode).catch(() => [] as MultiStreamResult["servers"]);
+      const zokoPromise = resolveZokoClient(animeId, episode, zokoOptions).catch(
+        () => [] as MultiStreamResult["servers"]
+      );
+      const kaaPromise = resolveKaaClient(animeId, episode).catch(
+        () => [] as MultiStreamResult["servers"]
+      );
+
+      let kaaSettled = false;
+      let zokoSettled = false;
+      const trackedKaa = kaaPromise.then((list) => {
+        kaaSettled = true;
+        return list;
+      });
+      const trackedZoko = zokoPromise.then((list) => {
+        zokoSettled = true;
+        return list;
+      });
 
       const waitWithCap = <T,>(p: Promise<T>, ms: number, fallbackVal: T): Promise<T> =>
         Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallbackVal), ms))]);
 
       const firstReady = await Promise.race([
-        zokoPromise.then((list) => ({ who: "zoko" as const, list })),
-        kaaPromise.then((list) => ({ who: "kaa" as const, list })),
+        trackedZoko.then((list) => ({ who: "zoko" as const, list })),
+        trackedKaa.then((list) => ({ who: "kaa" as const, list })),
       ]);
 
       if (firstReady.who === "zoko") {
         zokoServers = firstReady.list;
-        clientServers = firstReady.list.length > 0
-          ? await waitWithCap(kaaPromise, 2500, [])
-          : await kaaPromise;
+        if (firstReady.list.length > 0) {
+          clientServers = await waitWithCap(trackedKaa, 2800, []);
+          if (!kaaSettled && onAdditionalServers) {
+            trackedKaa.then((lateKaa) => {
+              if (lateKaa.length > 0) onAdditionalServers(lateKaa);
+            });
+          }
+        } else {
+          clientServers = await trackedKaa;
+        }
       } else {
         clientServers = firstReady.list;
-        zokoServers = firstReady.list.length > 0
-          ? await waitWithCap(zokoPromise, 2500, [])
-          : await zokoPromise;
+        if (firstReady.list.length > 0) {
+          zokoServers = await waitWithCap(trackedZoko, 2800, []);
+          if (!zokoSettled && onAdditionalServers) {
+            trackedZoko.then((lateZoko) => {
+              if (lateZoko.length > 0) onAdditionalServers(lateZoko);
+            });
+          }
+        } else {
+          zokoServers = await trackedZoko;
+        }
       }
     };
 

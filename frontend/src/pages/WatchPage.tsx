@@ -323,7 +323,28 @@ export function WatchPage() {
     setServerToast(null);
 
     streamApi
-      .getStreamUrl(animeId, episodeNum)
+      .getStreamUrl(animeId, episodeNum, false, (lateServers) => {
+        if (cancelled || lateServers.length === 0) return;
+        setMultiStream((prev) => {
+          if (!prev) return prev;
+          const existingKeys = new Set(
+            prev.servers.map(
+              (s) => `${s.name.replace(/\s*\(.*?\)/g, "").trim().toLowerCase()}-${s.category}`
+            )
+          );
+          const freshAdditions = lateServers.filter((s) => {
+            const k = `${s.name.replace(/\s*\(.*?\)/g, "").trim().toLowerCase()}-${s.category}`;
+            if (existingKeys.has(k)) return false;
+            existingKeys.add(k);
+            return true;
+          });
+          if (freshAdditions.length === 0) return prev;
+          return {
+            ...prev,
+            servers: [...prev.servers, ...freshAdditions],
+          };
+        });
+      })
       .then((res) => {
         if (!cancelled) {
           if (res.servers && res.servers.length > 0) {
@@ -666,6 +687,23 @@ export function WatchPage() {
     navigate(`/watch/${animeId}/${episodeNum + 1}`);
   };
 
+  // Compute active server & merged skip timestamps unconditionally (before any early return)
+  const activeServer = multiStream?.servers?.[selectedServer] ?? null;
+  const mergedSkips = useMemo(() => {
+    const serverSkips = (activeServer?.skips || []).map((s) => ({
+      ...s,
+      source: s.source || ("stream" as const),
+    }));
+    const aniskipItems = skips.map((s) => ({
+      ...s,
+      source: s.source || ("aniskip" as const),
+    }));
+    if (serverSkips.length === 0) return aniskipItems;
+    // Stream-native skip timestamps are timed to this exact video file; prefer them over AniSkip
+    const coveredTypes = new Set(serverSkips.map((s) => s.type));
+    return [...serverSkips, ...aniskipItems.filter((s) => !coveredTypes.has(s.type))];
+  }, [skips, activeServer?.skips]);
+
   // Only show full-page "Anime not found" when BOTH metadata AND stream sources failed to load (and not in fullscreen)
   if (
     !animeLoading &&
@@ -707,8 +745,6 @@ export function WatchPage() {
     }
   };
 
-  // Get the current active server's stream URL
-  const activeServer = multiStream?.servers?.[selectedServer] ?? null;
   const cleanActiveServerName = activeServer ? getCleanServerName(activeServer.name, selectedServer) : "";
   const currentEpisode = episodes.find((ep) => ep.episode_number === episodeNum);
   const currentEpisodeTitle =
@@ -716,21 +752,7 @@ export function WatchPage() {
     currentEpisode.title.trim().toLowerCase() !== `episode ${episodeNum}`
       ? currentEpisode.title.trim()
       : null;
-
-  const mergedSkips = useMemo(() => {
-    const serverSkips = (activeServer?.skips || []).map((s) => ({
-      ...s,
-      source: s.source || ("stream" as const),
-    }));
-    const aniskipItems = skips.map((s) => ({
-      ...s,
-      source: s.source || ("aniskip" as const),
-    }));
-    if (serverSkips.length === 0) return aniskipItems;
-    // Stream-native skip timestamps are timed to this exact video file; prefer them over AniSkip
-    const coveredTypes = new Set(serverSkips.map((s) => s.type));
-    return [...serverSkips, ...aniskipItems.filter((s) => !coveredTypes.has(s.type))];
-  }, [skips, activeServer?.skips]);
+  const isMovieRelease = (anime?.type || "").toUpperCase() === "MOVIE";
 
   const firstSubIndex = multiStream?.servers.findIndex((s) => (s.category || "SUB") === "SUB") ?? -1;
   const firstDubIndex = multiStream?.servers.findIndex((s) => s.category === "DUB") ?? -1;
@@ -806,8 +828,10 @@ export function WatchPage() {
               isLoadingStream={streamLoading}
               streamError={
                 !streamLoading && (streamError || !activeServer)
-                  ? streamError ||
-                    "Unable to retrieve stream sources for this episode. The providers may be temporarily down."
+                  ? isMovieRelease
+                    ? "This theatrical movie may not have a digital or Blu-ray release available yet."
+                    : streamError ||
+                      "Unable to retrieve stream sources for this episode. The providers may be temporarily down."
                   : null
               }
               onProgress={handleProgress}
