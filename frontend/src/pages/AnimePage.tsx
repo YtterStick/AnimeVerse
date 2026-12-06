@@ -47,18 +47,98 @@ export function AnimePage() {
   const [trailerReady, setTrailerReady] = useState(false);
   const [trailerMuted, setTrailerMuted] = useState(false);
   const trailerIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const trailerPlayingRef = useRef(false);
+  const trailerRevealTimerRef = useRef<number | undefined>(undefined);
+  const trailerFallbackTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     setSynopsisExpanded(false);
     setTrailerReady(false);
     setTrailerMuted(false);
+    trailerPlayingRef.current = false;
   }, [animeId]);
 
   const { anime, loading: detailLoading, error: detailError, retry } = useAnimeDetail(
     animeId,
     initialAnime
   );
+  const youtubeId = extractYoutubeId(anime?.trailer);
+
+  useEffect(() => {
+    if (!youtubeId) return;
+
+    const sendCommand = (func: string) => {
+      try {
+        trailerIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: "command", func, args: [] }),
+          "*"
+        );
+      } catch {
+        // Ignore postMessage error
+      }
+    };
+
+    const handleMessage = (event: MessageEvent) => {
+      if (
+        typeof event.origin !== "string" ||
+        (!event.origin.includes("youtube.com") && !event.origin.includes("youtube-nocookie.com"))
+      ) {
+        return;
+      }
+      let payload: any;
+      try {
+        payload = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      if (!payload || typeof payload !== "object") return;
+
+      let state: number | undefined;
+      if (payload.event === "onStateChange" && typeof payload.info === "number") {
+        state = payload.info;
+      } else if (payload.event === "infoDelivery" && typeof payload.info?.playerState === "number") {
+        state = payload.info.playerState;
+      }
+
+      if (state === 1) {
+        // Playing — wait briefly so YouTube's play/pause & title overlay fades out completely
+        trailerPlayingRef.current = true;
+        if (trailerFallbackTimerRef.current) {
+          window.clearTimeout(trailerFallbackTimerRef.current);
+          trailerFallbackTimerRef.current = undefined;
+        }
+        if (!trailerRevealTimerRef.current) {
+          trailerRevealTimerRef.current = window.setTimeout(() => {
+            setTrailerReady(true);
+            trailerRevealTimerRef.current = undefined;
+          }, 1200);
+        }
+      } else if (state === 0 || state === 2) {
+        // Ended or paused — hide iframe behind poster so YT controls/endscreen never show
+        trailerPlayingRef.current = false;
+        if (trailerRevealTimerRef.current) {
+          window.clearTimeout(trailerRevealTimerRef.current);
+          trailerRevealTimerRef.current = undefined;
+        }
+        setTrailerReady(false);
+        if (state === 0) sendCommand("playVideo");
+      }
+    };
+
+    window.addEventListener("message", handleMessage);
+    return () => {
+      window.removeEventListener("message", handleMessage);
+      if (trailerRevealTimerRef.current) {
+        window.clearTimeout(trailerRevealTimerRef.current);
+        trailerRevealTimerRef.current = undefined;
+      }
+      if (trailerFallbackTimerRef.current) {
+        window.clearTimeout(trailerFallbackTimerRef.current);
+        trailerFallbackTimerRef.current = undefined;
+      }
+    };
+  }, [youtubeId]);
   const { episodes, loading: episodesLoading } = useAnimeEpisodes(animeId);
   const { history } = useWatchHistory();
   const { addToWatchlist, removeFromWatchlist, isInWatchlist } = useWatchlist();
@@ -212,10 +292,48 @@ export function AnimePage() {
   const showAltTitle = Boolean(altTitle && altTitle !== title);
 
   const isSaved = isInWatchlist(anime.mal_id);
-  const youtubeId = extractYoutubeId(anime.trailer);
+  const trailerOrigin = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
   const trailerEmbedUrl = youtubeId
-    ? `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=0&playsinline=1&controls=0&loop=1&playlist=${youtubeId}&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1`
+    ? `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=0&playsinline=1&controls=0&loop=1&playlist=${youtubeId}&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1${trailerOrigin ? `&origin=${trailerOrigin}` : ""}`
     : null;
+
+  const handleTrailerLoad = () => {
+    try {
+      trailerIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
+        "*"
+      );
+      trailerIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"] }),
+        "*"
+      );
+    } catch {
+      // Ignore postMessage restriction
+    }
+
+    // If the browser blocks unmuted autoplay, quietly fall back to muted playback
+    // so the trailer never gets stuck showing YouTube's play button.
+    if (trailerFallbackTimerRef.current) {
+      window.clearTimeout(trailerFallbackTimerRef.current);
+    }
+    trailerFallbackTimerRef.current = window.setTimeout(() => {
+      if (!trailerPlayingRef.current) {
+        setTrailerMuted(true);
+        try {
+          trailerIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ event: "command", func: "mute", args: [] }),
+            "*"
+          );
+          trailerIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ event: "command", func: "playVideo", args: [] }),
+            "*"
+          );
+        } catch {
+          // Ignore
+        }
+      }
+    }, 1800);
+  };
 
   const toggleTrailerMute = () => {
     const nextMuted = !trailerMuted;
@@ -229,6 +347,12 @@ export function AnimePage() {
         }),
         "*"
       );
+      if (!nextMuted) {
+        trailerIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: "command", func: "playVideo", args: [] }),
+          "*"
+        );
+      }
     } catch {
       // Ignore postMessage restriction
     }
@@ -391,8 +515,8 @@ export function AnimePage() {
               title={`${title} trailer preview`}
               allow="autoplay; encrypted-media; picture-in-picture"
               referrerPolicy="strict-origin-when-cross-origin"
-              onLoad={() => setTrailerReady(true)}
-              className={`min-w-full min-h-full aspect-video border-0 scale-[1.24] sm:scale-[1.18] transition-opacity duration-700 ${
+              onLoad={handleTrailerLoad}
+              className={`min-w-full min-h-full aspect-video border-0 scale-[1.42] sm:scale-[1.3] transition-opacity duration-700 ${
                 trailerReady ? "opacity-80" : "opacity-0"
               }`}
             />
