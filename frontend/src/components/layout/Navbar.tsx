@@ -300,21 +300,6 @@ export function Navbar() {
                 <span>Movies</span>
               </Link>
               <Link
-                to="/manga"
-                className={`transition-all duration-200 flex items-center gap-1.5 ${
-                  tvMode ? "px-3 py-1.5 rounded-xl" : ""
-                } ${
-                  location.pathname.startsWith("/manga")
-                    ? tvMode
-                      ? "bg-primary/20 text-primary font-semibold border border-primary/30"
-                      : "text-primary font-semibold"
-                    : "text-muted-foreground hover:text-foreground hover:bg-secondary/40"
-                }`}
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Manga</span>
-              </Link>
-              <Link
                 to="/history"
                 className={`transition-all duration-200 flex items-center gap-1.5 ${
                   tvMode ? "px-3 py-1.5 rounded-xl" : ""
@@ -397,6 +382,17 @@ export function Navbar() {
               >
                 <Search className="w-5 h-5" />
               </button>
+
+              {/* Switch to AniVerse Manga & Manhwa */}
+              <Link
+                to="/manga"
+                title="Go to AniVerse Manga & Manhwa"
+                className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg text-xs font-semibold text-white bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 hover:border-white/25 transition-colors select-none shrink-0"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span className="hidden lg:inline">Read Manga / Manhwa</span>
+                <span className="lg:hidden">Manga</span>
+              </Link>
 
               <TitleLanguageToggle />
 

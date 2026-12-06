@@ -262,10 +262,12 @@ export function MangaNavbar() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white transition-colors"
+              title="Switch back to AniVerse Anime"
+              className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 hover:border-white/25 text-xs font-semibold text-white transition-colors"
             >
               <Tv className="w-3.5 h-3.5 text-primary" />
-              <span>Anime</span>
+              <span className="hidden sm:inline">Watch Anime</span>
+              <span className="sm:hidden">Anime</span>
             </Link>
 
             <button
