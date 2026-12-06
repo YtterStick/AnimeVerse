@@ -7,6 +7,9 @@ import {
   type ReactNode,
 } from "react";
 import type { User, Session } from "@supabase/supabase-js";
+import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   DEFAULT_AVATAR,
@@ -126,6 +129,89 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !isSupabaseConfigured) return;
+
+    let disposed = false;
+    let listener: PluginListenerHandle | undefined;
+    const handledCallbacks = new Set<string>();
+
+    const handleAppUrl = async (url: string) => {
+      let callbackUrl: URL;
+      try {
+        callbackUrl = new URL(url);
+      } catch (error) {
+        console.error("Received an invalid URL while handling native sign-in.", error);
+        return;
+      }
+
+      if (
+        callbackUrl.protocol !== "com.aniverse.app:" ||
+        callbackUrl.hostname !== "auth" ||
+        callbackUrl.pathname !== "/callback" ||
+        handledCallbacks.has(url)
+      ) {
+        return;
+      }
+      handledCallbacks.add(url);
+
+      try {
+        await Browser.close();
+      } catch (error) {
+        console.warn("Could not close the OAuth browser after returning to AniVerse.", error);
+      }
+
+      const callbackError =
+        callbackUrl.searchParams.get("error_description") ||
+        callbackUrl.searchParams.get("error");
+      if (callbackError) {
+        console.error("Google sign-in failed.", callbackError);
+        return;
+      }
+
+      const code = callbackUrl.searchParams.get("code");
+      if (!code) {
+        console.error("The native sign-in callback did not include an authorization code.");
+        return;
+      }
+
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) {
+        console.error("Could not complete native sign-in.", error);
+      }
+    };
+
+    void (async () => {
+      const registeredListener = await App.addListener("appUrlOpen", ({ url }) => {
+        void handleAppUrl(url).catch((error) => {
+          console.error("Could not process the native sign-in callback.", error);
+        });
+      });
+
+      if (disposed) {
+        await registeredListener.remove();
+        return;
+      }
+      listener = registeredListener;
+
+      const launchUrl = await App.getLaunchUrl();
+      if (!disposed && launchUrl?.url) {
+        await handleAppUrl(launchUrl.url);
+      }
+    })().catch((error) => {
+      console.error("Could not initialize native sign-in handling.", error);
+    });
+
+    return () => {
+      disposed = true;
+      if (listener) {
+        void listener.remove().catch((error) => {
+          console.error("Could not remove the native sign-in listener.", error);
+        });
+      }
+    };
   }, []);
 
   // Load account profile from public.profiles (cross-device source of truth)
@@ -249,13 +335,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
+    const isNative = Capacitor.isNativePlatform();
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: isNative
+          ? "com.aniverse.app://auth/callback"
+          : `${window.location.origin}/auth/callback`,
+        skipBrowserRedirect: isNative,
       },
     });
     if (error) throw error;
+
+    if (isNative) {
+      if (!data.url) {
+        throw new Error("Supabase did not return a Google sign-in URL.");
+      }
+      await Browser.open({ url: data.url });
+    }
   }, []);
 
   const signOut = useCallback(async () => {

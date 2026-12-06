@@ -50,6 +50,7 @@ AnimeVerse is a modern, dark-themed anime streaming web application inspired by 
 1. Create a new project in your [Supabase Dashboard](https://supabase.com).
 2. Go to the **SQL Editor** tab and execute the SQL script in `supabase/schema.sql`.
 3. Under **Authentication → Providers**, enable **Email** and optionally **Google OAuth**.
+4. For installed-app Google sign-in, add `com.aniverse.app://auth/callback` to **Authentication → URL Configuration → Redirect URLs** in Supabase.
 
 ### 2. Backend Setup
 
