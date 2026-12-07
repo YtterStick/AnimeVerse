@@ -55,9 +55,10 @@ export function AnimePage() {
 
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [trailerReady, setTrailerReady] = useState(false);
-  const [trailerMuted, setTrailerMuted] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(true);
   const trailerIframeRef = useRef<HTMLIFrameElement | null>(null);
   const trailerPlayingRef = useRef(false);
+  const trailerTriedUnmuteRef = useRef(false);
   const trailerRevealTimerRef = useRef<number | undefined>(undefined);
   const trailerFallbackTimerRef = useRef<number | undefined>(undefined);
 
@@ -65,8 +66,9 @@ export function AnimePage() {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     setSynopsisExpanded(false);
     setTrailerReady(false);
-    setTrailerMuted(false);
+    setTrailerMuted(true);
     trailerPlayingRef.current = false;
+    trailerTriedUnmuteRef.current = false;
   }, [animeId]);
 
   const { anime, loading: detailLoading, error: detailError, retry } = useAnimeDetail(
@@ -112,17 +114,24 @@ export function AnimePage() {
       }
 
       if (state === 1) {
-        // Playing — wait briefly so YouTube's play/pause & title overlay fades out completely
+        // Playing — wait until YouTube's initial play/pause & title overlay has completely faded out
         trailerPlayingRef.current = true;
         if (trailerFallbackTimerRef.current) {
           window.clearTimeout(trailerFallbackTimerRef.current);
           trailerFallbackTimerRef.current = undefined;
         }
+        // Try unmuting once while still hidden behind the poster; if browser policy blocks it,
+        // the state === 2 branch below silently re-mutes and resumes playback before reveal.
+        if (!trailerTriedUnmuteRef.current) {
+          trailerTriedUnmuteRef.current = true;
+          sendCommand("unMute");
+          setTrailerMuted(false);
+        }
         if (!trailerRevealTimerRef.current) {
           trailerRevealTimerRef.current = window.setTimeout(() => {
             setTrailerReady(true);
             trailerRevealTimerRef.current = undefined;
-          }, 1200);
+          }, 2300);
         }
       } else if (state === 0 || state === 2) {
         // Ended or paused — hide iframe behind poster so YT controls/endscreen never show
@@ -132,7 +141,14 @@ export function AnimePage() {
           trailerRevealTimerRef.current = undefined;
         }
         setTrailerReady(false);
-        if (state === 0) sendCommand("playVideo");
+        if (state === 0) {
+          sendCommand("playVideo");
+        } else if (state === 2 && trailerTriedUnmuteRef.current) {
+          // Browser blocked unmuted playback — fall back to instant muted playback
+          setTrailerMuted(true);
+          sendCommand("mute");
+          sendCommand("playVideo");
+        }
       }
     };
 
@@ -316,8 +332,10 @@ export function AnimePage() {
 
   const isSaved = isInWatchlist(anime.mal_id);
   const trailerOrigin = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
+  // Start muted (mute=1) so browsers & mobile WebViews begin playback immediately with zero autoplay stall,
+  // and omit `playlist=` so YouTube never renders Previous/Next (`|<` `>|`) center overlay icons.
   const trailerEmbedUrl = youtubeId
-    ? `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=0&playsinline=1&controls=0&loop=1&playlist=${youtubeId}&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1${trailerOrigin ? `&origin=${trailerOrigin}` : ""}`
+    ? `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&playsinline=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1${trailerOrigin ? `&origin=${trailerOrigin}` : ""}`
     : null;
 
   const handleTrailerLoad = () => {
@@ -330,12 +348,15 @@ export function AnimePage() {
         JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"] }),
         "*"
       );
+      trailerIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "command", func: "playVideo", args: [] }),
+        "*"
+      );
     } catch {
       // Ignore postMessage restriction
     }
 
-    // If the browser blocks unmuted autoplay, quietly fall back to muted playback
-    // so the trailer never gets stuck showing YouTube's play button.
+    // Safety nudge in case the iframe finished loading before the listener attached
     if (trailerFallbackTimerRef.current) {
       window.clearTimeout(trailerFallbackTimerRef.current);
     }
@@ -355,7 +376,7 @@ export function AnimePage() {
           // Ignore
         }
       }
-    }, 1800);
+    }, 900);
   };
 
   const toggleTrailerMute = () => {
