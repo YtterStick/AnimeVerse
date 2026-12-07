@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useLocation, Link } from "react-router-dom";
+import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
 import {
+  ArrowLeft,
   Star,
   Calendar,
   Play,
@@ -40,8 +41,17 @@ function extractYoutubeId(trailer: Anime["trailer"] | null | undefined): string 
 export function AnimePage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const animeId = parseInt(id || "", 10);
   const initialAnime = (location.state as { anime?: Anime } | null)?.anime ?? null;
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
+  };
 
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [trailerReady, setTrailerReady] = useState(false);
@@ -538,6 +548,16 @@ export function AnimePage() {
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/60 to-black/30" />
         <div className="pointer-events-none hidden lg:block absolute inset-0 bg-gradient-to-r from-background/85 via-transparent to-transparent" />
+
+        <button
+          type="button"
+          onClick={handleBack}
+          aria-label="Go back"
+          className="absolute top-3 left-3 sm:top-4 sm:left-6 z-20 inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-black/55 hover:bg-black/75 border border-white/15 text-white/90 text-xs font-medium backdrop-blur-sm transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back</span>
+        </button>
 
         {trailerEmbedUrl && (
           <button

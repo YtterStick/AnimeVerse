@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useLocation, Link } from "react-router-dom";
+import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
 import {
+  ArrowLeft,
   Star,
   BookOpen,
   AlertCircle,
@@ -28,8 +29,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function MangaDetailPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const mangaId = parseInt(id || "", 10);
   const initialManga = (location.state as { manga?: MangaItem } | null)?.manga ?? null;
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/manga");
+    }
+  };
 
   const [manga, setManga] = useState<MangaItem | null>(
     initialManga && initialManga.id === mangaId ? initialManga : null
@@ -189,6 +199,16 @@ export function MangaDetailPage() {
           />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/75 to-black/30" />
+
+        <button
+          type="button"
+          onClick={handleBack}
+          aria-label="Go back"
+          className="absolute top-3 left-3 sm:top-4 sm:left-6 z-20 inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-black/55 hover:bg-black/75 border border-white/15 text-white/90 text-xs font-medium backdrop-blur-sm transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back</span>
+        </button>
       </div>
 
       <div className="max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 -mt-24 sm:-mt-28 lg:-mt-36 relative z-10">
