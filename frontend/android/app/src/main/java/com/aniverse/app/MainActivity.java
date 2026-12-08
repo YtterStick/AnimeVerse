@@ -1,7 +1,11 @@
 package com.aniverse.app;
 
+import android.app.PictureInPictureParams;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.Rational;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -14,6 +18,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     private volatile boolean isPlayerLocked = false;
     private volatile boolean isFullscreenActive = false;
+    private volatile boolean isVideoPlaying = false;
+    private boolean wasInPip = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,10 +62,107 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private PictureInPictureParams buildPipParams() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null;
+        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
+            .setAspectRatio(new Rational(16, 9));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(isVideoPlaying);
+            builder.setSeamlessResizeEnabled(true);
+        }
+        return builder.build();
+    }
+
+    private void updatePipParams() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                PictureInPictureParams params = buildPipParams();
+                if (params != null) {
+                    setPictureInPictureParams(params);
+                }
+            } catch (Exception ignored) {
+                // Ignore if PiP is not supported on this device/mode
+            }
+        }
+    }
+
+    private void enterPipInternal() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isInPictureInPictureMode()) {
+            try {
+                PictureInPictureParams params = buildPipParams();
+                if (params != null) {
+                    enterPictureInPictureMode(params);
+                }
+            } catch (Exception ignored) {
+                // Ignore if PiP is disabled by user settings
+            }
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // On Android 8-11 (and as fallback on 12+), auto-enter mini-player when pressing Home while watching
+        if (isVideoPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isInPictureInPictureMode()) {
+            enterPipInternal();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        // Keep WebView video rendering & audio alive while in Picture-in-Picture mini-player
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode()) {
+            WebView wv = getBridge().getWebView();
+            if (wv != null) {
+                wv.onResume();
+                wv.resumeTimers();
+            }
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        // If the user dismissed/swiped away the PiP mini-player, pause playback cleanly
+        if (wasInPip) {
+            wasInPip = false;
+            isVideoPlaying = false;
+            updatePipParams();
+            WebView wv = getBridge().getWebView();
+            if (wv != null) {
+                wv.post(() -> wv.evaluateJavascript(
+                    "window.dispatchEvent(new Event('aniverse:pip-dismissed'));", null
+                ));
+            }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        wasInPip = isInPictureInPictureMode;
+
+        WebView wv = getBridge().getWebView();
+        if (wv != null) {
+            final String script = "window.dispatchEvent(new CustomEvent('aniverse:pip-change', { detail: { active: "
+                + (isInPictureInPictureMode ? "true" : "false") + " } }));";
+            wv.post(() -> wv.evaluateJavascript(script, null));
+        }
+
+        if (!isInPictureInPictureMode && !isFullscreenActive) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            restoreNormalSystemBars();
+        }
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode()) {
+            return;
+        }
 
         if (isFullscreenActive) {
             applyImmersiveSystemBars();
@@ -123,6 +226,17 @@ public class MainActivity extends BridgeActivity {
             if (locked) {
                 runOnUiThread(MainActivity.this::applyImmersiveSystemBars);
             }
+        }
+
+        @JavascriptInterface
+        public void setVideoPlaying(boolean playing) {
+            isVideoPlaying = playing;
+            runOnUiThread(MainActivity.this::updatePipParams);
+        }
+
+        @JavascriptInterface
+        public void enterPictureInPicture() {
+            runOnUiThread(MainActivity.this::enterPipInternal);
         }
     }
 }

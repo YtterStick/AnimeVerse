@@ -669,5 +669,41 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   animation: qrPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* ============================================
+   Android Picture-in-Picture (PiP) Mini-Player
+   ============================================ */
+
+html.aniverse-pip,
+html.aniverse-pip body {
+  overflow: hidden !important;
+  background: #000 !important;
+}
+
+html.aniverse-pip [data-aniverse-player="true"] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+  border: none !important;
+  margin: 0 !important;
+  background: #000 !important;
+}
+
+html.aniverse-pip [data-aniverse-player="true"] .vds-controls,
+html.aniverse-pip [data-aniverse-player="true"] .vds-gestures,
+html.aniverse-pip [data-aniverse-player="true"] .vds-buffering-indicator,
+html.aniverse-pip [data-aniverse-player="true"] button {
+  display: none !important;
+}
+
+html.aniverse-pip [data-aniverse-player="true"] video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
 
 

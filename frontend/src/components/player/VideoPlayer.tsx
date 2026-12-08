@@ -440,6 +440,8 @@ export function VideoPlayer({
           enterFullscreenLandscape?: () => void;
           exitFullscreenPortrait?: () => void;
           setPlayerLocked?: (locked: boolean) => void;
+          setVideoPlaying?: (playing: boolean) => void;
+          enterPictureInPicture?: () => void;
         };
       }
     ).AniVerseNative;
@@ -479,10 +481,28 @@ export function VideoPlayer({
     const onExitFs = () => {
       playerRef.current?.exitFullscreen?.().catch?.(() => {});
     };
+    const onPipChange = (e: Event) => {
+      const active = Boolean((e as CustomEvent<{ active?: boolean }>).detail?.active);
+      document.documentElement.classList.toggle("aniverse-pip", active);
+      if (active) {
+        // Ensure playback keeps running smoothly inside the PiP mini-player
+        void playerRef.current?.play?.().catch?.(() => {});
+      }
+    };
+    const onPipDismissed = () => {
+      document.documentElement.classList.remove("aniverse-pip");
+      void playerRef.current?.pause?.().catch?.(() => {});
+    };
     window.addEventListener("aniverse:exit-fullscreen", onExitFs);
+    window.addEventListener("aniverse:pip-change", onPipChange);
+    window.addEventListener("aniverse:pip-dismissed", onPipDismissed);
     return () => {
       window.removeEventListener("aniverse:exit-fullscreen", onExitFs);
+      window.removeEventListener("aniverse:pip-change", onPipChange);
+      window.removeEventListener("aniverse:pip-dismissed", onPipDismissed);
+      document.documentElement.classList.remove("aniverse-pip");
       if (unlockTimerRef.current) window.clearTimeout(unlockTimerRef.current);
+      getNativeBridge()?.setVideoPlaying?.(false);
       getNativeBridge()?.exitFullscreenPortrait?.();
     };
   }, []);
@@ -1132,6 +1152,7 @@ export function VideoPlayer({
     <div
       data-native-app={isNativeApp ? "true" : undefined}
       data-video-fit={videoFit}
+      data-aniverse-player="true"
       data-locked={isNativeApp && isLocked ? "true" : undefined}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
@@ -1148,8 +1169,13 @@ export function VideoPlayer({
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
         onFullscreenChange={handleFullscreenChange}
+        onPlay={() => getNativeBridge()?.setVideoPlaying?.(true)}
+        onPause={() => getNativeBridge()?.setVideoPlaying?.(false)}
         onError={handleMediaError}
-        onEnd={handleEnded}
+        onEnd={() => {
+          getNativeBridge()?.setVideoPlaying?.(false);
+          handleEnded();
+        }}
         className="w-full h-full relative"
         autoPlay={Boolean(activeSrc)}
         preload={activeSrc ? "auto" : "none"}
