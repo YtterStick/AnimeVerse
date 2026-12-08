@@ -1,5 +1,6 @@
-import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import { ScrollToTop } from "@/components/shared/ScrollToTop";
 import { Layout } from "@/components/layout/Layout";
 import { MangaLayout } from "@/components/layout/MangaLayout";
@@ -35,10 +36,26 @@ function PageLoader() {
   );
 }
 
+// Guarantees native Android always returns to normal portrait mode on any page outside /watch
+function NativeOrientationGuard() {
+  const location = useLocation();
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    if (!location.pathname.startsWith("/watch")) {
+      const bridge = (
+        window as Window & { AniVerseNative?: { exitFullscreenPortrait?: () => void } }
+      ).AniVerseNative;
+      bridge?.exitFullscreenPortrait?.();
+    }
+  }, [location.pathname]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter useTransitions={false}>
       <ScrollToTop />
+      <NativeOrientationGuard />
       <Routes>
         {/* Dedicated AniVerse Manga / Manhwa Shell */}
         <Route path="/manga" element={<MangaLayout />}>

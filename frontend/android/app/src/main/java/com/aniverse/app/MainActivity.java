@@ -2,6 +2,7 @@ package com.aniverse.app;
 
 import android.content.pm.ActivityInfo;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -17,6 +18,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Always start in normal portrait mode; only fullscreen video enters landscape.
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
 
         WebView webView = getBridge().getWebView();
         if (webView != null) {
@@ -52,9 +56,22 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    private void enterFullscreenInternal() {
-        isFullscreenActive = true;
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) return;
+
+        if (isFullscreenActive) {
+            applyImmersiveSystemBars();
+        } else {
+            // Guarantee portrait + normal system bars when returning from device Home/background
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            restoreNormalSystemBars();
+        }
+    }
+
+    private void applyImmersiveSystemBars() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat controller =
             WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -66,16 +83,27 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void exitFullscreenInternal() {
-        isFullscreenActive = false;
-        isPlayerLocked = false;
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    private void restoreNormalSystemBars() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         WindowInsetsControllerCompat controller =
             WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (controller != null) {
             controller.show(WindowInsetsCompat.Type.systemBars());
         }
+    }
+
+    private void enterFullscreenInternal() {
+        isFullscreenActive = true;
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        applyImmersiveSystemBars();
+    }
+
+    private void exitFullscreenInternal() {
+        isFullscreenActive = false;
+        isPlayerLocked = false;
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        restoreNormalSystemBars();
     }
 
     public class AniVerseNativeBridge {
@@ -92,6 +120,9 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setPlayerLocked(boolean locked) {
             isPlayerLocked = locked;
+            if (locked) {
+                runOnUiThread(MainActivity.this::applyImmersiveSystemBars);
+            }
         }
     }
 }

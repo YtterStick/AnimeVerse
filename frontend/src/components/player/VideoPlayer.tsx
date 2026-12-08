@@ -497,13 +497,6 @@ export function VideoPlayer({
         });
       } else {
         getNativeBridge()?.enterFullscreenLandscape?.();
-        try {
-          (screen.orientation as { lock?: (o: string) => Promise<void> })
-            ?.lock?.("landscape")
-            ?.catch?.(() => {});
-        } catch {
-          // Ignore browser orientation lock restriction
-        }
       }
     } else if (!fs) {
       setIsLocked(false);
@@ -514,11 +507,6 @@ export function VideoPlayer({
           });
         } else {
           getNativeBridge()?.exitFullscreenPortrait?.();
-          try {
-            screen.orientation?.unlock?.();
-          } catch {
-            // Ignore
-          }
         }
       }
     }
