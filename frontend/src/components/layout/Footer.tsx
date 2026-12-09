@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Download } from "lucide-react";
+import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Download, Smartphone } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
 import { DonationModal } from "@/components/shared/DonationModal";
 import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
+import { IpaDownloadModal } from "@/components/shared/IpaDownloadModal";
 
 export function Footer() {
   const [isDonationOpen, setIsDonationOpen] = useState(false);
   const [isApkModalOpen, setIsApkModalOpen] = useState(false);
+  const [isIpaModalOpen, setIsIpaModalOpen] = useState(false);
 
   return (
     <>
@@ -24,15 +26,25 @@ export function Footer() {
                 Explore, stream, and track your favorite anime with fast playback, multi-server fallback, and synchronized cross-device watch history.
               </p>
               {!((window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) && (
-                <a
-                  href="/downloads/AniVerse.apk"
-                  download="AniVerse.apk"
-                  onClick={() => setIsApkModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5 text-primary" />
-                  <span>Download Android App (APK)</span>
-                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="/downloads/AniVerse.apk"
+                    download="AniVerse.apk"
+                    onClick={() => setIsApkModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5 text-primary" />
+                    <span>Android App (APK)</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setIsIpaModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors cursor-pointer"
+                  >
+                    <Smartphone className="w-3.5 h-3.5 text-primary" />
+                    <span>iOS App (IPA)</span>
+                  </button>
+                </div>
               )}
             </div>
 
@@ -161,6 +173,9 @@ export function Footer() {
 
       {/* Android APK Install Guide Modal */}
       <ApkDownloadModal isOpen={isApkModalOpen} onClose={() => setIsApkModalOpen(false)} />
+
+      {/* iOS IPA / PWA Install Guide Modal */}
+      <IpaDownloadModal isOpen={isIpaModalOpen} onClose={() => setIsIpaModalOpen(false)} />
     </>
   );
 }

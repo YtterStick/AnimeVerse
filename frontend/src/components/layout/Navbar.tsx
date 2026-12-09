@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWatchlist } from "@/hooks/useWatchHistory";
 import { Button } from "@/components/ui/button";
-import { Search, Heart, LogIn, Menu, X, History, Star, ArrowRight, Loader2, Film, Home, Compass, User, Download, BookOpen } from "lucide-react";
+import { Search, Heart, LogIn, Menu, X, History, Star, ArrowRight, Loader2, Film, Home, Compass, User, Download, BookOpen, Smartphone } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { TitleLanguageToggle } from "@/components/shared/TitleLanguageToggle";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
@@ -12,6 +12,7 @@ import { UserMenu } from "../auth/UserMenu";
 import { AuthModal } from "../auth/AuthModal";
 import { DonationModal } from "@/components/shared/DonationModal";
 import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
+import { IpaDownloadModal } from "@/components/shared/IpaDownloadModal";
 import { animeApi } from "@/lib/api";
 import type { Anime } from "@/types";
 
@@ -28,6 +29,7 @@ export function Navbar() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isDonationModalOpen, setIsDonationModalOpen] = useState(false);
   const [isApkModalOpen, setIsApkModalOpen] = useState(false);
+  const [isIpaModalOpen, setIsIpaModalOpen] = useState(false);
   const [authDefaultTab, setAuthDefaultTab] = useState<"signin" | "signup">("signin");
 
   // Search autocomplete / suggestions state
@@ -559,18 +561,31 @@ export function Navbar() {
               </button>
 
               {!((window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) && (
-                <a
-                  href="/downloads/AniVerse.apk"
-                  download="AniVerse.apk"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    setIsApkModalOpen(true);
-                  }}
-                  className="sm:hidden w-full px-3 py-2.5 rounded-lg text-xs font-semibold text-white bg-primary hover:bg-primary/90 flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Android App (APK)</span>
-                </a>
+                <div className="sm:hidden grid grid-cols-2 gap-2">
+                  <a
+                    href="/downloads/AniVerse.apk"
+                    download="AniVerse.apk"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsApkModalOpen(true);
+                    }}
+                    className="px-3 py-2.5 rounded-lg text-xs font-semibold text-white bg-primary hover:bg-primary/90 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                    <span>Android (APK)</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsIpaModalOpen(true);
+                    }}
+                    className="px-3 py-2.5 rounded-lg text-xs font-semibold text-white bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Smartphone className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span>iOS (IPA)</span>
+                  </button>
+                </div>
               )}
 
               <Link
@@ -627,6 +642,9 @@ export function Navbar() {
 
       {/* Android APK Install Guide Modal */}
       <ApkDownloadModal isOpen={isApkModalOpen} onClose={() => setIsApkModalOpen(false)} />
+
+      {/* iOS IPA / PWA Install Guide Modal */}
+      <IpaDownloadModal isOpen={isIpaModalOpen} onClose={() => setIsIpaModalOpen(false)} />
     </>
   );
 }
