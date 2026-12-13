@@ -59,6 +59,7 @@ export function MangaDetailPage() {
   const [chaptersLoading, setChaptersLoading] = useState(true);
   const [chapterQuery, setChapterQuery] = useState("");
   const [descending, setDescending] = useState(false);
+  const [chapterPage, setChapterPage] = useState(0);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [inLibrary, setInLibrary] = useState(() => (mangaId ? isMangaInLibrary(mangaId) : false));
   const [readProgress, setReadProgress] = useState(() =>
@@ -136,6 +137,8 @@ export function MangaDetailPage() {
     };
   }, [manga?.id, manga?.title, manga?.titleEnglish]);
 
+  const CHAPTERS_PER_RANGE = 100;
+
   const activeChapters = useMemo(() => {
     if (activeSourceId !== "auto") {
       const found = sources.find((s) => s.id === activeSourceId);
@@ -144,17 +147,49 @@ export function MangaDetailPage() {
     return chapters;
   }, [activeSourceId, sources, chapters]);
 
+  const orderedChapters = useMemo(
+    () => (descending ? [...activeChapters].reverse() : activeChapters),
+    [activeChapters, descending]
+  );
+
+  useEffect(() => {
+    setChapterPage(0);
+  }, [mangaId, activeSourceId, descending]);
+
+  const chapterRanges = useMemo(() => {
+    const total = orderedChapters.length;
+    if (total <= CHAPTERS_PER_RANGE) return [];
+    const ranges: { index: number; label: string; start: number; end: number }[] = [];
+    for (let start = 0; start < total; start += CHAPTERS_PER_RANGE) {
+      const end = Math.min(start + CHAPTERS_PER_RANGE, total);
+      const firstCh = orderedChapters[start]?.chapter || String(start + 1);
+      const lastCh = orderedChapters[end - 1]?.chapter || String(end);
+      ranges.push({
+        index: ranges.length,
+        label: `${firstCh}–${lastCh}`,
+        start,
+        end,
+      });
+    }
+    return ranges;
+  }, [orderedChapters]);
+
   const filteredChapters = useMemo(() => {
     const q = chapterQuery.trim().toLowerCase();
-    const list = q
-      ? activeChapters.filter(
+    if (q) {
+      return orderedChapters
+        .filter(
           (c) =>
             String(c.chapter || "").toLowerCase().includes(q) ||
             String(c.title || "").toLowerCase().includes(q)
         )
-      : activeChapters;
-    return descending ? [...list].reverse() : list;
-  }, [activeChapters, chapterQuery, descending]);
+        .slice(0, 100);
+    }
+    if (orderedChapters.length <= CHAPTERS_PER_RANGE) return orderedChapters;
+    const safePage = Math.min(chapterPage, Math.max(0, chapterRanges.length - 1));
+    const start = safePage * CHAPTERS_PER_RANGE;
+    return orderedChapters.slice(start, start + CHAPTERS_PER_RANGE);
+  }, [orderedChapters, chapterQuery, chapterPage, chapterRanges.length]);
 
   if (loading) {
     return (
@@ -507,6 +542,26 @@ export function MangaDetailPage() {
                       }`}
                     >
                       {src.name} ({src.chapters.length})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Chapter Range Tabs (100 per tab for lag-free rendering) */}
+              {!chaptersLoading && !chapterQuery.trim() && chapterRanges.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  {chapterRanges.map((r) => (
+                    <button
+                      key={r.index}
+                      type="button"
+                      onClick={() => setChapterPage(r.index)}
+                      className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold tabular-nums shrink-0 transition-colors cursor-pointer ${
+                        chapterPage === r.index
+                          ? "bg-white text-black border-white"
+                          : "bg-white/[0.04] border-white/10 text-neutral-300 hover:bg-white/[0.08] hover:text-white"
+                      }`}
+                    >
+                      Ch. {r.label}
                     </button>
                   ))}
                 </div>

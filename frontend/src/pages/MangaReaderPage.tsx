@@ -239,6 +239,7 @@ export function MangaReaderPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const [chapterSearch, setChapterSearch] = useState("");
+  const [drawerPage, setDrawerPage] = useState(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -624,15 +625,43 @@ export function MangaReaderPage() {
   const widthClass = FIT_WIDTH_CLASS[prefs.fit];
   const readSet = useMemo(() => (mangaId ? getReadChapters(mangaId) : new Set<string>()), [mangaId, chapterId]);
 
+  const DRAWER_PAGE_SIZE = 100;
+
+  useEffect(() => {
+    if (chaptersOpen) {
+      setDrawerPage(Math.floor(Math.max(0, currentIdx) / DRAWER_PAGE_SIZE));
+    }
+  }, [chaptersOpen, currentIdx]);
+
+  const drawerRanges = useMemo(() => {
+    const total = activeChapterList.length;
+    if (total <= DRAWER_PAGE_SIZE) return [];
+    const ranges: { index: number; label: string }[] = [];
+    for (let start = 0; start < total; start += DRAWER_PAGE_SIZE) {
+      const end = Math.min(start + DRAWER_PAGE_SIZE, total);
+      const firstCh = activeChapterList[start]?.chapter || String(start + 1);
+      const lastCh = activeChapterList[end - 1]?.chapter || String(end);
+      ranges.push({ index: ranges.length, label: `${firstCh}–${lastCh}` });
+    }
+    return ranges;
+  }, [activeChapterList]);
+
   const filteredDrawerChapters = useMemo(() => {
     const q = chapterSearch.trim().toLowerCase();
-    if (!q) return activeChapterList;
-    return activeChapterList.filter(
-      (c) =>
-        String(c.chapter || "").toLowerCase().includes(q) ||
-        String(c.title || "").toLowerCase().includes(q)
-    );
-  }, [activeChapterList, chapterSearch]);
+    if (q) {
+      return activeChapterList
+        .filter(
+          (c) =>
+            String(c.chapter || "").toLowerCase().includes(q) ||
+            String(c.title || "").toLowerCase().includes(q)
+        )
+        .slice(0, DRAWER_PAGE_SIZE);
+    }
+    if (activeChapterList.length <= DRAWER_PAGE_SIZE) return activeChapterList;
+    const safePage = Math.min(drawerPage, Math.max(0, drawerRanges.length - 1));
+    const start = safePage * DRAWER_PAGE_SIZE;
+    return activeChapterList.slice(start, start + DRAWER_PAGE_SIZE);
+  }, [activeChapterList, chapterSearch, drawerPage, drawerRanges.length]);
 
   return (
     <div className={`min-h-dvh ${THEME_BG[prefs.theme]} text-white flex flex-col relative select-none`}>
@@ -781,7 +810,7 @@ export function MangaReaderPage() {
                   pageRefs.current[idx] = el;
                 }}
                 data-page-idx={idx}
-                className="w-full flex justify-center"
+                className="w-full flex justify-center [content-visibility:auto] [contain-intrinsic-size:auto_1100px]"
               >
                 <MangaPageImage
                   pageNumber={idx + 1}
@@ -1181,6 +1210,25 @@ export function MangaReaderPage() {
                 className="w-full h-9 pl-8.5 pr-3 rounded-lg bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-primary/70"
               />
             </div>
+
+            {!chapterSearch.trim() && drawerRanges.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 no-scrollbar shrink-0">
+                {drawerRanges.map((r) => (
+                  <button
+                    key={r.index}
+                    type="button"
+                    onClick={() => setDrawerPage(r.index)}
+                    className={`px-2 py-1 rounded-md border text-[11px] font-semibold tabular-nums shrink-0 transition-colors cursor-pointer ${
+                      drawerPage === r.index
+                        ? "bg-white text-black border-white"
+                        : "bg-white/[0.04] border-white/10 text-neutral-300 hover:bg-white/[0.08] hover:text-white"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
               {filteredDrawerChapters.map((ch) => {
