@@ -116,12 +116,31 @@ function MangaRow({
   );
 }
 
+/**
+ * Keep Home rows focused on released Manga/Manhwa/Manhua that are almost always
+ * available in English across our 4 servers (no Light Novels, no Upcoming 0-chapter
+ * titles, and English-titled series prioritized first).
+ */
+function filterEnglishReady(items: MangaItem[] | undefined | null, limit = 16): MangaItem[] {
+  if (!items || items.length === 0) return [];
+  const readable = items.filter(
+    (m) =>
+      m.format !== "NOVEL" &&
+      m.format !== "ONE_SHOT" &&
+      m.status !== "Upcoming"
+  );
+  const withEnglish = readable.filter((m) => Boolean(m.titleEnglish));
+  const withoutEnglish = readable.filter((m) => !m.titleEnglish);
+  return [...withEnglish, ...withoutEnglish].slice(0, limit);
+}
+
 export function MangaHomePage() {
   const navigate = useNavigate();
+  const [popularManhwa, setPopularManhwa] = useState<MangaItem[] | null>(null);
+  const [popularManga, setPopularManga] = useState<MangaItem[] | null>(null);
   const [trendingManhwa, setTrendingManhwa] = useState<MangaItem[] | null>(null);
-  const [trendingManga, setTrendingManga] = useState<MangaItem[] | null>(null);
-  const [topRated, setTopRated] = useState<MangaItem[] | null>(null);
-  const [novels, setNovels] = useState<MangaItem[] | null>(null);
+  const [topRatedManga, setTopRatedManga] = useState<MangaItem[] | null>(null);
+  const [popularManhua, setPopularManhua] = useState<MangaItem[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [activeSlide, setActiveSlide] = useState(0);
@@ -143,16 +162,18 @@ export function MangaHomePage() {
     let cancelled = false;
     setLoading(true);
     Promise.all([
-      mangaApi.browse({ category: "manhwa", sort: "trending", perPage: 16 }).catch(() => null),
-      mangaApi.browse({ category: "manga", sort: "trending", perPage: 16 }).catch(() => null),
-      mangaApi.browse({ category: "all", sort: "score", perPage: 16 }).catch(() => null),
-      mangaApi.browse({ category: "novel", sort: "popular", perPage: 14 }).catch(() => null),
-    ]).then(([manhwaRes, mangaRes, topRes, novelRes]) => {
+      mangaApi.browse({ category: "manhwa", sort: "popular", perPage: 22 }).catch(() => null),
+      mangaApi.browse({ category: "manga", sort: "popular", perPage: 22 }).catch(() => null),
+      mangaApi.browse({ category: "manhwa", sort: "trending", perPage: 22 }).catch(() => null),
+      mangaApi.browse({ category: "manga", sort: "score", perPage: 22 }).catch(() => null),
+      mangaApi.browse({ category: "manhua", sort: "popular", perPage: 20 }).catch(() => null),
+    ]).then(([popManhwaRes, popMangaRes, trendManhwaRes, topMangaRes, popManhuaRes]) => {
       if (cancelled) return;
-      setTrendingManhwa(manhwaRes?.data || []);
-      setTrendingManga(mangaRes?.data || []);
-      setTopRated(topRes?.data || []);
-      setNovels(novelRes?.data || []);
+      setPopularManhwa(filterEnglishReady(popManhwaRes?.data, 16));
+      setPopularManga(filterEnglishReady(popMangaRes?.data, 16));
+      setTrendingManhwa(filterEnglishReady(trendManhwaRes?.data, 16));
+      setTopRatedManga(filterEnglishReady(topMangaRes?.data, 16));
+      setPopularManhua(filterEnglishReady(popManhuaRes?.data, 14));
       setLoading(false);
     });
     return () => {
@@ -160,7 +181,7 @@ export function MangaHomePage() {
     };
   }, []);
 
-  const heroList = (trendingManhwa || []).slice(0, 3).concat((trendingManga || []).slice(0, 2));
+  const heroList = (popularManhwa || []).slice(0, 3).concat((popularManga || []).slice(0, 2));
   const currentHero = heroList[activeSlide] || heroList[0] || null;
 
   useEffect(() => {
@@ -295,7 +316,7 @@ export function MangaHomePage() {
                   <span>Continue Reading</span>
                 </h2>
                 <p className="text-[11px] sm:text-xs font-medium text-neutral-500 tracking-wider pl-3.5">
-                  続きを読む
+                  Pick up where you left off
                 </p>
               </div>
               <Link
@@ -324,8 +345,9 @@ export function MangaHomePage() {
                         loading="lazy"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white border border-white/10">
+                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white border border-white/10 tabular-nums">
                         {h.chapterLabel}
+                        {typeof h.pageIndex === "number" && h.pageIndex > 0 ? ` · p.${h.pageIndex + 1}` : ""}
                       </span>
                     </div>
                     <div className="p-2.5">
@@ -349,32 +371,39 @@ export function MangaHomePage() {
         )}
 
         <MangaRow
+          title="Popular Manhwa"
+          subtitle="English Ready · Top Korean Webtoons"
+          items={popularManhwa}
+          loading={loading}
+          viewMoreLink="/manga/browse?category=manhwa&sort=popular"
+        />
+        <MangaRow
+          title="Popular Manga"
+          subtitle="English Ready · Must-Read Japanese Manga"
+          items={popularManga}
+          loading={loading}
+          viewMoreLink="/manga/browse?category=manga&sort=popular"
+        />
+        <MangaRow
           title="Trending Manhwa"
-          subtitle="人気マンファ · Korean Webtoons"
+          subtitle="Hot Right Now · Updated Webtoons"
           items={trendingManhwa}
           loading={loading}
-          viewMoreLink="/manga/browse?category=manhwa"
+          viewMoreLink="/manga/browse?category=manhwa&sort=trending"
         />
         <MangaRow
-          title="Trending Manga"
-          subtitle="人気漫画 · Japanese Manga"
-          items={trendingManga}
+          title="Top Rated Manga"
+          subtitle="All-Time Classics · Highest Scored"
+          items={topRatedManga}
           loading={loading}
-          viewMoreLink="/manga/browse?category=manga"
+          viewMoreLink="/manga/browse?category=manga&sort=score"
         />
         <MangaRow
-          title="Top Rated"
-          subtitle="歴代高評価"
-          items={topRated}
+          title="Popular Manhua"
+          subtitle="English Ready · Top Chinese Comics"
+          items={popularManhua}
           loading={loading}
-          viewMoreLink="/manga/browse?sort=score"
-        />
-        <MangaRow
-          title="Light Novels"
-          subtitle="ライトノベル"
-          items={novels}
-          loading={loading}
-          viewMoreLink="/manga/browse?category=novel"
+          viewMoreLink="/manga/browse?category=manhua&sort=popular"
         />
       </div>
     </div>

@@ -11,14 +11,20 @@ import {
   Search,
   Tv,
   ArrowUpDown,
+  Server,
+  Check,
 } from "lucide-react";
 import {
   getMangaDisplayLabel,
   mangaApi,
   type MangaChapter,
   type MangaItem,
+  type MangaSourceBundle,
+  type MangaSourceId,
 } from "@/lib/mangaApi";
 import {
+  getMangaReadProgress,
+  getReadChapters,
   isMangaInLibrary,
   subscribeMangaStorage,
   toggleMangaInLibrary,
@@ -48,17 +54,28 @@ export function MangaDetailPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [chapters, setChapters] = useState<MangaChapter[]>([]);
+  const [sources, setSources] = useState<MangaSourceBundle[]>([]);
+  const [activeSourceId, setActiveSourceId] = useState<MangaSourceId | "auto">("auto");
   const [chaptersLoading, setChaptersLoading] = useState(true);
   const [chapterQuery, setChapterQuery] = useState("");
   const [descending, setDescending] = useState(false);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [inLibrary, setInLibrary] = useState(() => (mangaId ? isMangaInLibrary(mangaId) : false));
+  const [readProgress, setReadProgress] = useState(() =>
+    mangaId ? getMangaReadProgress(mangaId) : null
+  );
+  const [readChapters, setReadChapters] = useState<Set<string>>(() =>
+    mangaId ? getReadChapters(mangaId) : new Set()
+  );
 
   useEffect(() => {
-    setInLibrary(mangaId ? isMangaInLibrary(mangaId) : false);
-    return subscribeMangaStorage(() => {
+    const syncStorage = () => {
       setInLibrary(mangaId ? isMangaInLibrary(mangaId) : false);
-    });
+      setReadProgress(mangaId ? getMangaReadProgress(mangaId) : null);
+      setReadChapters(mangaId ? getReadChapters(mangaId) : new Set());
+    };
+    syncStorage();
+    return subscribeMangaStorage(syncStorage);
   }, [mangaId]);
 
   useEffect(() => {
@@ -97,17 +114,20 @@ export function MangaDetailPage() {
     if (!manga) return;
     let cancelled = false;
     setChaptersLoading(true);
+    setActiveSourceId("auto");
 
     mangaApi
       .getChapters(manga)
       .then((res) => {
         if (cancelled) return;
         setChapters(res.chapters || []);
+        setSources(res.sources || []);
         setChaptersLoading(false);
       })
       .catch(() => {
         if (cancelled) return;
         setChapters([]);
+        setSources([]);
         setChaptersLoading(false);
       });
 
@@ -116,17 +136,25 @@ export function MangaDetailPage() {
     };
   }, [manga?.id, manga?.title, manga?.titleEnglish]);
 
+  const activeChapters = useMemo(() => {
+    if (activeSourceId !== "auto") {
+      const found = sources.find((s) => s.id === activeSourceId);
+      if (found) return found.chapters;
+    }
+    return chapters;
+  }, [activeSourceId, sources, chapters]);
+
   const filteredChapters = useMemo(() => {
     const q = chapterQuery.trim().toLowerCase();
     const list = q
-      ? chapters.filter(
+      ? activeChapters.filter(
           (c) =>
             String(c.chapter || "").toLowerCase().includes(q) ||
             String(c.title || "").toLowerCase().includes(q)
         )
-      : chapters;
+      : activeChapters;
     return descending ? [...list].reverse() : list;
-  }, [chapters, chapterQuery, descending]);
+  }, [activeChapters, chapterQuery, descending]);
 
   if (loading) {
     return (
@@ -173,7 +201,20 @@ export function MangaDetailPage() {
   }
 
   const formatLabel = getMangaDisplayLabel(manga);
-  const firstChapter = chapters[0] ?? null;
+  const firstChapter = activeChapters[0] ?? null;
+  const resumeChapter =
+    (readProgress &&
+      (activeChapters.find((c) => c.id === readProgress.chapterId) ||
+        (readProgress.chapterNumber &&
+          activeChapters.find((c) => c.chapter === readProgress.chapterNumber)))) ||
+    null;
+  const primaryChapter = resumeChapter || firstChapter;
+  const primaryLabel = resumeChapter
+    ? `Continue Ch. ${resumeChapter.chapter || "?"}`
+    : firstChapter
+      ? `Read Ch. ${firstChapter.chapter || "1"}`
+      : "";
+  const readerNavState = { manga, chapters: activeChapters, sources, activeSourceId };
   const backdrop = manga.bannerImage || manga.coverLarge;
   const synopsis = manga.synopsis || "No synopsis available.";
 
@@ -267,14 +308,14 @@ export function MangaDetailPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {firstChapter && (
+                {primaryChapter && (
                   <Link
-                    to={`/manga/${manga.id}/read/${firstChapter.id}`}
-                    state={{ manga, chapters }}
+                    to={`/manga/${manga.id}/read/${primaryChapter.id}`}
+                    state={readerNavState}
                     className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-bold transition-colors"
                   >
                     <BookOpen className="w-4 h-4" />
-                    Read Ch. {firstChapter.chapter || "1"}
+                    {primaryLabel}
                   </Link>
                 )}
                 <WatchlistButton
@@ -328,14 +369,14 @@ export function MangaDetailPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                {firstChapter && (
+                {primaryChapter && (
                   <Link
-                    to={`/manga/${manga.id}/read/${firstChapter.id}`}
-                    state={{ manga, chapters }}
+                    to={`/manga/${manga.id}/read/${primaryChapter.id}`}
+                    state={readerNavState}
                     className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-bold shadow-md shadow-primary/15 transition-colors"
                   >
                     <BookOpen className="w-4 h-4" />
-                    Read Chapter {firstChapter.chapter || "1"}
+                    {primaryLabel}
                   </Link>
                 )}
                 <WatchlistButton
@@ -408,10 +449,10 @@ export function MangaDetailPage() {
             <section className="space-y-4 pt-4 border-t border-white/[0.08]">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                  Chapters {chapters.length > 0 ? `(${chapters.length})` : ""}
+                  Chapters {activeChapters.length > 0 ? `(${activeChapters.length})` : ""}
                 </h2>
 
-                {chapters.length > 0 && (
+                {activeChapters.length > 0 && (
                   <div className="flex items-center gap-2">
                     <div className="relative w-36 sm:w-44">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500" />
@@ -436,6 +477,41 @@ export function MangaDetailPage() {
                 )}
               </div>
 
+              {/* Server / Channel Selector Pills */}
+              {!chaptersLoading && sources.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-400 mr-1 shrink-0">
+                    <Server className="w-3.5 h-3.5 text-primary" />
+                    Servers:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSourceId("auto")}
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                      activeSourceId === "auto"
+                        ? "bg-primary border-primary text-white"
+                        : "bg-white/[0.04] border-white/10 text-neutral-300 hover:bg-white/[0.08] hover:text-white"
+                    }`}
+                  >
+                    Auto ({chapters.length})
+                  </button>
+                  {sources.map((src) => (
+                    <button
+                      key={src.id}
+                      type="button"
+                      onClick={() => setActiveSourceId(src.id)}
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                        activeSourceId === src.id
+                          ? "bg-primary border-primary text-white"
+                          : "bg-white/[0.04] border-white/10 text-neutral-300 hover:bg-white/[0.08] hover:text-white"
+                      }`}
+                    >
+                      {src.name} ({src.chapters.length})
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {chaptersLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {Array.from({ length: 9 }).map((_, i) => (
@@ -446,38 +522,53 @@ export function MangaDetailPage() {
                 <div className="py-10 px-4 text-center rounded-xl bg-card/40 border border-white/[0.06] space-y-1.5">
                   <BookOpen className="w-7 h-7 text-neutral-500 mx-auto" />
                   <p className="text-sm font-semibold text-white">
-                    {chapters.length === 0
-                      ? "No English chapters hosted yet"
+                    {activeChapters.length === 0
+                      ? "No chapters hosted yet"
                       : `No chapter matching "${chapterQuery}"`}
                   </p>
-                  {chapters.length === 0 && (
+                  {activeChapters.length === 0 && (
                     <p className="text-xs text-neutral-400 max-w-md mx-auto">
-                      This title may be officially licensed-only or not yet scanlated in English on MangaDex.
+                      This title may be officially licensed-only or not yet uploaded on WeebCentral, MangaPill, MangaKatana, or MangaDex (all languages).
                     </p>
                   )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[540px] overflow-y-auto pr-1 custom-scrollbar">
-                  {filteredChapters.map((ch) => (
-                    <Link
-                      key={ch.id}
-                      to={`/manga/${manga.id}/read/${ch.id}`}
-                      state={{ manga, chapters }}
-                      className="group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-card/80 hover:bg-card border border-white/[0.08] hover:border-primary/50 transition-colors"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-xs sm:text-sm font-semibold text-white group-hover:text-primary truncate tabular-nums">
-                          Chapter {ch.chapter || "?"}
-                          {ch.title ? ` — ${ch.title}` : ""}
-                        </p>
-                        <p className="text-[11px] text-neutral-500 truncate">
-                          {ch.scanlationGroup || "English"}
-                          {ch.pages > 0 ? ` · ${ch.pages} pages` : ""}
-                        </p>
-                      </div>
-                      <BookOpen className="w-3.5 h-3.5 text-neutral-500 group-hover:text-primary shrink-0" />
-                    </Link>
-                  ))}
+                  {filteredChapters.map((ch) => {
+                    const isRead = readChapters.has(ch.chapter || ch.id);
+                    return (
+                      <Link
+                        key={ch.id}
+                        to={`/manga/${manga.id}/read/${ch.id}`}
+                        state={readerNavState}
+                        className={`group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border transition-colors ${
+                          isRead
+                            ? "bg-card/40 border-white/[0.05] hover:border-primary/40"
+                            : "bg-card/80 hover:bg-card border-white/[0.08] hover:border-primary/50"
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p
+                            className={`text-xs sm:text-sm font-semibold group-hover:text-primary truncate tabular-nums ${
+                              isRead ? "text-neutral-400" : "text-white"
+                            }`}
+                          >
+                            Chapter {ch.chapter || "?"}
+                            {ch.title ? ` — ${ch.title}` : ""}
+                          </p>
+                          <p className="text-[11px] text-neutral-500 truncate">
+                            {ch.scanlationGroup || "English"}
+                            {ch.pages > 0 ? ` · ${ch.pages} pages` : ""}
+                          </p>
+                        </div>
+                        {isRead ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        ) : (
+                          <BookOpen className="w-3.5 h-3.5 text-neutral-500 group-hover:text-primary shrink-0" />
+                        )}
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </section>

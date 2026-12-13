@@ -11,6 +11,7 @@ export interface MangaItem {
   title: string;
   titleEnglish: string | null;
   titleNative: string | null;
+  synonyms?: string[];
   format: string;
   countryOfOrigin: string | null;
   status: string;
@@ -29,6 +30,13 @@ export interface MangaItem {
   animeAdaptationId?: number | null;
 }
 
+export type MangaSourceId =
+  | "weebcentral"
+  | "mangapill"
+  | "mangakatana"
+  | "mangadex"
+  | "mangadex-all";
+
 export interface MangaChapter {
   id: string;
   chapter: string | null;
@@ -37,6 +45,31 @@ export interface MangaChapter {
   pages: number;
   publishAt: string | null;
   scanlationGroup: string | null;
+  sourceId?: MangaSourceId;
+  language?: string | null;
+}
+
+export interface MangaSourceBundle {
+  id: MangaSourceId;
+  name: string;
+  chapters: MangaChapter[];
+}
+
+export function inferMangaSourceFromChapterId(chapterId: string): {
+  id: MangaSourceId;
+  name: string;
+  referer: string;
+} {
+  if (chapterId.startsWith("wc:")) {
+    return { id: "weebcentral", name: "WeebCentral", referer: "https://weebcentral.com/" };
+  }
+  if (chapterId.startsWith("mp:")) {
+    return { id: "mangapill", name: "MangaPill", referer: "https://mangapill.com/" };
+  }
+  if (chapterId.startsWith("mk:")) {
+    return { id: "mangakatana", name: "MangaKatana", referer: "https://mangakatana.com/" };
+  }
+  return { id: "mangadex", name: "MangaDex", referer: "https://mangadex.org/" };
 }
 
 export interface MangaPaginatedResult {
@@ -62,6 +95,7 @@ const MANGA_FIELDS = `
   isAdult
   startDate { year }
   title { romaji english native }
+  synonyms
   coverImage { extraLarge large medium }
   bannerImage
   description(asHtml: false)
@@ -122,12 +156,20 @@ function mapAniListManga(m: any): MangaItem {
       e?.node?.idMal
   );
 
+  const latinSynonyms: string[] = Array.isArray(m.synonyms)
+    ? m.synonyms
+        .map((s: unknown) => String(s || "").trim())
+        .filter((s: string) => s.length >= 2 && s.length <= 80 && /[a-zA-Z]{2,}/.test(s))
+        .slice(0, 6)
+    : [];
+
   return {
     id: m.id,
     idMal: m.idMal || null,
     title: m.title?.english || m.title?.romaji || "Unknown Title",
     titleEnglish: m.title?.english || null,
     titleNative: m.title?.native || null,
+    synonyms: latinSynonyms.length > 0 ? latinSynonyms : undefined,
     format: m.format || "MANGA",
     countryOfOrigin: m.countryOfOrigin || null,
     status: mapStatus(m.status),
@@ -339,16 +381,24 @@ export const mangaApi = {
     idMal?: number | null;
     title: string;
     titleEnglish?: string | null;
-  }): Promise<{ mangadexId: string | null; chapters: MangaChapter[] }> => {
+    synonyms?: string[];
+  }): Promise<{
+    mangadexId: string | null;
+    chapters: MangaChapter[];
+    sources?: MangaSourceBundle[];
+  }> => {
     const params = new URLSearchParams({
       title: manga.titleEnglish || manga.title,
       romaji: manga.title,
       anilistId: String(manga.id),
     });
     if (manga.idMal) params.set("malId", String(manga.idMal));
+    if (manga.synonyms && manga.synonyms.length > 0) {
+      params.set("alt", manga.synonyms.slice(0, 4).join("|"));
+    }
 
     const res = await fetch(`${API_BASE}/manga/chapters?${params.toString()}`, {
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(18_000),
     });
     if (!res.ok) {
       throw new Error(`Failed to fetch chapters (${res.status})`);
@@ -358,7 +408,12 @@ export const mangaApi = {
 
   getChapterPages: async (
     chapterId: string
-  ): Promise<{ pages: string[]; dataSaverPages: string[]; referer?: string }> => {
+  ): Promise<{
+    pages: string[];
+    dataSaverPages: string[];
+    referer?: string;
+    sourceId?: MangaSourceId;
+  }> => {
     const res = await fetch(`${API_BASE}/manga/chapter/${encodeURIComponent(chapterId)}/pages`, {
       signal: AbortSignal.timeout(15_000),
     });

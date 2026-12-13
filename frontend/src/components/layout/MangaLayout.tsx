@@ -22,6 +22,12 @@ export function MangaLayout() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const isReaderRoute = /^\/manga\/\d+\/read\//.test(location.pathname);
+
+  if (isReaderRoute) {
+    return <Outlet />;
+  }
+
   const isMangaHome = location.pathname === "/manga";
   const isManhwa =
     location.pathname === "/manga/browse" && location.search.includes("category=manhwa");
