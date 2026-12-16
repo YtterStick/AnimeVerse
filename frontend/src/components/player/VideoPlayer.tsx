@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
+  ChevronsLeft,
+  ChevronsRight,
   Expand,
   Film,
   Flag,
@@ -22,7 +24,6 @@ import {
   MediaPlayer,
   MediaProvider,
   Track,
-  SeekButton,
   isHLSProvider,
   type MediaProviderAdapter,
 } from "@vidstack/react";
@@ -273,64 +274,6 @@ const SKIP_LABELS: Record<string, string> = {
   recap: "Skip Recap",
 };
 
-function SeekBackward10Icon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className || "w-5 h-5"}
-    >
-      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-      <path d="M3 3v5h5" />
-      <text
-        x="12"
-        y="15.5"
-        fontSize="7.5"
-        fontWeight="bold"
-        fontFamily="sans-serif"
-        fill="currentColor"
-        stroke="none"
-        textAnchor="middle"
-      >
-        10
-      </text>
-    </svg>
-  );
-}
-
-function SeekForward10Icon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className || "w-5 h-5"}
-    >
-      <path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-      <path d="M21 3v5h-5" />
-      <text
-        x="12"
-        y="15.5"
-        fontSize="7.5"
-        fontWeight="bold"
-        fontFamily="sans-serif"
-        fill="currentColor"
-        stroke="none"
-        textAnchor="middle"
-      >
-        10
-      </text>
-    </svg>
-  );
-}
-
 function PrevEpisodeIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -426,9 +369,20 @@ export function VideoPlayer({
     kind: "seek" | "brightness" | "volume" | "fit";
     value?: number;
   } | null>(null);
+  const [seekRipple, setSeekRipple] = useState<{
+    side: "left" | "right";
+    seconds: number;
+    seq: number;
+  } | null>(null);
+  const [seekKick, setSeekKick] = useState<{
+    side: "left" | "right";
+    seq: number;
+  } | null>(null);
 
   const unlockTimerRef = useRef<number | null>(null);
   const hudTimerRef = useRef<number | null>(null);
+  const seekRippleTimerRef = useRef<number | null>(null);
+  const seekKickTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ time: number; side: "left" | "right" | "center" } | null>(null);
   const pinchStartDistanceRef = useRef<number | null>(null);
   const pinchActionRef = useRef<"contain" | "cover" | null>(null);
@@ -473,6 +427,33 @@ export function VideoPlayer({
     []
   );
 
+  const triggerSeekFeedback = useCallback((delta: number) => {
+    const side: "left" | "right" = delta < 0 ? "left" : "right";
+    const absDelta = Math.abs(delta);
+
+    setSeekRipple((prev) => ({
+      side,
+      seconds: prev && prev.side === side ? prev.seconds + absDelta : absDelta,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+    setSeekKick((prev) => ({
+      side,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+
+    if (seekRippleTimerRef.current) window.clearTimeout(seekRippleTimerRef.current);
+    seekRippleTimerRef.current = window.setTimeout(() => {
+      setSeekRipple(null);
+      seekRippleTimerRef.current = null;
+    }, 850);
+
+    if (seekKickTimerRef.current) window.clearTimeout(seekKickTimerRef.current);
+    seekKickTimerRef.current = window.setTimeout(() => {
+      setSeekKick(null);
+      seekKickTimerRef.current = null;
+    }, 360);
+  }, []);
+
   const seekBySeconds = useCallback(
     (delta: number) => {
       const player = playerRef.current;
@@ -484,9 +465,9 @@ export function VideoPlayer({
           ? Math.max(0, Math.min(dur - 0.5, cur + delta))
           : Math.max(0, cur + delta);
       player.currentTime = target;
-      showHud(delta < 0 ? `${delta}s` : `+${delta}s`, "seek");
+      triggerSeekFeedback(delta);
     },
-    [duration, showHud]
+    [duration, triggerSeekFeedback]
   );
 
   useEffect(() => {
@@ -526,6 +507,9 @@ export function VideoPlayer({
       document.documentElement.classList.remove("aniverse-pip");
       document.documentElement.classList.remove("aniverse-ios-landscape-fs");
       if (unlockTimerRef.current) window.clearTimeout(unlockTimerRef.current);
+      if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
+      if (seekRippleTimerRef.current) window.clearTimeout(seekRippleTimerRef.current);
+      if (seekKickTimerRef.current) window.clearTimeout(seekKickTimerRef.current);
       getNativeBridge()?.setVideoPlaying?.(false);
       getNativeBridge()?.exitFullscreenPortrait?.();
     };
@@ -705,13 +689,8 @@ export function VideoPlayer({
 
     if (prev && prev.side === tapSide && tapSide !== "center" && now - prev.time < 280) {
       lastTapRef.current = null;
-      const player = playerRef.current;
-      if (player) {
-        const delta = tapSide === "left" ? -10 : 10;
-        const nextTime = Math.max(0, Math.min(player.duration || Infinity, (player.currentTime || 0) + delta));
-        player.currentTime = nextTime;
-        showHud(tapSide === "left" ? "-10s" : "+10s", "seek");
-      }
+      const delta = tapSide === "left" ? -10 : 10;
+      seekBySeconds(delta);
     } else {
       lastTapRef.current = { time: now, side: tapSide };
     }
@@ -1281,27 +1260,55 @@ export function VideoPlayer({
                     </button>
                   </DefaultTooltip>
                 )}
-                <DefaultTooltip content="Seek Backward 10s" placement="top">
-                  <SeekButton
-                    seconds={-10}
-                    className="vds-seek-button vds-button"
-                    aria-label="Seek Backward 10 Seconds"
+                <DefaultTooltip content="Rewind 10s" placement="top">
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      seekBySeconds(-10);
+                    }}
+                    className="av-seek-btn vds-button"
+                    aria-label="Rewind 10 Seconds"
                   >
-                    <SeekBackward10Icon className="vds-icon" />
-                  </SeekButton>
+                    <span
+                      key={seekKick?.side === "left" ? `dk-l-${seekKick.seq}` : "dk-l"}
+                      className={`av-seek-btn-inner ${
+                        seekKick?.side === "left" ? "av-seek-kick-left" : ""
+                      }`}
+                    >
+                      <ChevronsLeft className="h-4 w-4" strokeWidth={2.25} />
+                      <span className="av-seek-num">10</span>
+                    </span>
+                  </button>
                 </DefaultTooltip>
               </>
             ),
             afterPlayButton: (
               <>
-                <DefaultTooltip content="Seek Forward 10s" placement="top">
-                  <SeekButton
-                    seconds={10}
-                    className="vds-seek-button vds-button"
-                    aria-label="Seek Forward 10 Seconds"
+                <DefaultTooltip content="Fast Forward 10s" placement="top">
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      seekBySeconds(10);
+                    }}
+                    className="av-seek-btn vds-button"
+                    aria-label="Fast Forward 10 Seconds"
                   >
-                    <SeekForward10Icon className="vds-icon" />
-                  </SeekButton>
+                    <span
+                      key={seekKick?.side === "right" ? `dk-r-${seekKick.seq}` : "dk-r"}
+                      className={`av-seek-btn-inner ${
+                        seekKick?.side === "right" ? "av-seek-kick-right" : ""
+                      }`}
+                    >
+                      <span className="av-seek-num">10</span>
+                      <ChevronsRight className="h-4 w-4" strokeWidth={2.25} />
+                    </span>
+                  </button>
                 </DefaultTooltip>
                 {onNextEpisode && (
                   <DefaultTooltip content="Next Episode" placement="top">
@@ -1327,10 +1334,18 @@ export function VideoPlayer({
                     e.stopPropagation();
                     seekBySeconds(-10);
                   }}
-                  className="vds-seek-button vds-button"
+                  className="av-seek-btn av-seek-btn-mobile vds-button"
                   aria-label="Rewind 10 Seconds"
                 >
-                  <SeekBackward10Icon className="vds-icon" />
+                  <span
+                    key={seekKick?.side === "left" ? `mb-l-${seekKick.seq}` : "mb-l"}
+                    className={`av-seek-btn-inner ${
+                      seekKick?.side === "left" ? "av-seek-kick-left" : ""
+                    }`}
+                  >
+                    <ChevronsLeft className="h-5 w-5" strokeWidth={2.25} />
+                    <span className="av-seek-num">10</span>
+                  </span>
                 </button>
               ),
               afterPlayButton: (
@@ -1342,10 +1357,18 @@ export function VideoPlayer({
                     e.stopPropagation();
                     seekBySeconds(10);
                   }}
-                  className="vds-seek-button vds-button"
+                  className="av-seek-btn av-seek-btn-mobile vds-button"
                   aria-label="Fast Forward 10 Seconds"
                 >
-                  <SeekForward10Icon className="vds-icon" />
+                  <span
+                    key={seekKick?.side === "right" ? `mb-r-${seekKick.seq}` : "mb-r"}
+                    className={`av-seek-btn-inner ${
+                      seekKick?.side === "right" ? "av-seek-kick-right" : ""
+                    }`}
+                  >
+                    <span className="av-seek-num">10</span>
+                    <ChevronsRight className="h-5 w-5" strokeWidth={2.25} />
+                  </span>
                 </button>
               ),
             },
@@ -1393,13 +1416,39 @@ export function VideoPlayer({
           />
         )}
 
-        {/* Netflix-style Vertical Brightness (Left) & Volume (Right) Bars + Center Seek/Fit HUD */}
+        {/* Netflix-style Directional Seek Ripple Overlay (Left Rewind / Right Fast Forward) */}
+        {seekRipple && (
+          <div
+            key={`ripple-${seekRipple.seq}`}
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-y-0 z-30 flex w-2/5 items-center justify-center ${
+              seekRipple.side === "left"
+                ? "left-0 av-seek-ripple-left"
+                : "right-0 av-seek-ripple-right"
+            }`}
+          >
+            <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/15 bg-[hsl(240_10%_7%/0.86)] px-4 py-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
+              <div className="flex items-center gap-1">
+                {seekRipple.side === "left" ? (
+                  <ChevronsLeft className="h-5 w-5 text-primary av-chevron-wave-left" strokeWidth={2.5} />
+                ) : (
+                  <ChevronsRight className="h-5 w-5 text-primary av-chevron-wave-right" strokeWidth={2.5} />
+                )}
+              </div>
+              <span className="font-mono text-xs font-bold tracking-wide text-white tabular-nums">
+                {seekRipple.side === "left" ? `-${seekRipple.seconds}s` : `+${seekRipple.seconds}s`}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Netflix-style Vertical Brightness (Left) & Volume (Right) Bars + Fit HUD */}
         {gestureHud && gestureHud.kind === "brightness" && (
-          <div className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 rounded-2xl bg-black/80 border border-white/15 px-2.5 py-3 shadow-2xl backdrop-blur-sm">
-            <Sun className="w-4 h-4 text-amber-300" />
-            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-white/25">
+          <div className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 rounded-2xl bg-[hsl(240_10%_7%/0.88)] border border-white/15 px-2.5 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.7)] backdrop-blur-md">
+            <Sun className="w-4 h-4 text-accent" />
+            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-white/20">
               <div
-                className="absolute bottom-0 left-0 right-0 rounded-full bg-amber-300 transition-[height] duration-75"
+                className="absolute bottom-0 left-0 right-0 rounded-full bg-accent shadow-[0_0_10px_hsl(38_92%_52%/0.65)] transition-[height] duration-75"
                 style={{ height: `${Math.round((gestureHud.value ?? 1) * 100)}%` }}
               />
             </div>
@@ -1410,11 +1459,11 @@ export function VideoPlayer({
         )}
 
         {gestureHud && gestureHud.kind === "volume" && (
-          <div className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 rounded-2xl bg-black/80 border border-white/15 px-2.5 py-3 shadow-2xl backdrop-blur-sm">
+          <div className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 rounded-2xl bg-[hsl(240_10%_7%/0.88)] border border-white/15 px-2.5 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.7)] backdrop-blur-md">
             <Volume2 className="w-4 h-4 text-primary" />
-            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-white/25">
+            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-white/20">
               <div
-                className="absolute bottom-0 left-0 right-0 rounded-full bg-primary transition-[height] duration-75"
+                className="absolute bottom-0 left-0 right-0 rounded-full bg-primary shadow-[0_0_10px_hsl(355_82%_56%/0.65)] transition-[height] duration-75"
                 style={{ height: `${Math.round((gestureHud.value ?? 1) * 100)}%` }}
               />
             </div>
@@ -1424,12 +1473,11 @@ export function VideoPlayer({
           </div>
         )}
 
-        {gestureHud && (gestureHud.kind === "seek" || gestureHud.kind === "fit") && (
-          <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-2 rounded-lg bg-black/80 border border-white/15 px-3.5 py-2 text-xs font-bold text-white shadow-lg">
-            {gestureHud.kind === "fit" &&
-              (gestureHud.text === "Fill screen"
-                ? <Expand className="w-4 h-4 text-primary" />
-                : <Shrink className="w-4 h-4 text-primary" />)}
+        {gestureHud && gestureHud.kind === "fit" && (
+          <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-2 rounded-xl bg-[hsl(240_10%_7%/0.88)] border border-white/15 px-3.5 py-2 text-xs font-bold text-white shadow-[0_8px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
+            {gestureHud.text === "Fill screen"
+              ? <Expand className="w-4 h-4 text-primary" />
+              : <Shrink className="w-4 h-4 text-primary" />}
             <span className="tabular-nums">{gestureHud.text}</span>
           </div>
         )}
