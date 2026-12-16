@@ -319,6 +319,42 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   object-fit: cover !important;
 }
 
+/* iOS mobile browser landscape fullscreen fallback when ScreenOrientation.lock is unavailable */
+html.aniverse-ios-landscape-fs,
+html.aniverse-ios-landscape-fs body {
+  overflow: hidden !important;
+}
+
+[data-ios-landscape-fs="true"] [data-media-player][data-fullscreen] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  aspect-ratio: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+}
+
+@media (orientation: portrait) {
+  [data-ios-landscape-fs="true"] [data-media-player][data-fullscreen] {
+    inset: auto !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 100dvh !important;
+    height: 100vw !important;
+    transform: translate(-50%, -50%) rotate(90deg) !important;
+  }
+}
+
+[data-ios-landscape-fs="true"] [data-media-player][data-fullscreen] video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+
 /* Skeleton shimmer */
 .skeleton-shimmer {
   position: relative;

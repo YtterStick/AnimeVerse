@@ -16,7 +16,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         guard let bridgeViewController = window?.rootViewController as? CAPBridgeViewController else {
             return .all
         }
-        return bridgeViewController.supportedOrientations
+        return bridgeViewController.supportedInterfaceOrientations
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

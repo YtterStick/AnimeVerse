@@ -384,6 +384,11 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const isNativeApp = Capacitor.isNativePlatform();
   const isIosApp = Capacitor.getPlatform() === "ios";
+  const isIosBrowser =
+    !isNativeApp &&
+    typeof navigator !== "undefined" &&
+    (/iPhone|iPod|iPad/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
   const playerRef = useRef<any>(null);
   const hlsInstanceRef = useRef<Hls | null>(null);
   const onQualitiesDetectedRef = useRef(onQualitiesDetected);
@@ -411,6 +416,7 @@ export function VideoPlayer({
   );
   const [sliderEl, setSliderEl] = useState<HTMLElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [iosLandscapeFs, setIosLandscapeFs] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [showUnlockBtn, setShowUnlockBtn] = useState(false);
   const [videoFit, setVideoFit] = useState<"contain" | "cover">("contain");
@@ -501,6 +507,7 @@ export function VideoPlayer({
       window.removeEventListener("aniverse:pip-change", onPipChange);
       window.removeEventListener("aniverse:pip-dismissed", onPipDismissed);
       document.documentElement.classList.remove("aniverse-pip");
+      document.documentElement.classList.remove("aniverse-ios-landscape-fs");
       if (unlockTimerRef.current) window.clearTimeout(unlockTimerRef.current);
       getNativeBridge()?.setVideoPlaying?.(false);
       getNativeBridge()?.exitFullscreenPortrait?.();
@@ -518,8 +525,28 @@ export function VideoPlayer({
       } else {
         getNativeBridge()?.enterFullscreenLandscape?.();
       }
+    } else if (fs && !isNativeApp) {
+      const orientationApi = (
+        window.screen as Screen & {
+          orientation?: ScreenOrientation & {
+            lock?: (o: string) => Promise<void>;
+            unlock?: () => void;
+          };
+        }
+      )?.orientation;
+
+      if (typeof orientationApi?.lock === "function" && !isIosBrowser) {
+        void orientationApi.lock("landscape").catch(() => {
+          // Ignore browsers that block orientation lock outside user gestures
+        });
+      } else if (isIosBrowser) {
+        setIosLandscapeFs(true);
+        document.documentElement.classList.add("aniverse-ios-landscape-fs");
+      }
     } else if (!fs) {
       setIsLocked(false);
+      setIosLandscapeFs(false);
+      document.documentElement.classList.remove("aniverse-ios-landscape-fs");
       if (isNativeApp) {
         if (isIosApp) {
           void ScreenOrientation.unlock().catch((error: unknown) => {
@@ -528,9 +555,19 @@ export function VideoPlayer({
         } else {
           getNativeBridge()?.exitFullscreenPortrait?.();
         }
+      } else {
+        try {
+          (
+            window.screen as Screen & {
+              orientation?: ScreenOrientation & { unlock?: () => void };
+            }
+          )?.orientation?.unlock?.();
+        } catch {
+          // Ignore browsers without orientation unlock
+        }
       }
     }
-  }, [isIosApp, isNativeApp]);
+  }, [isIosApp, isIosBrowser, isNativeApp]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (isLocked) return;
@@ -1151,6 +1188,7 @@ export function VideoPlayer({
   return (
     <div
       data-native-app={isNativeApp ? "true" : undefined}
+      data-ios-landscape-fs={iosLandscapeFs ? "true" : undefined}
       data-video-fit={videoFit}
       data-aniverse-player="true"
       data-locked={isNativeApp && isLocked ? "true" : undefined}
@@ -1169,6 +1207,8 @@ export function VideoPlayer({
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
         onFullscreenChange={handleFullscreenChange}
+        fullscreenOrientation="landscape"
+        playsInline
         onPlay={() => getNativeBridge()?.setVideoPlaying?.(true)}
         onPause={() => getNativeBridge()?.setVideoPlaying?.(false)}
         onError={handleMediaError}
