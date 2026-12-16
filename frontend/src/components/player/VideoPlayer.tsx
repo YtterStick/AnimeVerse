@@ -1334,7 +1334,7 @@ export function VideoPlayer({
                         seekKick?.side === "left" ? "av-spin-ccw" : ""
                       }`}
                     >
-                      <NetflixRewind10Icon className="vds-icon" />
+                      <NetflixRewind10Icon className="h-[22px] w-[22px] shrink-0" />
                     </span>
                   </button>
                 </DefaultTooltip>
@@ -1360,7 +1360,7 @@ export function VideoPlayer({
                         seekKick?.side === "right" ? "av-spin-cw" : ""
                       }`}
                     >
-                      <NetflixForward10Icon className="vds-icon" />
+                      <NetflixForward10Icon className="h-[22px] w-[22px] shrink-0" />
                     </span>
                   </button>
                 </DefaultTooltip>

@@ -302,10 +302,9 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: auto !important;
-  min-width: 44px;
+  width: 40px !important;
   height: 40px !important;
-  padding: 0 8px !important;
+  padding: 0 !important;
   border-radius: 9999px !important;
   transition: transform 0.14s ease, background-color 0.16s ease !important;
 }
