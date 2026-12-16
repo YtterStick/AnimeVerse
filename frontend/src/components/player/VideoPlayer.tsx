@@ -3,8 +3,6 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
-  ChevronsLeft,
-  ChevronsRight,
   Expand,
   Film,
   Flag,
@@ -273,6 +271,64 @@ const SKIP_LABELS: Record<string, string> = {
   ed: "Skip Outro",
   recap: "Skip Recap",
 };
+
+function NetflixRewind10Icon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className || "w-5 h-5"}
+    >
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <text
+        x="12"
+        y="15.5"
+        fontSize="7.5"
+        fontWeight="800"
+        fontFamily="sans-serif"
+        fill="currentColor"
+        stroke="none"
+        textAnchor="middle"
+      >
+        10
+      </text>
+    </svg>
+  );
+}
+
+function NetflixForward10Icon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className || "w-5 h-5"}
+    >
+      <path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <text
+        x="12"
+        y="15.5"
+        fontSize="7.5"
+        fontWeight="800"
+        fontFamily="sans-serif"
+        fill="currentColor"
+        stroke="none"
+        textAnchor="middle"
+      >
+        10
+      </text>
+    </svg>
+  );
+}
 
 function PrevEpisodeIcon({ className }: { className?: string }) {
   return (
@@ -1274,12 +1330,11 @@ export function VideoPlayer({
                   >
                     <span
                       key={seekKick?.side === "left" ? `dk-l-${seekKick.seq}` : "dk-l"}
-                      className={`av-seek-btn-inner ${
-                        seekKick?.side === "left" ? "av-seek-kick-left" : ""
+                      className={`inline-flex items-center justify-center ${
+                        seekKick?.side === "left" ? "av-spin-ccw" : ""
                       }`}
                     >
-                      <ChevronsLeft className="h-4 w-4" strokeWidth={2.25} />
-                      <span className="av-seek-num">10</span>
+                      <NetflixRewind10Icon className="vds-icon" />
                     </span>
                   </button>
                 </DefaultTooltip>
@@ -1301,12 +1356,11 @@ export function VideoPlayer({
                   >
                     <span
                       key={seekKick?.side === "right" ? `dk-r-${seekKick.seq}` : "dk-r"}
-                      className={`av-seek-btn-inner ${
-                        seekKick?.side === "right" ? "av-seek-kick-right" : ""
+                      className={`inline-flex items-center justify-center ${
+                        seekKick?.side === "right" ? "av-spin-cw" : ""
                       }`}
                     >
-                      <span className="av-seek-num">10</span>
-                      <ChevronsRight className="h-4 w-4" strokeWidth={2.25} />
+                      <NetflixForward10Icon className="vds-icon" />
                     </span>
                   </button>
                 </DefaultTooltip>
@@ -1339,12 +1393,11 @@ export function VideoPlayer({
                 >
                   <span
                     key={seekKick?.side === "left" ? `mb-l-${seekKick.seq}` : "mb-l"}
-                    className={`av-seek-btn-inner ${
-                      seekKick?.side === "left" ? "av-seek-kick-left" : ""
+                    className={`inline-flex items-center justify-center ${
+                      seekKick?.side === "left" ? "av-spin-ccw" : ""
                     }`}
                   >
-                    <ChevronsLeft className="h-5 w-5" strokeWidth={2.25} />
-                    <span className="av-seek-num">10</span>
+                    <NetflixRewind10Icon className="h-6 w-6" />
                   </span>
                 </button>
               ),
@@ -1362,12 +1415,11 @@ export function VideoPlayer({
                 >
                   <span
                     key={seekKick?.side === "right" ? `mb-r-${seekKick.seq}` : "mb-r"}
-                    className={`av-seek-btn-inner ${
-                      seekKick?.side === "right" ? "av-seek-kick-right" : ""
+                    className={`inline-flex items-center justify-center ${
+                      seekKick?.side === "right" ? "av-spin-cw" : ""
                     }`}
                   >
-                    <span className="av-seek-num">10</span>
-                    <ChevronsRight className="h-5 w-5" strokeWidth={2.25} />
+                    <NetflixForward10Icon className="h-6 w-6" />
                   </span>
                 </button>
               ),
@@ -1375,34 +1427,40 @@ export function VideoPlayer({
           }}
         />
 
-        {isNativeApp && isFullscreen && !isLocked && (
+        {isFullscreen && !isLocked && (
           <div className="av-native-player-toolbar absolute right-4 top-4 z-30 flex items-center gap-2">
+            {isNativeApp && (
+              <button
+                type="button"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setIsLocked(true);
+                }}
+                aria-label="Lock playback controls"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-[hsl(240_10%_7%/0.82)] px-3 text-xs font-semibold text-white shadow-lg backdrop-blur-md"
+              >
+                <Lock className="h-4 w-4" />
+                <span>Lock</span>
+              </button>
+            )}
             <button
               type="button"
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
-                setIsLocked(true);
-              }}
-              aria-label="Lock playback controls"
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-black/75 px-3 text-xs font-semibold text-white shadow-lg"
-            >
-              <Lock className="h-4 w-4" />
-              <span>Lock</span>
-            </button>
-            <button
-              type="button"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                setVideoFit((fit) => (fit === "contain" ? "cover" : "contain"));
+                setVideoFit((fit) => {
+                  const next = fit === "contain" ? "cover" : "contain";
+                  showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
+                  return next;
+                });
               }}
               aria-label={videoFit === "cover" ? "Fit full video on screen" : "Fill screen and crop edges"}
               title={videoFit === "cover" ? "Fit full video" : "Fill screen"}
-              className="inline-flex h-10 min-w-16 items-center justify-center rounded-full border border-white/20 bg-black/75 px-3 text-xs font-semibold text-white shadow-lg"
+              className="inline-flex h-10 min-w-16 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-[hsl(240_10%_7%/0.82)] px-3 text-xs font-semibold text-white shadow-lg backdrop-blur-md hover:border-primary/60"
             >
               {videoFit === "cover" ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
-              {videoFit === "cover" ? "Fit" : "Fill"}
+              <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
             </button>
           </div>
         )}
@@ -1428,13 +1486,11 @@ export function VideoPlayer({
             }`}
           >
             <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/15 bg-[hsl(240_10%_7%/0.86)] px-4 py-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
-              <div className="flex items-center gap-1">
-                {seekRipple.side === "left" ? (
-                  <ChevronsLeft className="h-5 w-5 text-primary av-chevron-wave-left" strokeWidth={2.5} />
-                ) : (
-                  <ChevronsRight className="h-5 w-5 text-primary av-chevron-wave-right" strokeWidth={2.5} />
-                )}
-              </div>
+              {seekRipple.side === "left" ? (
+                <NetflixRewind10Icon className="h-7 w-7 text-primary av-spin-ccw" />
+              ) : (
+                <NetflixForward10Icon className="h-7 w-7 text-primary av-spin-cw" />
+              )}
               <span className="font-mono text-xs font-bold tracking-wide text-white tabular-nums">
                 {seekRipple.side === "left" ? `-${seekRipple.seconds}s` : `+${seekRipple.seconds}s`}
               </span>
