@@ -424,6 +424,7 @@ export function VideoPlayer({
   const [gestureHud, setGestureHud] = useState<{
     text: string;
     kind: "seek" | "brightness" | "volume" | "fit";
+    value?: number;
   } | null>(null);
 
   const unlockTimerRef = useRef<number | null>(null);
@@ -462,14 +463,30 @@ export function VideoPlayer({
   }, []);
 
   const showHud = useCallback(
-    (text: string, kind: "seek" | "brightness" | "volume" | "fit") => {
-      setGestureHud({ text, kind });
+    (text: string, kind: "seek" | "brightness" | "volume" | "fit", value?: number) => {
+      setGestureHud({ text, kind, value });
       if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
       hudTimerRef.current = window.setTimeout(() => {
         setGestureHud(null);
       }, 950);
     },
     []
+  );
+
+  const seekBySeconds = useCallback(
+    (delta: number) => {
+      const player = playerRef.current;
+      if (!player) return;
+      const dur = Number(player.duration || duration || 0);
+      const cur = Number(player.currentTime || 0);
+      const target =
+        dur > 0
+          ? Math.max(0, Math.min(dur - 0.5, cur + delta))
+          : Math.max(0, cur + delta);
+      player.currentTime = target;
+      showHud(delta < 0 ? `${delta}s` : `+${delta}s`, "seek");
+    },
+    [duration, showHud]
   );
 
   useEffect(() => {
@@ -641,12 +658,13 @@ export function VideoPlayer({
     if (swipeRef.current.side === "left") {
       const next = Math.min(1, Math.max(0.25, swipeRef.current.startVal + delta));
       setBrightness(next);
-      showHud(`Brightness ${Math.round(next * 100)}%`, "brightness");
+      const level = Math.max(0, Math.min(1, (next - 0.25) / 0.75));
+      showHud(`${Math.round(level * 100)}%`, "brightness", level);
     } else if (playerRef.current) {
       const next = Math.min(1, Math.max(0, swipeRef.current.startVal + delta));
       playerRef.current.volume = next;
       if (next > 0 && playerRef.current.muted) playerRef.current.muted = false;
-      showHud(`Volume ${Math.round(next * 100)}%`, "volume");
+      showHud(`${Math.round(next * 100)}%`, "volume", next);
     }
   };
 
@@ -1299,6 +1317,38 @@ export function VideoPlayer({
                 )}
               </>
             ),
+            smallLayout: {
+              beforePlayButton: (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    seekBySeconds(-10);
+                  }}
+                  className="vds-seek-button vds-button"
+                  aria-label="Rewind 10 Seconds"
+                >
+                  <SeekBackward10Icon className="vds-icon" />
+                </button>
+              ),
+              afterPlayButton: (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    seekBySeconds(10);
+                  }}
+                  className="vds-seek-button vds-button"
+                  aria-label="Fast Forward 10 Seconds"
+                >
+                  <SeekForward10Icon className="vds-icon" />
+                </button>
+              ),
+            },
           }}
         />
 
@@ -1343,11 +1393,39 @@ export function VideoPlayer({
           />
         )}
 
-        {/* Gesture HUD (Double-tap seek / Brightness / Volume) */}
-        {gestureHud && (
+        {/* Netflix-style Vertical Brightness (Left) & Volume (Right) Bars + Center Seek/Fit HUD */}
+        {gestureHud && gestureHud.kind === "brightness" && (
+          <div className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 rounded-2xl bg-black/80 border border-white/15 px-2.5 py-3 shadow-2xl backdrop-blur-sm">
+            <Sun className="w-4 h-4 text-amber-300" />
+            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-white/25">
+              <div
+                className="absolute bottom-0 left-0 right-0 rounded-full bg-amber-300 transition-[height] duration-75"
+                style={{ height: `${Math.round((gestureHud.value ?? 1) * 100)}%` }}
+              />
+            </div>
+            <span className="font-mono text-[11px] font-bold text-white tabular-nums">
+              {gestureHud.text}
+            </span>
+          </div>
+        )}
+
+        {gestureHud && gestureHud.kind === "volume" && (
+          <div className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 rounded-2xl bg-black/80 border border-white/15 px-2.5 py-3 shadow-2xl backdrop-blur-sm">
+            <Volume2 className="w-4 h-4 text-primary" />
+            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-white/25">
+              <div
+                className="absolute bottom-0 left-0 right-0 rounded-full bg-primary transition-[height] duration-75"
+                style={{ height: `${Math.round((gestureHud.value ?? 1) * 100)}%` }}
+              />
+            </div>
+            <span className="font-mono text-[11px] font-bold text-white tabular-nums">
+              {gestureHud.text}
+            </span>
+          </div>
+        )}
+
+        {gestureHud && (gestureHud.kind === "seek" || gestureHud.kind === "fit") && (
           <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-2 rounded-lg bg-black/80 border border-white/15 px-3.5 py-2 text-xs font-bold text-white shadow-lg">
-            {gestureHud.kind === "brightness" && <Sun className="w-4 h-4 text-amber-300" />}
-            {gestureHud.kind === "volume" && <Volume2 className="w-4 h-4 text-primary" />}
             {gestureHud.kind === "fit" &&
               (gestureHud.text === "Fill screen"
                 ? <Expand className="w-4 h-4 text-primary" />
