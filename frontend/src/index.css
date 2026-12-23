@@ -289,12 +289,12 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 
 /* Netflix desktop layout spacing & uncluttered controls */
 .vds-video-layout[data-lg] .vds-controls-group:first-child {
-  padding: 14px 24px 0 !important;
+  padding: 16px 24px 0 !important;
 }
 
 .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
   padding: 0 24px !important;
-  margin-bottom: 4px !important;
+  margin-bottom: 6px !important;
   gap: 16px;
 }
 
@@ -308,36 +308,25 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 .vds-video-layout[data-lg] .vds-controls-group:last-child {
-  padding: 4px 20px 16px !important;
-  gap: 12px;
-}
-
-[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:first-child {
-  padding: 18px 28px 0 !important;
-}
-
-[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
-  padding: 0 28px !important;
-}
-
-[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:last-child {
-  padding: 6px 28px 22px !important;
+  padding: 6px 22px 18px !important;
   gap: 16px;
 }
 
-/* Crisp Netflix-style desktop icon buttons (no bulky grey hover boxes) */
-.vds-video-layout[data-lg] .vds-button {
+/* Bigger, bolder Netflix-style desktop icon buttons (no bulky grey hover boxes) */
+.vds-video-layout[data-lg] .vds-button,
+.vds-video-layout[data-lg] .av-seek-btn {
+  --media-button-size: 48px;
   background: transparent !important;
-  color: rgba(255, 255, 255, 0.94);
-  width: 44px;
-  height: 44px;
+  color: rgba(255, 255, 255, 0.95);
+  width: 48px !important;
+  height: 48px !important;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.14s ease !important;
 }
 
 .vds-video-layout[data-lg] .vds-button:hover {
   background-color: transparent !important;
   color: #ffffff;
-  transform: scale(1.18);
+  transform: scale(1.16);
 }
 
 .vds-video-layout[data-lg] .vds-button:active {
@@ -345,20 +334,120 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 .vds-video-layout[data-lg] .vds-play-button svg {
-  width: 32px;
-  height: 32px;
+  width: 36px !important;
+  height: 36px !important;
 }
 
 .vds-video-layout[data-lg] .vds-mute-button svg {
-  width: 28px;
-  height: 28px;
+  width: 32px !important;
+  height: 32px !important;
 }
 
 .vds-video-layout[data-lg] .vds-caption-button svg,
 .vds-video-layout[data-lg] .vds-fullscreen-button svg,
 .vds-video-layout[data-lg] .vds-settings-menu .vds-menu-button svg {
-  width: 26px;
-  height: 26px;
+  width: 30px !important;
+  height: 30px !important;
+}
+
+.av-nf-footer-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.av-nf-top-icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+/* Even bigger Netflix TV/cinema proportions in desktop fullscreen */
+[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:first-child {
+  padding: 24px 34px 0 !important;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
+  padding: 0 34px !important;
+  margin-bottom: 8px !important;
+  gap: 18px;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:last-child {
+  padding: 8px 30px 26px !important;
+  gap: 22px;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-button,
+[data-fullscreen] .vds-video-layout[data-lg] .av-seek-btn {
+  --media-button-size: 54px;
+  width: 54px !important;
+  height: 54px !important;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-play-button svg {
+  width: 42px !important;
+  height: 42px !important;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-mute-button svg {
+  width: 36px !important;
+  height: 36px !important;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-caption-button svg,
+[data-fullscreen] .vds-video-layout[data-lg] .vds-fullscreen-button svg,
+[data-fullscreen] .vds-video-layout[data-lg] .vds-settings-menu .vds-menu-button svg {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+[data-fullscreen] .av-nf-footer-icon {
+  width: 36px;
+  height: 36px;
+}
+
+[data-fullscreen] .av-nf-top-icon {
+  width: 34px;
+  height: 34px;
+}
+
+[data-fullscreen] .av-nf-time-end {
+  font-size: 14.5px;
+}
+
+[data-fullscreen] .av-nf-series-title {
+  font-size: 16.5px;
+}
+
+[data-fullscreen] .av-nf-ep-meta {
+  font-size: 15.5px;
+}
+
+/* Netflix Pause Info Screen overlay */
+@keyframes avPauseFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.av-nf-pause-overlay {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.6) 50%,
+    rgba(0, 0, 0, 0.25) 100%
+  );
+  animation: avPauseFadeIn 0.45s ease-out forwards;
+}
+
+[data-pause-screen="true"] .vds-controls {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.35s ease !important;
 }
 
 .av-nf-top-btn {
@@ -543,35 +632,70 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 
 /* Mobile landscape fullscreen tighter Netflix footer so all icons + title fit */
 @media (max-height: 520px) {
-  .vds-video-layout[data-lg] .vds-controls-group:first-child {
+  .vds-video-layout[data-lg] .vds-controls-group:first-child,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:first-child {
     padding: 10px 16px 0 !important;
   }
 
-  .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
+  .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2),
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
     padding: 0 16px !important;
+    margin-bottom: 2px !important;
     gap: 10px;
   }
 
-  .vds-video-layout[data-lg] .vds-controls-group:last-child {
+  .vds-video-layout[data-lg] .vds-controls-group:last-child,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:last-child {
     padding: 2px 14px 10px !important;
-    gap: 6px;
+    gap: 8px;
   }
 
-  .vds-video-layout[data-lg] .vds-button {
-    width: 38px;
-    height: 38px;
+  .vds-video-layout[data-lg] .vds-button,
+  .vds-video-layout[data-lg] .av-seek-btn,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-button,
+  [data-fullscreen] .vds-video-layout[data-lg] .av-seek-btn {
+    --media-button-size: 40px;
+    width: 40px !important;
+    height: 40px !important;
   }
 
-  .vds-video-layout[data-lg] .vds-play-button svg {
+  .vds-video-layout[data-lg] .vds-play-button svg,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-play-button svg {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .vds-video-layout[data-lg] .vds-mute-button svg,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-mute-button svg,
+  .vds-video-layout[data-lg] .vds-caption-button svg,
+  .vds-video-layout[data-lg] .vds-fullscreen-button svg,
+  .vds-video-layout[data-lg] .vds-settings-menu .vds-menu-button svg,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-caption-button svg,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-fullscreen-button svg,
+  [data-fullscreen] .vds-video-layout[data-lg] .vds-settings-menu .vds-menu-button svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  .av-nf-footer-icon,
+  [data-fullscreen] .av-nf-footer-icon {
     width: 26px;
     height: 26px;
   }
 
-  .av-nf-series-title {
+  .av-nf-top-icon,
+  [data-fullscreen] .av-nf-top-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .av-nf-series-title,
+  [data-fullscreen] .av-nf-series-title {
     font-size: 13px;
   }
 
-  .av-nf-ep-meta {
+  .av-nf-ep-meta,
+  [data-fullscreen] .av-nf-ep-meta {
     font-size: 12.5px;
   }
 
@@ -832,8 +956,12 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 
 /* Prevent subtitles from overlapping the bottom time/seek bar */
 .vds-video-layout[data-controls] .vds-captions {
-  bottom: 6.25rem !important;
+  bottom: 6.5rem !important;
   transition: bottom 0.15s ease;
+}
+
+[data-fullscreen] .vds-video-layout[data-controls] .vds-captions {
+  bottom: 7.5rem !important;
 }
 
 .vds-video-layout[data-sm][data-controls] .vds-captions {

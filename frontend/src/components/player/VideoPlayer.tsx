@@ -472,7 +472,28 @@ export function VideoPlayer({
   const [episodeSearchQuery, setEpisodeSearchQuery] = useState("");
   const episodesDrawerRef = useRef<HTMLDivElement | null>(null);
   const activeDrawerEpRef = useRef<HTMLDivElement | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [hasStartedPlayback, setHasStartedPlayback] = useState(false);
+  const [showPauseOverlay, setShowPauseOverlay] = useState(false);
+  const pauseIdleTimerRef = useRef<number | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  const clearPauseIdleTimer = useCallback(() => {
+    if (pauseIdleTimerRef.current !== null) {
+      window.clearTimeout(pauseIdleTimerRef.current);
+      pauseIdleTimerRef.current = null;
+    }
+  }, []);
+
+  const schedulePauseOverlay = useCallback(
+    (delayMs = 2200) => {
+      clearPauseIdleTimer();
+      pauseIdleTimerRef.current = window.setTimeout(() => {
+        setShowPauseOverlay(true);
+      }, delayMs);
+    },
+    [clearPauseIdleTimer]
+  );
 
   useEffect(() => {
     setIsEpisodesOpen(false);
@@ -1393,6 +1414,51 @@ export function VideoPlayer({
 
   const activeErrorMessage = !isLoadingStream ? streamError || playbackError : null;
 
+  useEffect(() => {
+    setHasStartedPlayback(false);
+    setIsPaused(false);
+    setShowPauseOverlay(false);
+    clearPauseIdleTimer();
+  }, [effectiveSrc, episodeNumber, clearPauseIdleTimer]);
+
+  useEffect(() => {
+    if (
+      isPaused &&
+      hasStartedPlayback &&
+      !isEpisodesOpen &&
+      Boolean(activeSrc) &&
+      !isLoadingStream &&
+      !activeErrorMessage &&
+      !isLocked
+    ) {
+      schedulePauseOverlay(2200);
+    } else {
+      clearPauseIdleTimer();
+      setShowPauseOverlay(false);
+    }
+    return () => clearPauseIdleTimer();
+  }, [
+    isPaused,
+    hasStartedPlayback,
+    isEpisodesOpen,
+    activeSrc,
+    isLoadingStream,
+    activeErrorMessage,
+    isLocked,
+    schedulePauseOverlay,
+    clearPauseIdleTimer,
+  ]);
+
+  const isPauseScreenVisible =
+    showPauseOverlay &&
+    isPaused &&
+    hasStartedPlayback &&
+    !isEpisodesOpen &&
+    Boolean(activeSrc) &&
+    !isLoadingStream &&
+    !activeErrorMessage &&
+    !isLocked;
+
   const resolutionBadge = detectedHeight
     ? detectedHeight >= 2160
       ? "4K"
@@ -1492,6 +1558,13 @@ export function VideoPlayer({
       data-video-fit={videoFit}
       data-aniverse-player="true"
       data-locked={isNativeApp && isLocked ? "true" : undefined}
+      data-pause-screen={isPauseScreenVisible ? "true" : undefined}
+      onPointerMove={() => {
+        if (isPaused && hasStartedPlayback && !isEpisodesOpen && !isLocked) {
+          if (showPauseOverlay) setShowPauseOverlay(false);
+          schedulePauseOverlay(2500);
+        }
+      }}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -1509,11 +1582,23 @@ export function VideoPlayer({
         onFullscreenChange={handleFullscreenChange}
         fullscreenOrientation="landscape"
         playsInline
-        onPlay={() => getNativeBridge()?.setVideoPlaying?.(true)}
-        onPause={() => getNativeBridge()?.setVideoPlaying?.(false)}
+        onPlay={() => {
+          getNativeBridge()?.setVideoPlaying?.(true);
+          setHasStartedPlayback(true);
+          setIsPaused(false);
+          setShowPauseOverlay(false);
+          clearPauseIdleTimer();
+        }}
+        onPause={() => {
+          getNativeBridge()?.setVideoPlaying?.(false);
+          setIsPaused(true);
+        }}
         onError={handleMediaError}
         onEnd={() => {
           getNativeBridge()?.setVideoPlaying?.(false);
+          setIsPaused(false);
+          setShowPauseOverlay(false);
+          clearPauseIdleTimer();
           handleEnded();
         }}
         className="w-full h-full relative"
@@ -1565,7 +1650,7 @@ export function VideoPlayer({
                     className="vds-button av-nf-top-btn"
                     aria-label="Exit Fullscreen"
                   >
-                    <ArrowLeft className="h-6 w-6" />
+                    <ArrowLeft className="av-nf-top-icon" />
                   </button>
                 </DefaultTooltip>
               ) : null,
@@ -1632,7 +1717,7 @@ export function VideoPlayer({
                         className="vds-button av-nf-top-btn"
                         aria-label="Report an issue"
                       >
-                        <Flag className="h-[22px] w-[22px]" />
+                        <Flag className="av-nf-top-icon" />
                       </button>
                     </DefaultTooltip>
                   )}
@@ -1664,7 +1749,7 @@ export function VideoPlayer({
                           seekKick?.side === "left" ? "av-spin-ccw" : ""
                         }`}
                       >
-                        <NetflixRewind10Icon className="h-[28px] w-[28px] shrink-0" />
+                        <NetflixRewind10Icon className="av-nf-footer-icon" />
                       </span>
                     </button>
                   </DefaultTooltip>
@@ -1686,7 +1771,7 @@ export function VideoPlayer({
                           seekKick?.side === "right" ? "av-spin-cw" : ""
                         }`}
                       >
-                        <NetflixForward10Icon className="h-[28px] w-[28px] shrink-0" />
+                        <NetflixForward10Icon className="av-nf-footer-icon" />
                       </span>
                     </button>
                   </DefaultTooltip>
@@ -1706,7 +1791,7 @@ export function VideoPlayer({
                         className="vds-button"
                         aria-label="Next Episode"
                       >
-                        <NextEpisodeIcon className="h-[26px] w-[26px]" />
+                        <NextEpisodeIcon className="av-nf-footer-icon" />
                       </button>
                     </DefaultTooltip>
                   )}
@@ -1724,7 +1809,7 @@ export function VideoPlayer({
                         aria-label="Episodes"
                         aria-expanded={isEpisodesOpen}
                       >
-                        <NetflixEpisodesIcon className="h-[26px] w-[26px]" />
+                        <NetflixEpisodesIcon className="av-nf-footer-icon" />
                       </button>
                     </DefaultTooltip>
                   )}
@@ -1908,6 +1993,43 @@ export function VideoPlayer({
             className="pointer-events-none absolute inset-0 z-20 bg-black"
             style={{ opacity: Math.min(0.75, 1 - brightness) }}
           />
+        )}
+
+        {/* Netflix-Style Pause Info Screen (appears smoothly after ~2.2s idle while paused) */}
+        {isPauseScreenVisible && (
+          <div
+            className="av-nf-pause-overlay absolute inset-0 z-30 flex flex-col justify-center cursor-pointer"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowPauseOverlay(false);
+              Promise.resolve(playerRef.current?.play?.()).catch(() => {});
+            }}
+          >
+            <div className="px-[7%] sm:px-[8%] max-w-4xl space-y-2 sm:space-y-3">
+              <p className="text-xs sm:text-sm md:text-base font-medium text-white/75 tracking-wide">
+                You&apos;re watching
+              </p>
+              <h2 className="text-xl sm:text-3xl md:text-5xl font-extrabold text-white leading-[1.08] tracking-tight drop-shadow-md">
+                {displaySeriesTitle}
+              </h2>
+              {(episodeTitle || episodeNumber != null) && (
+                <p className="pt-2 sm:pt-3 text-sm sm:text-lg md:text-xl font-bold text-white/95 drop-shadow">
+                  {episodeTitle
+                    ? `${episodeTitle}${episodeNumber != null ? `: Ep. ${episodeNumber}` : ""}`
+                    : `Episode ${episodeNumber}`}
+                </p>
+              )}
+              {animeSynopsis && (
+                <p className="text-xs sm:text-sm md:text-[15px] text-white/80 leading-relaxed max-w-2xl line-clamp-3">
+                  {animeSynopsis}
+                </p>
+              )}
+            </div>
+            <span className="absolute bottom-5 right-6 sm:bottom-8 sm:right-10 text-xs sm:text-sm font-medium text-white/70 tracking-wide select-none">
+              Paused
+            </span>
+          </div>
         )}
 
         {/* Netflix-style Directional Seek Ripple Overlay (Left Rewind / Right Fast Forward) */}
