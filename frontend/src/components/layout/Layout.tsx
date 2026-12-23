@@ -31,7 +31,7 @@ export function Layout() {
       <Navbar />
 
       {/* Main Page Content (with iPhone safe-area + bottom tab clearance on mobile) */}
-      <main className="flex-1 flex flex-col pt-[68px] sm:pt-[72px] pb-16 md:pb-0">
+      <main className="flex-1 flex flex-col pt-[calc(68px+env(safe-area-inset-top))] sm:pt-[calc(72px+env(safe-area-inset-top))] pb-16 md:pb-0">
         <Outlet />
       </main>
 

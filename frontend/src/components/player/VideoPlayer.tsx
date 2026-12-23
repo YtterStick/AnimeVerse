@@ -722,8 +722,10 @@ export function VideoPlayer({
   const seekRippleTimerRef = useRef<number | null>(null);
   const seekKickTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ time: number; side: "left" | "right" | "center" } | null>(null);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const pinchStartDistanceRef = useRef<number | null>(null);
   const pinchActionRef = useRef<"contain" | "cover" | null>(null);
+  const pinchCooldownUntilRef = useRef<number>(0);
   const swipeRef = useRef<{
     startX: number;
     startY: number;
@@ -930,12 +932,20 @@ export function VideoPlayer({
     };
   }, [iosLandscapeFs]);
 
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (isLocked) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
+  // Native non-passive capture listeners for 2-finger pinch-to-Fill/Fit so mobile browsers
+  // never treat pinch as a native "exit fullscreen" or back-navigation gesture.
+  useEffect(() => {
+    const el = playerContainerRef.current;
+    if (!el || isLocked || (!isFullscreen && !isNativeApp)) return;
 
-    if ((isNativeApp || isFullscreen) && e.touches.length === 2) {
+    const onTouchStartNative = (e: TouchEvent) => {
+      if (e.touches.length < 2) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
+
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+
       const [first, second] = [e.touches[0], e.touches[1]];
       pinchStartDistanceRef.current = Math.hypot(
         first.clientX - second.clientX,
@@ -943,8 +953,81 @@ export function VideoPlayer({
       );
       pinchActionRef.current = null;
       swipeRef.current = null;
-      return;
-    }
+      lastTapRef.current = null;
+    };
+
+    const onTouchMoveNative = (e: TouchEvent) => {
+      if (pinchStartDistanceRef.current === null) return;
+
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+
+      if (e.touches.length < 2) return;
+
+      const [first, second] = [e.touches[0], e.touches[1]];
+      const distance = Math.hypot(
+        first.clientX - second.clientX,
+        first.clientY - second.clientY
+      );
+      const initialDistance = pinchStartDistanceRef.current;
+      const nextFit =
+        distance > initialDistance * 1.12
+          ? "cover"
+          : isFullscreen && distance < initialDistance * 0.88
+            ? "contain"
+            : null;
+      if (nextFit && pinchActionRef.current !== nextFit) {
+        pinchActionRef.current = nextFit;
+        if (isFullscreen || nextFit === "cover") setVideoFit(nextFit);
+        showHud(nextFit === "cover" ? "Fill screen" : "Fit video", "fit");
+      }
+    };
+
+    const finishPinch = (e: TouchEvent) => {
+      if (pinchStartDistanceRef.current === null) return;
+
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+
+      if (e.touches.length === 0) {
+        const pinchAction = pinchActionRef.current;
+        pinchStartDistanceRef.current = null;
+        pinchActionRef.current = null;
+        swipeRef.current = null;
+        lastTapRef.current = null;
+        pinchCooldownUntilRef.current = Date.now() + 400;
+
+        if (isNativeApp && !isFullscreen && pinchAction === "cover") {
+          setVideoFit("cover");
+          const player = playerRef.current;
+          if (typeof player?.enterFullscreen === "function") {
+            void player.enterFullscreen("prefer-media", e).catch((error: unknown) => {
+              console.error("Could not enter fullscreen from the pinch gesture.", error);
+            });
+          }
+        }
+      }
+    };
+
+    const opts: AddEventListenerOptions = { passive: false, capture: true };
+    el.addEventListener("touchstart", onTouchStartNative, opts);
+    el.addEventListener("touchmove", onTouchMoveNative, opts);
+    el.addEventListener("touchend", finishPinch, opts);
+    el.addEventListener("touchcancel", finishPinch, opts);
+
+    return () => {
+      el.removeEventListener("touchstart", onTouchStartNative, opts);
+      el.removeEventListener("touchmove", onTouchMoveNative, opts);
+      el.removeEventListener("touchend", finishPinch, opts);
+      el.removeEventListener("touchcancel", finishPinch, opts);
+    };
+  }, [isFullscreen, isNativeApp, isLocked, showHud]);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isLocked) return;
+    if (pinchStartDistanceRef.current !== null || Date.now() < pinchCooldownUntilRef.current) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
     if (e.touches.length !== 1) return;
 
     const touch = e.touches[0];
@@ -962,31 +1045,7 @@ export function VideoPlayer({
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (isLocked) return;
-    if (
-      (isNativeApp || isFullscreen) &&
-      e.touches.length === 2 &&
-      pinchStartDistanceRef.current !== null
-    ) {
-      const [first, second] = [e.touches[0], e.touches[1]];
-      const distance = Math.hypot(
-        first.clientX - second.clientX,
-        first.clientY - second.clientY
-      );
-      const initialDistance = pinchStartDistanceRef.current;
-      const nextFit =
-        distance > initialDistance * 1.08
-          ? "cover"
-          : isFullscreen && distance < initialDistance * 0.92
-            ? "contain"
-            : null;
-      if (nextFit && pinchActionRef.current !== nextFit) {
-        pinchActionRef.current = nextFit;
-        if (isFullscreen || nextFit === "cover") setVideoFit(nextFit);
-        showHud(nextFit === "cover" ? "Fill screen" : "Fit video", "fit");
-      }
-      if (e.cancelable) e.preventDefault();
-      return;
-    }
+    if (pinchStartDistanceRef.current !== null || Date.now() < pinchCooldownUntilRef.current) return;
     if (!isFullscreen || !swipeRef.current || e.touches.length !== 1) return;
     const touch = e.touches[0];
     const dx = touch.clientX - swipeRef.current.startX;
@@ -1013,23 +1072,7 @@ export function VideoPlayer({
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (pinchStartDistanceRef.current !== null) {
-      const pinchAction = pinchActionRef.current;
-      pinchStartDistanceRef.current = null;
-      pinchActionRef.current = null;
-      swipeRef.current = null;
-      lastTapRef.current = null;
-      if (isNativeApp && !isFullscreen && pinchAction === "cover") {
-        setVideoFit("cover");
-        const player = playerRef.current;
-        if (typeof player?.enterFullscreen === "function") {
-          void player.enterFullscreen("prefer-media", e.nativeEvent).catch((error: unknown) => {
-            console.error("Could not enter fullscreen from the pinch gesture.", error);
-          });
-        }
-      }
-      return;
-    }
+    if (pinchStartDistanceRef.current !== null || Date.now() < pinchCooldownUntilRef.current) return;
     if (isLocked) return;
     const wasSwipe = swipeRef.current?.active;
     swipeRef.current = null;
@@ -2140,6 +2183,7 @@ export function VideoPlayer({
 
   return (
     <div
+      ref={playerContainerRef}
       data-native-app={isNativeApp ? "true" : undefined}
       data-ios-landscape-fs={iosLandscapeFs ? "true" : undefined}
       data-video-fit={videoFit}
@@ -2147,6 +2191,12 @@ export function VideoPlayer({
       data-locked={isNativeApp && isLocked ? "true" : undefined}
       data-pause-screen={isPauseScreenVisible ? "true" : undefined}
       style={subtitleCssVars}
+      onClickCapture={(e) => {
+        if (Date.now() < pinchCooldownUntilRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       onPointerMoveCapture={handlePauseActivity}
       onPointerDownCapture={handlePauseActivity}
       onTouchStartCapture={handlePauseActivity}
