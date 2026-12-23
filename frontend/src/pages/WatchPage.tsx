@@ -358,10 +358,19 @@ export function WatchPage() {
         setMultiStream(nextMulti);
 
         const activeIdx = selectedServerRef.current;
+        const activeServerObj = current.servers[activeIdx];
+        const stuckOnZoko =
+          Boolean(activeServerObj?.id.startsWith("zoko-")) &&
+          currentPlaybackTimeRef.current <= 1;
         const shouldRecover =
-          Boolean(streamErrorRef.current) || failedServerIndicesRef.current.has(activeIdx);
+          Boolean(streamErrorRef.current) ||
+          failedServerIndicesRef.current.has(activeIdx) ||
+          stuckOnZoko;
         if (shouldRecover) {
           const targetCat = preferredCategoryRef.current || "SUB";
+          const novaIdx = freshAdditions.findIndex(
+            (s) => (s.category || "SUB") === targetCat && s.id.startsWith("animegg-")
+          );
           const relIdx = freshAdditions.findIndex(
             (s) =>
               (s.category || "SUB") === targetCat &&
@@ -369,19 +378,26 @@ export function WatchPage() {
               !s.id.startsWith("animeunity-") &&
               !s.id.startsWith("stellar-")
           );
+          const anyNovaIdx = freshAdditions.findIndex((s) => s.id.startsWith("animegg-"));
           const fallbackRelIdx =
-            relIdx !== -1
-              ? relIdx
-              : freshAdditions.findIndex(
-                  (s) =>
-                    !s.id.startsWith("zoko-") &&
-                    !s.id.startsWith("animeunity-") &&
-                    !s.id.startsWith("stellar-")
-                );
+            novaIdx !== -1
+              ? novaIdx
+              : relIdx !== -1
+                ? relIdx
+                : anyNovaIdx !== -1
+                  ? anyNovaIdx
+                  : freshAdditions.findIndex(
+                      (s) =>
+                        !s.id.startsWith("zoko-") &&
+                        !s.id.startsWith("animeunity-") &&
+                        !s.id.startsWith("stellar-")
+                    );
           if (fallbackRelIdx !== -1) {
             setStreamError(null);
             setSelectedServer(current.servers.length + fallbackRelIdx);
-            setServerToast("Switched to a working backup server.");
+            setServerToast(
+              stuckOnZoko ? "Switched to Nova HD." : "Switched to a working backup server."
+            );
           }
         }
       })
@@ -429,6 +445,7 @@ export function WatchPage() {
               );
               if (catIdx !== -1) targetIdx = catIdx;
             }
+            multiStreamRef.current = res;
             setMultiStream(res);
             setSelectedServer(targetIdx);
           } else {

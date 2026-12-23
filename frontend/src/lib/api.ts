@@ -666,7 +666,7 @@ export const streamApi = {
     let backendSettled = false;
     const backendPromise = fetchApi<MultiStreamResult>(
       fresh ? `/stream/${animeId}/${episode}?fresh=1` : `/stream/${animeId}/${episode}`,
-      { timeoutMs: 8500, maxAttempts: 1 }
+      { timeoutMs: 12000, maxAttempts: 1 }
     )
       .catch(() => {
         markRenderColdAndWake();
@@ -684,9 +684,10 @@ export const streamApi = {
       if (zokoServers.length === 0 && clientServers.length === 0) {
         backendValue = await backendPromise;
       } else {
+        const waitMs = clientServers.length === 0 ? 10500 : 4500;
         backendValue = await Promise.race([
           backendPromise,
-          new Promise<MultiStreamResult | null>((r) => setTimeout(() => r(null), 4500)),
+          new Promise<MultiStreamResult | null>((r) => setTimeout(() => r(null), waitMs)),
         ]);
         if (!backendSettled && onAdditionalServers) {
           backendPromise.then((lateBackend) => {
@@ -704,9 +705,14 @@ export const streamApi = {
     const nonItalianBackend = backendServers.filter((s) => !isItalianHardsubServer(s.id));
     const italianBackend = backendServers.filter((s) => isItalianHardsubServer(s.id));
     const hasKaa = backendServers.some((s) => s.id.startsWith("kaa-"));
+    const animeggBackend = nonItalianBackend.filter((s) => s.id.startsWith("animegg-"));
+    const otherReliableBackend = nonItalianBackend.filter(
+      (s) => !s.id.startsWith("animegg-") && !isZokoServer(s.id)
+    );
     const mergedClean = [
+      ...animeggBackend,
       ...(hasKaa ? [] : clientServers),
-      ...nonItalianBackend.filter((s) => !isZokoServer(s.id)),
+      ...otherReliableBackend,
       ...zokoServers,
       ...nonItalianBackend.filter((s) => isZokoServer(s.id)),
     ];
@@ -778,8 +784,11 @@ export const streamApi = {
       );
     }
 
-    // Pick best default server: reliable non-Italian/non-Zoko English soft-subbed SUB >
+    // Pick best default server: Nova HD (AnimeGG multi-quality 1080p) > reliable English soft-subbed SUB >
     // reliable non-Italian/non-Zoko SUB (Aether HD / Orion HD) > non-Italian soft-subbed SUB > any non-Italian SUB > any SUB
+    const novaSubIdx = res.servers.findIndex(
+      (s) => (s.category || "SUB") === "SUB" && s.id.startsWith("animegg-")
+    );
     const reliableEngSubIdx = res.servers.findIndex(
       (s) =>
         (s.category || "SUB") === "SUB" &&
@@ -807,7 +816,8 @@ export const streamApi = {
     );
     const anySubIdx = res.servers.findIndex((s) => (s.category || "SUB") === "SUB");
 
-    if (reliableEngSubIdx !== -1) res.default = reliableEngSubIdx;
+    if (novaSubIdx !== -1) res.default = novaSubIdx;
+    else if (reliableEngSubIdx !== -1) res.default = reliableEngSubIdx;
     else if (reliableSubIdx !== -1) res.default = reliableSubIdx;
     else if (cleanEngSubIdx !== -1) res.default = cleanEngSubIdx;
     else if (cleanSubIdx !== -1) res.default = cleanSubIdx;

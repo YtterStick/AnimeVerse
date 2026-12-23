@@ -1534,6 +1534,12 @@ export class ConsumetStreamProvider implements StreamProvider {
   }
 
   private pickDefaultServerIndex(servers: StreamServer[]): number {
+    // 0. Always prefer Nova HD (AnimeGG multi-quality 1080p) by default
+    const novaSub = servers.findIndex(
+      (s) => s.category === "SUB" && s.id.startsWith("animegg-")
+    );
+    if (novaSub !== -1) return novaSub;
+
     // 1. Prefer a reliable non-Italian, non-Zoko SUB server with soft English subtitles (e.g. KAA)
     const reliableEngSub = servers.findIndex(
       (s) =>
