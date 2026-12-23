@@ -444,10 +444,120 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   animation: avPauseFadeIn 0.45s ease-out forwards;
 }
 
+.av-nf-pause-inner {
+  padding-inline: 8%;
+  max-width: 58rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.av-nf-pause-kicker {
+  font-size: clamp(13px, 1.3vw, 17px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  letter-spacing: 0.02em;
+}
+
+.av-nf-pause-title {
+  font-size: clamp(26px, 4vw, 54px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+}
+
+.av-nf-pause-ep {
+  padding-top: 0.75rem;
+  font-size: clamp(15px, 1.8vw, 23px);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.55);
+}
+
+.av-nf-pause-desc {
+  font-size: clamp(13px, 1.25vw, 17px);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.84);
+  max-width: 44rem;
+}
+
+.av-nf-pause-status {
+  position: absolute;
+  bottom: 1.5rem;
+  right: 2rem;
+  font-size: clamp(12px, 1.1vw, 15px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.75);
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+[data-fullscreen] .av-nf-pause-kicker {
+  font-size: 21px;
+}
+
+[data-fullscreen] .av-nf-pause-title {
+  font-size: 66px;
+}
+
+[data-fullscreen] .av-nf-pause-ep {
+  padding-top: 1.1rem;
+  font-size: 27px;
+}
+
+[data-fullscreen] .av-nf-pause-desc {
+  font-size: 19.5px;
+  max-width: 50rem;
+}
+
+[data-fullscreen] .av-nf-pause-status {
+  bottom: 2.5rem;
+  right: 3rem;
+  font-size: 17px;
+}
+
+@media (max-height: 520px) {
+  .av-nf-pause-kicker,
+  [data-fullscreen] .av-nf-pause-kicker {
+    font-size: 13px;
+  }
+
+  .av-nf-pause-title,
+  [data-fullscreen] .av-nf-pause-title {
+    font-size: 28px;
+  }
+
+  .av-nf-pause-ep,
+  [data-fullscreen] .av-nf-pause-ep {
+    padding-top: 0.35rem;
+    font-size: 16px;
+  }
+
+  .av-nf-pause-desc,
+  [data-fullscreen] .av-nf-pause-desc {
+    font-size: 13px;
+    max-width: 34rem;
+  }
+
+  .av-nf-pause-status,
+  [data-fullscreen] .av-nf-pause-status {
+    bottom: 1rem;
+    right: 1.25rem;
+    font-size: 12px;
+  }
+}
+
 [data-pause-screen="true"] .vds-controls {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 0.35s ease !important;
+}
+
+[data-pause-screen="true"] .vds-captions {
+  opacity: 0 !important;
+  transition: opacity 0.3s ease !important;
 }
 
 .av-nf-top-btn {

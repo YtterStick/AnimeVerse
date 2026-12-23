@@ -2006,29 +2006,21 @@ export function VideoPlayer({
               Promise.resolve(playerRef.current?.play?.()).catch(() => {});
             }}
           >
-            <div className="px-[7%] sm:px-[8%] max-w-4xl space-y-2 sm:space-y-3">
-              <p className="text-xs sm:text-sm md:text-base font-medium text-white/75 tracking-wide">
-                You&apos;re watching
-              </p>
-              <h2 className="text-xl sm:text-3xl md:text-5xl font-extrabold text-white leading-[1.08] tracking-tight drop-shadow-md">
-                {displaySeriesTitle}
-              </h2>
+            <div className="av-nf-pause-inner">
+              <p className="av-nf-pause-kicker">You&apos;re watching</p>
+              <h2 className="av-nf-pause-title">{displaySeriesTitle}</h2>
               {(episodeTitle || episodeNumber != null) && (
-                <p className="pt-2 sm:pt-3 text-sm sm:text-lg md:text-xl font-bold text-white/95 drop-shadow">
+                <p className="av-nf-pause-ep">
                   {episodeTitle
                     ? `${episodeTitle}${episodeNumber != null ? `: Ep. ${episodeNumber}` : ""}`
                     : `Episode ${episodeNumber}`}
                 </p>
               )}
               {animeSynopsis && (
-                <p className="text-xs sm:text-sm md:text-[15px] text-white/80 leading-relaxed max-w-2xl line-clamp-3">
-                  {animeSynopsis}
-                </p>
+                <p className="av-nf-pause-desc line-clamp-3">{animeSynopsis}</p>
               )}
             </div>
-            <span className="absolute bottom-5 right-6 sm:bottom-8 sm:right-10 text-xs sm:text-sm font-medium text-white/70 tracking-wide select-none">
-              Paused
-            </span>
+            <span className="av-nf-pause-status">Paused</span>
           </div>
         )}
 
