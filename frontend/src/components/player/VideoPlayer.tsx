@@ -1753,13 +1753,28 @@ export function VideoPlayer({
     !activeErrorMessage &&
     !isLocked;
 
+  const toggleVideoFit = useCallback(() => {
+    setVideoFit((fit) => {
+      const next = fit === "contain" ? "cover" : "contain";
+      showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
+      return next;
+    });
+  }, [showHud]);
+
   useEffect(() => {
     const applyFit = () => {
       const playerEl = playerRef.current?.el as HTMLElement | null;
+      const providerEl =
+        (playerEl?.querySelector("[data-media-provider]") as HTMLElement | null) || null;
       const videoEl = playerEl?.querySelector("video") as HTMLVideoElement | null;
       if (!videoEl) return;
 
       if (!isFullscreen) {
+        if (providerEl) {
+          providerEl.style.width = "";
+          providerEl.style.height = "";
+          providerEl.style.overflow = "";
+        }
         videoEl.style.objectFit = "";
         videoEl.style.width = "";
         videoEl.style.height = "";
@@ -1769,10 +1784,15 @@ export function VideoPlayer({
         return;
       }
 
-      const providerEl =
-        (playerEl?.querySelector("[data-media-provider]") as HTMLElement | null) || playerEl;
-      const containerW = providerEl?.clientWidth || window.innerWidth || 0;
-      const containerH = providerEl?.clientHeight || window.innerHeight || 0;
+      if (providerEl) {
+        providerEl.style.width = "100%";
+        providerEl.style.height = "100%";
+        providerEl.style.overflow = "hidden";
+      }
+
+      const measureEl = providerEl || playerEl;
+      const containerW = measureEl?.clientWidth || window.innerWidth || 0;
+      const containerH = measureEl?.clientHeight || window.innerHeight || 0;
 
       videoEl.style.objectFit = "contain";
       videoEl.style.width = "100%";
@@ -1801,13 +1821,23 @@ export function VideoPlayer({
     const t1 = window.setTimeout(applyFit, 120);
     const t2 = window.setTimeout(applyFit, 350);
 
-    const videoEl = playerRef.current?.el?.querySelector("video") as HTMLVideoElement | null;
+    const playerEl = playerRef.current?.el as HTMLElement | null;
+    const providerEl =
+      (playerEl?.querySelector("[data-media-provider]") as HTMLElement | null) || null;
+    const videoEl = playerEl?.querySelector("video") as HTMLVideoElement | null;
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" && providerEl
+        ? new ResizeObserver(() => applyFit())
+        : null;
+    if (resizeObserver && providerEl) resizeObserver.observe(providerEl);
+
     window.addEventListener("resize", applyFit);
     window.addEventListener("orientationchange", applyFit);
     window.visualViewport?.addEventListener("resize", applyFit);
     videoEl?.addEventListener("loadedmetadata", applyFit);
 
     return () => {
+      resizeObserver?.disconnect();
       window.cancelAnimationFrame(raf);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -2217,54 +2247,46 @@ export function VideoPlayer({
               topControlsGroupEnd: (
                 <div className="flex items-center gap-1.5">
                   {isNativeApp && isFullscreen && (
-                    <DefaultTooltip content="Lock controls" placement="bottom end">
-                      <button
-                        type="button"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsLocked(true);
-                        }}
-                        className="av-nf-pill-btn"
-                        aria-label="Lock playback controls"
-                      >
-                        <Lock className="h-4 w-4" />
-                        <span>Lock</span>
-                      </button>
-                    </DefaultTooltip>
+                    <button
+                      type="button"
+                      title="Lock controls"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsLocked(true);
+                      }}
+                      className="av-nf-pill-btn"
+                      aria-label="Lock playback controls"
+                    >
+                      <Lock className="h-4 w-4" />
+                      <span>Lock</span>
+                    </button>
                   )}
                   {isFullscreen && (
-                    <DefaultTooltip
-                      content={videoFit === "cover" ? "Fit video" : "Fill screen"}
-                      placement="bottom end"
+                    <button
+                      type="button"
+                      title={videoFit === "cover" ? "Fit video" : "Fill screen"}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleVideoFit();
+                      }}
+                      className="av-nf-pill-btn"
+                      aria-label={
+                        videoFit === "cover"
+                          ? "Fit full video on screen"
+                          : "Fill screen and crop edges"
+                      }
                     >
-                      <button
-                        type="button"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onTouchStart={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setVideoFit((fit) => {
-                            const next = fit === "contain" ? "cover" : "contain";
-                            showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
-                            return next;
-                          });
-                        }}
-                        className="av-nf-pill-btn"
-                        aria-label={
-                          videoFit === "cover"
-                            ? "Fit full video on screen"
-                            : "Fill screen and crop edges"
-                        }
-                      >
-                        {videoFit === "cover" ? (
-                          <Shrink className="h-4 w-4" />
-                        ) : (
-                          <Expand className="h-4 w-4" />
-                        )}
-                        <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
-                      </button>
-                    </DefaultTooltip>
+                      {videoFit === "cover" ? (
+                        <Shrink className="h-4 w-4" />
+                      ) : (
+                        <Expand className="h-4 w-4" />
+                      )}
+                      <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
+                    </button>
                   )}
                   {onReport && (
                     <DefaultTooltip content="Report an issue" placement="bottom end">
@@ -2411,11 +2433,7 @@ export function VideoPlayer({
                     onTouchStart={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setVideoFit((fit) => {
-                        const next = fit === "contain" ? "cover" : "contain";
-                        showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
-                        return next;
-                      });
+                      toggleVideoFit();
                     }}
                     className="av-nf-pill-btn av-nf-pill-btn-sm shrink-0"
                     aria-label={
