@@ -224,18 +224,19 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
    Component Overrides
    ============================================ */
 
-/* Vidstack Player Custom Theme — AniVerse Obsidian + Vermilion + Gold */
+/* Vidstack Player Custom Theme — Netflix-Inspired Cinema + AniVerse Obsidian */
 .vds-video-layout {
-  --video-brand: hsl(355 82% 56%) !important;
-  --media-brand: hsl(355 82% 56%) !important;
+  --video-brand: #e50914 !important;
+  --media-brand: #e50914 !important;
   --video-font-family: var(--font-sans);
   --video-border-radius: 12px;
   --video-controls-color: hsl(0 0% 97%);
-  --video-slider-track-height: 4px;
+  --video-slider-track-height: 3px;
   --video-slider-focused-track-height: 6px;
+  --video-slider-thumb-size: 14px;
 }
 
-/* Cinematic obsidian top & bottom gradient scrims behind controls */
+/* Cinematic gradient scrims behind top & bottom controls */
 .vds-video-layout[data-controls] .vds-controls::before {
   content: "";
   position: absolute;
@@ -243,56 +244,269 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    hsl(240 12% 4% / 0.72) 0%,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.25) 14%,
     transparent 24%,
     transparent 62%,
-    hsl(240 12% 4% / 0.88) 100%
+    rgba(0, 0, 0, 0.45) 80%,
+    rgba(0, 0, 0, 0.92) 100%
   );
   z-index: -1;
 }
 
-/* Vermilion glowing active timeline progress + crisp thumb */
+/* Signature Netflix thin crimson progress bar & glowing dot thumb */
 .vds-time-slider .vds-slider-track {
-  background-color: hsl(0 0% 100% / 0.22) !important;
+  background-color: rgba(255, 255, 255, 0.28) !important;
   border-radius: 9999px !important;
 }
 
 .vds-time-slider .vds-slider-progress {
-  background-color: hsl(0 0% 100% / 0.38) !important;
+  background-color: rgba(255, 255, 255, 0.48) !important;
   border-radius: 9999px !important;
 }
 
 .vds-time-slider .vds-slider-track-fill {
-  background: linear-gradient(90deg, hsl(355 82% 52%), hsl(355 90% 62%)) !important;
-  box-shadow: 0 0 12px hsl(355 82% 56% / 0.6) !important;
+  background: linear-gradient(90deg, #dc0813, #f01420) !important;
+  box-shadow: 0 0 10px rgba(229, 9, 20, 0.55) !important;
   border-radius: 9999px !important;
 }
 
 .vds-time-slider .vds-slider-thumb {
-  background: hsl(0 0% 100%) !important;
-  border: 2px solid hsl(355 82% 56%) !important;
-  box-shadow: 0 0 12px hsl(355 82% 56% / 0.75) !important;
+  width: 14px !important;
+  height: 14px !important;
+  background: #e50914 !important;
+  border: none !important;
+  opacity: 1 !important;
+  box-shadow: 0 0 10px rgba(229, 9, 20, 0.75) !important;
+  transition: transform 0.14s ease, box-shadow 0.14s ease !important;
 }
 
-/* Frosted obsidian glass menus & tooltips */
+.vds-time-slider:hover .vds-slider-thumb,
+.vds-time-slider[data-dragging] .vds-slider-thumb {
+  transform: translate(-50%, -50%) scale(1.28) !important;
+  box-shadow: 0 0 14px rgba(229, 9, 20, 0.92) !important;
+}
+
+/* Netflix desktop layout spacing & uncluttered controls */
+.vds-video-layout[data-lg] .vds-controls-group:first-child {
+  padding: 14px 22px 0 !important;
+}
+
+.vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
+  padding: 0 22px !important;
+  margin-bottom: 2px !important;
+  gap: 14px;
+}
+
+.vds-video-layout[data-lg] .vds-time-slider {
+  flex: 1 1 auto !important;
+  --media-slider-height: 28px;
+}
+
+.vds-video-layout[data-lg] .vds-time-group {
+  display: none !important;
+}
+
+.vds-video-layout[data-lg] .vds-controls-group:last-child {
+  padding: 2px 18px 14px !important;
+  gap: 6px;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:first-child {
+  padding: 18px 28px 0 !important;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
+  padding: 0 28px !important;
+}
+
+[data-fullscreen] .vds-video-layout[data-lg] .vds-controls-group:last-child {
+  padding: 4px 24px 20px !important;
+}
+
+/* Crisp Netflix-style desktop icon buttons (no bulky grey hover boxes) */
+.vds-video-layout[data-lg] .vds-button {
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.94);
+  width: 42px;
+  height: 42px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.14s ease !important;
+}
+
+.vds-video-layout[data-lg] .vds-button:hover {
+  background-color: transparent !important;
+  color: #ffffff;
+  transform: scale(1.16);
+}
+
+.vds-video-layout[data-lg] .vds-button:active {
+  transform: scale(0.95);
+}
+
+.vds-video-layout[data-lg] .vds-play-button svg {
+  width: 30px;
+  height: 30px;
+}
+
+.av-nf-top-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.av-nf-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 11.5px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.14s ease;
+}
+
+.av-nf-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.45);
+  transform: scale(1.04);
+}
+
+/* Right-end timestamp aligned cleanly with the Netflix scrubber bar */
+.av-nf-time-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+
+.av-nf-time-end .vds-time {
+  font-size: inherit;
+  font-weight: inherit;
+  padding: 0;
+}
+
+.av-nf-time-sep {
+  opacity: 0.55;
+}
+
+/* Centered Netflix Title + Episode Metadata in Bottom Control Bar */
+.av-nf-title-bar {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0 1rem;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.av-nf-series-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 62%;
+  letter-spacing: -0.01em;
+}
+
+.av-nf-ep-meta {
+  font-size: 13.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 720px) {
+  .av-nf-title-bar {
+    display: none;
+  }
+}
+
+/* Sleek micro resolution badge next to Settings */
+.av-nf-res-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+/* Upgraded Vidstack Settings & Native Nested Quality Submenu */
 .vds-video-layout .vds-menu-items {
-  background: hsl(240 10% 7% / 0.94) !important;
-  backdrop-filter: blur(18px) !important;
-  -webkit-backdrop-filter: blur(18px) !important;
-  border: 1px solid hsl(240 6% 22% / 0.75) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75) !important;
+  background: rgba(16, 16, 20, 0.94) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+  min-width: 230px;
+  padding: 8px !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.8) !important;
+}
+
+.vds-video-layout .vds-menu-item {
+  border-radius: 8px !important;
+  transition: background-color 0.14s ease !important;
+}
+
+.vds-video-layout .vds-menu-item:hover:not([aria-disabled="true"]),
+.vds-video-layout .vds-menu-item:focus-visible:not([aria-disabled="true"]) {
+  background-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+.vds-video-layout .vds-menu-item-hint {
+  color: rgba(255, 255, 255, 0.65) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.vds-video-layout .vds-radio {
+  border-radius: 8px !important;
+}
+
+.vds-video-layout .vds-radio:hover,
+.vds-video-layout .vds-radio:focus-visible {
+  background-color: rgba(255, 255, 255, 0.09) !important;
 }
 
 .vds-video-layout .vds-radio[aria-checked="true"] .vds-radio-check {
-  border-color: hsl(355 82% 56%) !important;
-  background-color: hsl(355 82% 56%) !important;
+  border-color: #e50914 !important;
+  background-color: #e50914 !important;
 }
 
 .vds-video-layout .vds-tooltip-content,
 .vds-video-layout .vds-slider-value {
-  background: hsl(240 10% 7% / 0.92) !important;
-  border: 1px solid hsl(240 6% 22% / 0.75) !important;
+  background: rgba(16, 16, 20, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 8px !important;
   font-weight: 600 !important;
 }
@@ -309,7 +523,7 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   transition: transform 0.14s ease, background-color 0.16s ease !important;
 }
 
-.vds-video-layout .av-seek-btn:hover {
+.vds-video-layout[data-sm] .av-seek-btn:hover {
   background-color: hsl(0 0% 100% / 0.12) !important;
 }
 
@@ -360,14 +574,14 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 /* Netflix-style circular 10s spin & ripple animations */
 @keyframes avSpinCcw {
   0% { transform: rotate(0deg) scale(1); }
-  40% { transform: rotate(-55deg) scale(1.14); color: hsl(355 82% 56%); }
+  40% { transform: rotate(-55deg) scale(1.14); color: #e50914; }
   75% { transform: rotate(8deg) scale(1.04); }
   100% { transform: rotate(0deg) scale(1); }
 }
 
 @keyframes avSpinCw {
   0% { transform: rotate(0deg) scale(1); }
-  40% { transform: rotate(55deg) scale(1.14); color: hsl(355 82% 56%); }
+  40% { transform: rotate(55deg) scale(1.14); color: #e50914; }
   75% { transform: rotate(-8deg) scale(1.04); }
   100% { transform: rotate(0deg) scale(1); }
 }
@@ -387,19 +601,23 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 .av-seek-ripple-left {
-  background: radial-gradient(circle at 30% 50%, hsl(355 82% 56% / 0.24), transparent 72%);
+  background: radial-gradient(circle at 30% 50%, rgba(229, 9, 20, 0.24), transparent 72%);
   animation: avSeekRipplePulse 0.8s ease-out forwards;
 }
 
 .av-seek-ripple-right {
-  background: radial-gradient(circle at 70% 50%, hsl(355 82% 56% / 0.24), transparent 72%);
+  background: radial-gradient(circle at 70% 50%, rgba(229, 9, 20, 0.24), transparent 72%);
   animation: avSeekRipplePulse 0.8s ease-out forwards;
 }
 
-/* Prevent subtitles from overlapping the bottom time/seek bar on mobile */
+/* Prevent subtitles from overlapping the bottom time/seek bar */
 .vds-video-layout[data-controls] .vds-captions {
-  bottom: 5.5rem !important;
+  bottom: 6.25rem !important;
   transition: bottom 0.15s ease;
+}
+
+.vds-video-layout[data-sm][data-controls] .vds-captions {
+  bottom: 5.5rem !important;
 }
 
 /* Center mobile middle controls cleanly */

@@ -892,6 +892,8 @@ export function WatchPage() {
               type={activeServer?.type || "hls"}
               category={activeServer?.category || "SUB"}
               title={`${title} — Episode ${episodeNum}`}
+              animeTitle={title}
+              episodeTitle={currentEpisodeTitle || undefined}
               poster={coverImage}
               isLoadingStream={streamLoading}
               theatricalNotice={

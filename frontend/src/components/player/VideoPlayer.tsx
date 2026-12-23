@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
+  ArrowLeft,
   Expand,
   Film,
   Flag,
@@ -21,11 +22,19 @@ import Hls from "hls.js";
 import {
   MediaPlayer,
   MediaProvider,
+  Menu,
+  Time,
   Track,
   isHLSProvider,
   type MediaProviderAdapter,
 } from "@vidstack/react";
-import { defaultLayoutIcons, DefaultVideoLayout, DefaultTooltip } from "@vidstack/react/player/layouts/default";
+import {
+  defaultLayoutIcons,
+  DefaultMenuButton,
+  DefaultMenuRadioGroup,
+  DefaultVideoLayout,
+  DefaultTooltip,
+} from "@vidstack/react/player/layouts/default";
 
 // Import Vidstack default styles
 import "@vidstack/react/player/styles/default/theme.css";
@@ -232,6 +241,8 @@ interface VideoPlayerProps {
   type?: "hls" | "mp4";
   category?: string;
   title: string;
+  animeTitle?: string;
+  episodeTitle?: string;
   poster?: string;
   /** True while resolving stream servers for a new episode (keeps <MediaPlayer> mounted so fullscreen never exits) */
   isLoadingStream?: boolean;
@@ -361,6 +372,8 @@ export function VideoPlayer({
   type = "hls",
   category = "SUB",
   title,
+  animeTitle,
+  episodeTitle,
   poster,
   isLoadingStream = false,
   streamError = null,
@@ -1260,6 +1273,16 @@ export function VideoPlayer({
     setSelectedQualityUrl(qUrl);
   };
 
+  const handleExitFullscreen = () => {
+    if (playerRef.current?.exitFullscreen) {
+      Promise.resolve(playerRef.current.exitFullscreen()).catch(() => {});
+    }
+    if (iosLandscapeFs) {
+      setIosLandscapeFs(false);
+      document.documentElement.classList.remove("aniverse-ios-landscape-fs");
+    }
+  };
+
   // Explicitly tell Vidstack about the HLS format so it initializes hls.js
   const mimeType = type === "hls" ? "application/x-mpegurl" : "video/mp4";
   const mediaSource = effectiveSrc
@@ -1292,18 +1315,85 @@ export function VideoPlayer({
   const resolutionBadgeLabel = resolutionBadge
     ? `${resolutionBadge}${detectedHeight && detectedHeight >= 720 && detectedHeight < 2160 ? " HD" : ""}`
     : null;
+
+  const mp4QualityOptions = useMemo(() => {
+    if (!qualities || qualities.length <= 1) return [];
+    const parseHeight = (label: string) => {
+      const m = label.match(/(\d{3,4})/);
+      return m ? parseInt(m[1], 10) : 0;
+    };
+    return [...qualities]
+      .sort((a, b) => parseHeight(b.label) - parseHeight(a.label))
+      .map((q) => {
+        const h = parseHeight(q.label);
+        const hasSuffix = /\b(hd|fhd|uhd|4k)\b/i.test(q.label);
+        const formatted = h >= 720 && h < 2160 && !hasSuffix ? `${q.label} HD` : q.label;
+        return { label: formatted, value: q.url };
+      });
+  }, [qualities]);
+
+  const activeMp4QualityLabel =
+    mp4QualityOptions.find((o) => o.value === effectiveSrc)?.label ||
+    resolutionBadgeLabel ||
+    mp4QualityOptions[0]?.label ||
+    "Auto";
+
+  const qualitySubmenuNode =
+    mp4QualityOptions.length > 1 && hlsLevelCount <= 1 ? (
+      <Menu.Root className="vds-quality-menu vds-menu">
+        <DefaultMenuButton
+          label="Quality"
+          hint={activeMp4QualityLabel}
+          Icon={defaultLayoutIcons.Menu.QualityUp}
+        />
+        <Menu.Content className="vds-menu-items">
+          <DefaultMenuRadioGroup
+            value={effectiveSrc}
+            options={mp4QualityOptions}
+            onChange={(val) => {
+              if (val) handleSelectMp4Quality(val);
+            }}
+          />
+        </Menu.Content>
+      </Menu.Root>
+    ) : resolutionBadgeLabel && hlsLevelCount <= 1 ? (
+      <Menu.Root className="vds-quality-menu vds-menu">
+        <DefaultMenuButton
+          label="Quality"
+          hint={`${resolutionBadgeLabel} (Native)`}
+          Icon={defaultLayoutIcons.Menu.QualityUp}
+          disabled
+        />
+      </Menu.Root>
+    ) : null;
+
   const resolutionBadgeNode = resolutionBadgeLabel ? (
     <span
       title={
-        hlsLevelCount > 1
+        hlsLevelCount > 1 || mp4QualityOptions.length > 1
           ? `Currently playing ${resolutionBadgeLabel} — switch quality in Settings`
           : `Playing native ${resolutionBadgeLabel} stream at full quality`
       }
-      className="mr-1 inline-flex items-center rounded border border-white/15 bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white/95 backdrop-blur-sm tabular-nums select-none shrink-0"
+      className="av-nf-res-badge"
     >
       {resolutionBadgeLabel}
     </span>
   ) : null;
+
+  const displaySeriesTitle =
+    animeTitle || title.replace(/\s*[—-]\s*Episode\s+\d+$/i, "").trim() || title;
+
+  const netflixTitleNode = (
+    <div className="av-nf-title-bar" title={title}>
+      <span className="av-nf-series-title">{displaySeriesTitle}</span>
+      {episodeNumber != null && (
+        <span className="av-nf-ep-meta">
+          E{episodeNumber}
+          {episodeTitle ? ` ${episodeTitle}` : ""}
+        </span>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -1369,131 +1459,169 @@ export function VideoPlayer({
           thumbnails={activeSrc ? thumbnails : undefined}
           seekStep={10}
           slots={{
-            beforePlayButton: (
-              <>
-                {onPrevEpisode && (
-                  <DefaultTooltip content="Previous Episode" placement="top">
-                    <button
-                      type="button"
-                      onClick={onPrevEpisode}
-                      className="vds-button"
-                      aria-label="Previous Episode"
-                    >
-                      <PrevEpisodeIcon className="vds-icon" />
-                    </button>
-                  </DefaultTooltip>
-                )}
-                <DefaultTooltip content="Rewind 10s" placement="top">
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onTouchStart={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      seekBySeconds(-10);
-                    }}
-                    className="av-seek-btn vds-button"
-                    aria-label="Rewind 10 Seconds"
-                  >
-                    <span
-                      key={seekKick?.side === "left" ? `dk-l-${seekKick.seq}` : "dk-l"}
-                      className={`inline-flex items-center justify-center ${
-                        seekKick?.side === "left" ? "av-spin-ccw" : ""
-                      }`}
-                    >
-                      <NetflixRewind10Icon className="h-[22px] w-[22px] shrink-0" />
-                    </span>
-                  </button>
-                </DefaultTooltip>
-              </>
-            ),
-            afterPlayButton: (
-              <>
-                <DefaultTooltip content="Fast Forward 10s" placement="top">
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onTouchStart={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      seekBySeconds(10);
-                    }}
-                    className="av-seek-btn vds-button"
-                    aria-label="Fast Forward 10 Seconds"
-                  >
-                    <span
-                      key={seekKick?.side === "right" ? `dk-r-${seekKick.seq}` : "dk-r"}
-                      className={`inline-flex items-center justify-center ${
-                        seekKick?.side === "right" ? "av-spin-cw" : ""
-                      }`}
-                    >
-                      <NetflixForward10Icon className="h-[22px] w-[22px] shrink-0" />
-                    </span>
-                  </button>
-                </DefaultTooltip>
-                {onNextEpisode && (
-                  <DefaultTooltip content="Next Episode" placement="top">
-                    <button
-                      type="button"
-                      onClick={onNextEpisode}
-                      className="vds-button"
-                      aria-label="Next Episode"
-                    >
-                      <NextEpisodeIcon className="vds-icon" />
-                    </button>
-                  </DefaultTooltip>
-                )}
-              </>
-            ),
             beforeSettingsMenu: resolutionBadgeNode,
-            settingsMenuItemsStart:
-              qualities && qualities.length > 1 && hlsLevelCount <= 1 ? (
-                <div
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onTouchStart={(e) => e.stopPropagation()}
-                  className="border-b border-white/10 px-3 py-2.5 space-y-2"
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-white/65">Quality</span>
-                    {resolutionBadgeLabel && (
-                      <span className="font-semibold text-white tabular-nums">
-                        {resolutionBadgeLabel}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {qualities.map((q) => {
-                      const isActive = q.url === effectiveSrc;
-                      return (
-                        <button
-                          key={q.label}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSelectMp4Quality(q.url);
-                          }}
-                          className={`px-2 py-1 rounded text-[11px] font-bold border transition-colors cursor-pointer tabular-nums ${
-                            isActive
-                              ? "bg-primary border-primary text-white"
-                              : "bg-white/[0.06] border-white/15 text-white/80 hover:bg-white/[0.15] hover:text-white"
-                          }`}
-                        >
-                          {q.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : resolutionBadgeLabel && hlsLevelCount <= 1 ? (
-                <div className="flex items-center justify-between gap-4 border-b border-white/10 px-3 py-2 text-xs text-white/90">
-                  <span className="font-medium text-white/65">Quality</span>
-                  <span className="font-semibold text-white tabular-nums">
-                    {resolutionBadgeLabel} (Native)
-                  </span>
-                </div>
+            settingsMenuItemsStart: qualitySubmenuNode,
+            largeLayout: {
+              topControlsGroupStart: isFullscreen ? (
+                <DefaultTooltip content="Exit Fullscreen" placement="bottom start">
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleExitFullscreen();
+                    }}
+                    className="vds-button av-nf-top-btn"
+                    aria-label="Exit Fullscreen"
+                  >
+                    <ArrowLeft className="h-6 w-6" />
+                  </button>
+                </DefaultTooltip>
               ) : null,
+              topControlsGroupEnd: (
+                <div className="flex items-center gap-1.5">
+                  {isFullscreen && (
+                    <DefaultTooltip
+                      content={videoFit === "cover" ? "Fit video" : "Fill screen"}
+                      placement="bottom end"
+                    >
+                      <button
+                        type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setVideoFit((fit) => {
+                            const next = fit === "contain" ? "cover" : "contain";
+                            showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
+                            return next;
+                          });
+                        }}
+                        className="av-nf-pill-btn"
+                        aria-label={
+                          videoFit === "cover"
+                            ? "Fit full video on screen"
+                            : "Fill screen and crop edges"
+                        }
+                      >
+                        {videoFit === "cover" ? (
+                          <Shrink className="h-4 w-4" />
+                        ) : (
+                          <Expand className="h-4 w-4" />
+                        )}
+                        <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
+                      </button>
+                    </DefaultTooltip>
+                  )}
+                  {onReport && (
+                    <DefaultTooltip content="Report an issue" placement="bottom end">
+                      <button
+                        type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onReport();
+                        }}
+                        className="vds-button av-nf-top-btn"
+                        aria-label="Report an issue"
+                      >
+                        <Flag className="h-[22px] w-[22px]" />
+                      </button>
+                    </DefaultTooltip>
+                  )}
+                </div>
+              ),
+              afterTimeSlider: (
+                <div className="av-nf-time-end">
+                  <Time className="vds-time" type="current" />
+                  <span className="av-nf-time-sep">/</span>
+                  <Time className="vds-time" type="duration" />
+                </div>
+              ),
+              beforePlayButton: null,
+              afterPlayButton: (
+                <>
+                  <DefaultTooltip content="Rewind 10s" placement="top">
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        seekBySeconds(-10);
+                      }}
+                      className="av-seek-btn vds-button"
+                      aria-label="Rewind 10 Seconds"
+                    >
+                      <span
+                        key={seekKick?.side === "left" ? `dk-l-${seekKick.seq}` : "dk-l"}
+                        className={`inline-flex items-center justify-center ${
+                          seekKick?.side === "left" ? "av-spin-ccw" : ""
+                        }`}
+                      >
+                        <NetflixRewind10Icon className="h-[26px] w-[26px] shrink-0" />
+                      </span>
+                    </button>
+                  </DefaultTooltip>
+                  <DefaultTooltip content="Fast Forward 10s" placement="top">
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        seekBySeconds(10);
+                      }}
+                      className="av-seek-btn vds-button"
+                      aria-label="Fast Forward 10 Seconds"
+                    >
+                      <span
+                        key={seekKick?.side === "right" ? `dk-r-${seekKick.seq}` : "dk-r"}
+                        className={`inline-flex items-center justify-center ${
+                          seekKick?.side === "right" ? "av-spin-cw" : ""
+                        }`}
+                      >
+                        <NetflixForward10Icon className="h-[26px] w-[26px] shrink-0" />
+                      </span>
+                    </button>
+                  </DefaultTooltip>
+                </>
+              ),
+              currentTime: null,
+              timeDivider: null,
+              endTime: null,
+              chapterTitle: netflixTitleNode,
+              beforeCaptionButton: (
+                <>
+                  {onPrevEpisode && (
+                    <DefaultTooltip content="Previous Episode" placement="top">
+                      <button
+                        type="button"
+                        onClick={onPrevEpisode}
+                        className="vds-button"
+                        aria-label="Previous Episode"
+                      >
+                        <PrevEpisodeIcon className="h-[24px] w-[24px]" />
+                      </button>
+                    </DefaultTooltip>
+                  )}
+                  {onNextEpisode && (
+                    <DefaultTooltip content="Next Episode" placement="top">
+                      <button
+                        type="button"
+                        onClick={onNextEpisode}
+                        className="vds-button"
+                        aria-label="Next Episode"
+                      >
+                        <NextEpisodeIcon className="h-[24px] w-[24px]" />
+                      </button>
+                    </DefaultTooltip>
+                  )}
+                </>
+              ),
+            },
             smallLayout: {
               beforeSettingsMenu: resolutionBadgeNode,
+              settingsMenuItemsStart: qualitySubmenuNode,
               beforePlayButton: (
                 <button
                   type="button"
@@ -1543,7 +1671,11 @@ export function VideoPlayer({
         />
 
         {isFullscreen && !isLocked && (
-          <div className="av-native-player-toolbar absolute right-4 top-4 z-30 flex items-center gap-2">
+          <div
+            className={`av-native-player-toolbar absolute right-4 top-4 z-30 flex items-center gap-2 ${
+              !isNativeApp ? "sm:hidden" : ""
+            }`}
+          >
             {isNativeApp && (
               <button
                 type="button"
@@ -1704,7 +1836,7 @@ export function VideoPlayer({
           <div
             onPointerDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
-            className="absolute bottom-20 right-4 z-40 flex items-center gap-2"
+            className="absolute bottom-[5.75rem] right-5 z-40 flex items-center gap-2"
           >
             <button
               type="button"
