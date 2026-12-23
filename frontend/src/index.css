@@ -1585,39 +1585,36 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 [data-media-player][data-fullscreen],
-[data-media-player]:fullscreen {
+[data-media-player]:fullscreen,
+[data-media-player]:-webkit-full-screen {
   aspect-ratio: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
 }
 
 [data-media-player][data-fullscreen] [data-media-provider],
-[data-media-player]:fullscreen [data-media-provider] {
+[data-media-player]:fullscreen [data-media-provider],
+[data-media-player]:-webkit-full-screen [data-media-provider] {
   width: 100% !important;
   height: 100% !important;
   aspect-ratio: auto !important;
+  overflow: hidden !important;
 }
 
-[data-media-player][data-fullscreen][data-video-fit="contain"] video,
-[data-media-player]:fullscreen[data-video-fit="contain"] video,
-[data-aniverse-player="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] video,
-[data-aniverse-player="true"][data-video-fit="contain"] :fullscreen video {
+[data-media-player][data-fullscreen] video,
+[data-media-player]:fullscreen video,
+[data-media-player]:-webkit-full-screen video,
+[data-aniverse-player="true"] [data-media-player][data-fullscreen] video,
+[data-aniverse-player="true"] :fullscreen video {
   width: 100% !important;
   height: 100% !important;
   max-width: none !important;
   max-height: none !important;
   aspect-ratio: auto !important;
   object-fit: contain !important;
-}
-
-[data-media-player][data-fullscreen][data-video-fit="cover"] video,
-[data-media-player]:fullscreen[data-video-fit="cover"] video,
-[data-aniverse-player="true"][data-video-fit="cover"] [data-media-player][data-fullscreen] video,
-[data-aniverse-player="true"][data-video-fit="cover"] :fullscreen video {
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none !important;
-  max-height: none !important;
-  aspect-ratio: auto !important;
-  object-fit: cover !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* iOS mobile browser landscape fullscreen fallback when ScreenOrientation.lock is unavailable */
@@ -1654,20 +1651,14 @@ html.aniverse-ios-landscape-fs body {
   width: 100% !important;
   height: 100% !important;
   aspect-ratio: auto !important;
+  overflow: hidden !important;
 }
 
-[data-ios-landscape-fs="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] video {
+[data-ios-landscape-fs="true"] [data-media-player][data-fullscreen] video {
   width: 100% !important;
   height: 100% !important;
   aspect-ratio: auto !important;
   object-fit: contain !important;
-}
-
-[data-ios-landscape-fs="true"][data-video-fit="cover"] [data-media-player][data-fullscreen] video {
-  width: 100% !important;
-  height: 100% !important;
-  aspect-ratio: auto !important;
-  object-fit: cover !important;
 }
 
 /* Skeleton shimmer */

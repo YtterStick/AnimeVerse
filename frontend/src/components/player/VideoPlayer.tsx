@@ -1733,24 +1733,68 @@ export function VideoPlayer({
 
   useEffect(() => {
     const applyFit = () => {
-      const videoEl = playerRef.current?.el?.querySelector("video") as HTMLVideoElement | null;
+      const playerEl = playerRef.current?.el as HTMLElement | null;
+      const videoEl = playerEl?.querySelector("video") as HTMLVideoElement | null;
       if (!videoEl) return;
-      if (isFullscreen) {
-        videoEl.style.objectFit = videoFit;
-        videoEl.style.width = "100%";
-        videoEl.style.height = "100%";
-        videoEl.style.aspectRatio = "auto";
-      } else {
+
+      if (!isFullscreen) {
         videoEl.style.objectFit = "";
         videoEl.style.width = "";
         videoEl.style.height = "";
         videoEl.style.aspectRatio = "";
+        videoEl.style.transform = "";
+        videoEl.style.transformOrigin = "";
+        return;
+      }
+
+      const providerEl =
+        (playerEl?.querySelector("[data-media-provider]") as HTMLElement | null) || playerEl;
+      const containerW = providerEl?.clientWidth || window.innerWidth || 0;
+      const containerH = providerEl?.clientHeight || window.innerHeight || 0;
+
+      videoEl.style.objectFit = "contain";
+      videoEl.style.width = "100%";
+      videoEl.style.height = "100%";
+      videoEl.style.aspectRatio = "auto";
+      videoEl.style.transformOrigin = "center center";
+
+      if (videoFit === "cover" && containerW > 0 && containerH > 0) {
+        const videoRatio =
+          videoEl.videoWidth > 0 && videoEl.videoHeight > 0
+            ? videoEl.videoWidth / videoEl.videoHeight
+            : 16 / 9;
+        const containerRatio = containerW / containerH;
+        const fillScale = Math.max(containerRatio / videoRatio, videoRatio / containerRatio);
+        videoEl.style.transform =
+          Number.isFinite(fillScale) && fillScale > 1.005
+            ? `scale(${fillScale.toFixed(4)})`
+            : "";
+      } else {
+        videoEl.style.transform = "";
       }
     };
+
     applyFit();
-    const t = window.setTimeout(applyFit, 120);
-    return () => window.clearTimeout(t);
-  }, [isFullscreen, videoFit, effectiveSrc]);
+    const raf = window.requestAnimationFrame(applyFit);
+    const t1 = window.setTimeout(applyFit, 120);
+    const t2 = window.setTimeout(applyFit, 350);
+
+    const videoEl = playerRef.current?.el?.querySelector("video") as HTMLVideoElement | null;
+    window.addEventListener("resize", applyFit);
+    window.addEventListener("orientationchange", applyFit);
+    window.visualViewport?.addEventListener("resize", applyFit);
+    videoEl?.addEventListener("loadedmetadata", applyFit);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener("resize", applyFit);
+      window.removeEventListener("orientationchange", applyFit);
+      window.visualViewport?.removeEventListener("resize", applyFit);
+      videoEl?.removeEventListener("loadedmetadata", applyFit);
+    };
+  }, [isFullscreen, videoFit, effectiveSrc, iosLandscapeFs]);
 
   const resolutionBadge = detectedHeight
     ? detectedHeight >= 2160
