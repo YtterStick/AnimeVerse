@@ -15,6 +15,10 @@ const DEFAULT_SERVER_NAMES = [
   "Aether HD",
   "Orion HD",
   "Mirage HD",
+  "Crimson HD",
+  "Velvet HD",
+  "Scarlet HD",
+  "Ember HD",
 ];
 
 /**

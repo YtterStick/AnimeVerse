@@ -783,6 +783,8 @@ export const streamApi = {
         (s.category || "SUB") === "SUB" &&
         (s.id.startsWith("animeheaven-") ||
           s.id.startsWith("animegg-") ||
+          s.id.startsWith("hentaimama-") ||
+          s.id.startsWith("watchhentai-") ||
           hasEnglishSubtitles(s))
     );
 
@@ -796,6 +798,8 @@ export const streamApi = {
           (server.category || "SUB") === "SUB" &&
           !server.id.startsWith("animeheaven-") &&
           !server.id.startsWith("animegg-") &&
+          !server.id.startsWith("hentaimama-") &&
+          !server.id.startsWith("watchhentai-") &&
           (!server.subtitles || server.subtitles.length === 0)
             ? { ...server, subtitles: fallbackSubs }
             : server
