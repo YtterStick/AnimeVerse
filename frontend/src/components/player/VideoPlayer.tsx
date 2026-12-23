@@ -63,13 +63,26 @@ interface SubtitleStylePrefs {
 }
 
 const SUBTITLE_STYLE_STORAGE_KEY = "aniverse:subtitle-style";
+const PAUSE_OVERLAY_IDLE_MS = 10_000;
 
-const DEFAULT_SUBTITLE_STYLE: SubtitleStylePrefs = {
-  size: 100,
-  background: "none",
-  edge: "outline",
-  color: "#ffffff",
-};
+function getDefaultSubtitleSize(): number {
+  if (typeof window === "undefined") return 125;
+  if (Capacitor.isNativePlatform()) return 100;
+  const isDesktop =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(min-width: 768px) and (pointer: fine)").matches
+      : window.innerWidth >= 768;
+  return isDesktop ? 125 : 100;
+}
+
+function getDefaultSubtitleStyle(): SubtitleStylePrefs {
+  return {
+    size: getDefaultSubtitleSize(),
+    background: "none",
+    edge: "outline",
+    color: "#ffffff",
+  };
+}
 
 const SUBTITLE_BG_OPTIONS: {
   value: SubtitleBgPreset;
@@ -110,26 +123,38 @@ const SUBTITLE_COLOR_OPTIONS: { value: string; label: string }[] = [
 const SUBTITLE_SIZE_PRESETS = [75, 100, 125, 150];
 
 function loadSubtitleStyle(): SubtitleStylePrefs {
+  const defaults = getDefaultSubtitleStyle();
   try {
     const raw = window.localStorage?.getItem(SUBTITLE_STYLE_STORAGE_KEY);
-    if (!raw) return DEFAULT_SUBTITLE_STYLE;
-    const parsed = JSON.parse(raw) as Partial<SubtitleStylePrefs>;
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<SubtitleStylePrefs> & { customized?: boolean };
+    // Migrate uncustomized users who had the previous auto-saved 100% default
+    if (
+      parsed.customized !== true &&
+      parsed.size === 100 &&
+      parsed.background === "none" &&
+      parsed.edge === "outline" &&
+      parsed.color === "#ffffff"
+    ) {
+      window.localStorage?.removeItem(SUBTITLE_STYLE_STORAGE_KEY);
+      return defaults;
+    }
     const size =
       typeof parsed.size === "number" && Number.isFinite(parsed.size)
         ? Math.min(200, Math.max(60, Math.round(parsed.size)))
-        : DEFAULT_SUBTITLE_STYLE.size;
+        : defaults.size;
     const background = SUBTITLE_BG_OPTIONS.some((o) => o.value === parsed.background)
       ? (parsed.background as SubtitleBgPreset)
-      : DEFAULT_SUBTITLE_STYLE.background;
+      : defaults.background;
     const edge = SUBTITLE_EDGE_OPTIONS.some((o) => o.value === parsed.edge)
       ? (parsed.edge as SubtitleEdgePreset)
-      : DEFAULT_SUBTITLE_STYLE.edge;
+      : defaults.edge;
     const color = SUBTITLE_COLOR_OPTIONS.some((o) => o.value === parsed.color)
       ? (parsed.color as string)
-      : DEFAULT_SUBTITLE_STYLE.color;
+      : defaults.color;
     return { size, background, edge, color };
   } catch {
-    return DEFAULT_SUBTITLE_STYLE;
+    return defaults;
   }
 }
 
@@ -559,15 +584,35 @@ export function VideoPlayer({
   const [hlsLevelCount, setHlsLevelCount] = useState<number>(0);
   const [selectedQualityUrl, setSelectedQualityUrl] = useState<string | null>(null);
   const [isEpisodesOpen, setIsEpisodesOpen] = useState(false);
+  const defaultSubtitleStyle = useMemo(() => getDefaultSubtitleStyle(), []);
   const [subtitleStyle, setSubtitleStyle] = useState<SubtitleStylePrefs>(() => loadSubtitleStyle());
 
-  useEffect(() => {
+  const updateSubtitleStyle = useCallback(
+    (updater: (prev: SubtitleStylePrefs) => SubtitleStylePrefs) => {
+      setSubtitleStyle((prev) => {
+        const next = updater(prev);
+        try {
+          window.localStorage?.setItem(
+            SUBTITLE_STYLE_STORAGE_KEY,
+            JSON.stringify({ ...next, customized: true })
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const resetSubtitleStyle = useCallback(() => {
+    setSubtitleStyle(defaultSubtitleStyle);
     try {
-      window.localStorage?.setItem(SUBTITLE_STYLE_STORAGE_KEY, JSON.stringify(subtitleStyle));
+      window.localStorage?.removeItem(SUBTITLE_STYLE_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
-  }, [subtitleStyle]);
+  }, [defaultSubtitleStyle]);
   const [episodeSearchQuery, setEpisodeSearchQuery] = useState("");
   const episodesDrawerRef = useRef<HTMLDivElement | null>(null);
   const activeDrawerEpRef = useRef<HTMLDivElement | null>(null);
@@ -585,9 +630,17 @@ export function VideoPlayer({
   }, []);
 
   const schedulePauseOverlay = useCallback(
-    (delayMs = 2200) => {
+    (delayMs = PAUSE_OVERLAY_IDLE_MS) => {
       clearPauseIdleTimer();
       pauseIdleTimerRef.current = window.setTimeout(() => {
+        const menuOpen = Boolean(
+          playerRef.current?.el?.querySelector(".vds-menu-items[data-open]") ||
+            document.querySelector(".vds-settings-menu-items[data-open]")
+        );
+        if (menuOpen) {
+          schedulePauseOverlay(PAUSE_OVERLAY_IDLE_MS);
+          return;
+        }
         setShowPauseOverlay(true);
       }, delayMs);
     },
@@ -1620,7 +1673,7 @@ export function VideoPlayer({
       !activeErrorMessage &&
       !isLocked
     ) {
-      schedulePauseOverlay(2200);
+      schedulePauseOverlay(PAUSE_OVERLAY_IDLE_MS);
     } else {
       clearPauseIdleTimer();
       setShowPauseOverlay(false);
@@ -1637,6 +1690,36 @@ export function VideoPlayer({
     schedulePauseOverlay,
     clearPauseIdleTimer,
   ]);
+
+  const handlePauseActivity = useCallback(
+    (e?: { target: EventTarget | null }) => {
+      if ((e?.target as HTMLElement | null)?.closest?.(".av-nf-pause-overlay")) {
+        return;
+      }
+      if (
+        isPaused &&
+        hasStartedPlayback &&
+        !isEpisodesOpen &&
+        Boolean(activeSrc) &&
+        !isLoadingStream &&
+        !activeErrorMessage &&
+        !isLocked
+      ) {
+        setShowPauseOverlay(false);
+        schedulePauseOverlay(PAUSE_OVERLAY_IDLE_MS);
+      }
+    },
+    [
+      isPaused,
+      hasStartedPlayback,
+      isEpisodesOpen,
+      activeSrc,
+      isLoadingStream,
+      activeErrorMessage,
+      isLocked,
+      schedulePauseOverlay,
+    ]
+  );
 
   const isPauseScreenVisible =
     showPauseOverlay &&
@@ -1732,10 +1815,10 @@ export function VideoPlayer({
   );
 
   const isDefaultSubtitleStyle =
-    subtitleStyle.size === DEFAULT_SUBTITLE_STYLE.size &&
-    subtitleStyle.background === DEFAULT_SUBTITLE_STYLE.background &&
-    subtitleStyle.edge === DEFAULT_SUBTITLE_STYLE.edge &&
-    subtitleStyle.color === DEFAULT_SUBTITLE_STYLE.color;
+    subtitleStyle.size === defaultSubtitleStyle.size &&
+    subtitleStyle.background === defaultSubtitleStyle.background &&
+    subtitleStyle.edge === defaultSubtitleStyle.edge &&
+    subtitleStyle.color === defaultSubtitleStyle.color;
 
   const subtitleStyleHint = `${subtitleStyle.size}% · ${
     subtitleStyle.background === "none" ? "No BG" : activeSubBg.label
@@ -1787,7 +1870,7 @@ export function VideoPlayer({
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSubtitleStyle((s) => ({ ...s, size: Math.max(60, s.size - 15) }));
+                  updateSubtitleStyle((s) => ({ ...s, size: Math.max(60, s.size - 15) }));
                 }}
                 aria-label="Decrease subtitle size"
               >
@@ -1801,7 +1884,7 @@ export function VideoPlayer({
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSubtitleStyle((s) => ({ ...s, size: Math.min(200, s.size + 15) }));
+                  updateSubtitleStyle((s) => ({ ...s, size: Math.min(200, s.size + 15) }));
                 }}
                 aria-label="Increase subtitle size"
               >
@@ -1817,7 +1900,7 @@ export function VideoPlayer({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSubtitleStyle((s) => ({ ...s, size: preset }));
+                    updateSubtitleStyle((s) => ({ ...s, size: preset }));
                   }}
                 >
                   {preset}%
@@ -1838,7 +1921,7 @@ export function VideoPlayer({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSubtitleStyle((s) => ({ ...s, background: opt.value }));
+                    updateSubtitleStyle((s) => ({ ...s, background: opt.value }));
                   }}
                 >
                   {opt.label}
@@ -1859,7 +1942,7 @@ export function VideoPlayer({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSubtitleStyle((s) => ({ ...s, edge: opt.value }));
+                    updateSubtitleStyle((s) => ({ ...s, edge: opt.value }));
                   }}
                 >
                   {opt.label}
@@ -1884,7 +1967,7 @@ export function VideoPlayer({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSubtitleStyle((s) => ({ ...s, color: opt.value }));
+                    updateSubtitleStyle((s) => ({ ...s, color: opt.value }));
                   }}
                 />
               ))}
@@ -1899,7 +1982,7 @@ export function VideoPlayer({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
-              setSubtitleStyle(DEFAULT_SUBTITLE_STYLE);
+              resetSubtitleStyle();
             }}
           >
             <RefreshCw className="h-3 w-3" />
@@ -1947,12 +2030,11 @@ export function VideoPlayer({
       data-locked={isNativeApp && isLocked ? "true" : undefined}
       data-pause-screen={isPauseScreenVisible ? "true" : undefined}
       style={subtitleCssVars}
-      onPointerMove={() => {
-        if (isPaused && hasStartedPlayback && !isEpisodesOpen && !isLocked) {
-          if (showPauseOverlay) setShowPauseOverlay(false);
-          schedulePauseOverlay(2500);
-        }
-      }}
+      onPointerMoveCapture={handlePauseActivity}
+      onPointerDownCapture={handlePauseActivity}
+      onTouchStartCapture={handlePauseActivity}
+      onKeyDownCapture={handlePauseActivity}
+      onWheelCapture={handlePauseActivity}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -2386,7 +2468,7 @@ export function VideoPlayer({
           />
         )}
 
-        {/* Netflix-Style Pause Info Screen (appears smoothly after ~2.2s idle while paused) */}
+        {/* Netflix-Style Pause Info Screen (appears smoothly after 10s idle while paused) */}
         {isPauseScreenVisible && (
           <div
             className="av-nf-pause-overlay absolute inset-0 z-30 flex flex-col justify-center cursor-pointer"
