@@ -1,6 +1,10 @@
+import https from "https";
 import { ANIME } from "@consumet/extensions";
 import axios from "axios";
 import NodeCache from "node-cache";
+
+// Dedicated IPv4 non-keepAlive agent avoids Apache keep-alive "socket hang up" errors on animeheaven.me
+const animeHeavenHttpsAgent = new https.Agent({ keepAlive: false, family: 4 });
 import {
   StreamProvider,
   StreamResult,
@@ -1011,26 +1015,84 @@ export class ConsumetStreamProvider implements StreamProvider {
 
   // ─── AnimeHeaven (animeheaven.me) English Hard-Sub Resolver ─
 
+  private async fetchAnimeHeavenGet(
+    url: string,
+    headers: Record<string, string>,
+    timeout = 5500
+  ) {
+    try {
+      return await axios.get(url, { headers, httpsAgent: animeHeavenHttpsAgent, timeout });
+    } catch (err: any) {
+      if (!err?.response) {
+        return await axios.get(url, { headers, httpsAgent: animeHeavenHttpsAgent, timeout });
+      }
+      throw err;
+    }
+  }
+
+  private buildAnimeHeavenQueries(meta: AnimeMetadata): string[] {
+    const raw = [meta.titleEnglish, meta.title, ...meta.synonyms].filter(
+      (t): t is string => Boolean(t && t.trim().length >= 2)
+    );
+    const seen = new Set<string>();
+    const out: string[] = [];
+
+    const push = (val: string) => {
+      const cleaned = val.replace(/\s+/g, " ").trim();
+      if (cleaned.length < 2) return;
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(cleaned);
+    };
+
+    for (const title of raw) {
+      // AnimeHeaven search is a strict substring match, so strip "Season 2" / "2nd Season"
+      // suffixes first to find entries titled "... 2" or "... II".
+      const stripped = title
+        .replace(
+          /\s*(?:[:\-–]\s*)?(?:season\s*\d+|\d+(?:st|nd|rd|th)\s+season|part\s*\d+|cour\s*\d+|s\d+|\b(?:ii|iii|iv)\b|\b\d+\b)\s*$/i,
+          ""
+        )
+        .replace(/[!?:,\-]+$/, "")
+        .trim();
+      if (stripped && stripped !== title) {
+        push(stripped);
+      }
+      push(title);
+
+      const beforeColon = (stripped || title).split(":")[0]?.trim();
+      if (beforeColon && beforeColon.length >= 4) {
+        push(beforeColon);
+      }
+
+      const words = (stripped || title).split(/\s+/).filter(Boolean);
+      if (words.length >= 5) {
+        push(words.slice(0, 4).join(" "));
+      }
+    }
+
+    return out.slice(0, 6);
+  }
+
   private async fetchAnimeHeavenServers(meta: AnimeMetadata, episode: number): Promise<StreamServer[]> {
     const servers: StreamServer[] = [];
 
     try {
-      const queries = this.getCandidateTitles(meta).slice(0, 3);
+      const queries = this.buildAnimeHeavenQueries(meta);
 
       const candidateHrefs = new Set<string>();
 
       for (const q of queries) {
         try {
-          const searchRes = await axios.get(
+          const searchRes = await this.fetchAnimeHeavenGet(
             `https://animeheaven.me/search.php?s=${encodeURIComponent(q)}`,
-            {
-              headers: { "User-Agent": USER_AGENT, Referer: "https://animeheaven.me/" },
-              timeout: 3500,
-            }
+            { "User-Agent": USER_AGENT, Referer: "https://animeheaven.me/" },
+            5500
           );
           const html = String(searchRes.data || "");
           const matches = [...html.matchAll(/href=['"](anime\.php\?[a-z0-9]+)['"]/gi)];
-          for (const m of matches.slice(0, 6)) {
+          for (const m of matches.slice(0, 8)) {
             candidateHrefs.add(m[1]);
           }
           if (candidateHrefs.size > 0) break;
@@ -1043,12 +1105,13 @@ export class ConsumetStreamProvider implements StreamProvider {
 
       // Fetch candidate pages in parallel and score them accurately
       const pages = await Promise.all(
-        [...candidateHrefs].slice(0, 5).map(async (href) => {
+        [...candidateHrefs].slice(0, 6).map(async (href) => {
           try {
-            const pageRes = await axios.get(`https://animeheaven.me/${href}`, {
-              headers: { "User-Agent": USER_AGENT, Referer: "https://animeheaven.me/" },
-              timeout: 5000,
-            });
+            const pageRes = await this.fetchAnimeHeavenGet(
+              `https://animeheaven.me/${href}`,
+              { "User-Agent": USER_AGENT, Referer: "https://animeheaven.me/" },
+              6000
+            );
             const pageHtml = String(pageRes.data || "");
             const enTitle = pageHtml.match(/<div class=['"]infotitle c['"]>([^<]+)<\/div>/i)?.[1]?.trim();
             const jpTitleRaw = pageHtml.match(/<div class=['"]infotitlejp c['"]>([^<]+)<\/div>/i)?.[1]?.trim();
@@ -1088,14 +1151,15 @@ export class ConsumetStreamProvider implements StreamProvider {
 
       if (!epHash) return servers;
 
-      const gateRes = await axios.get("https://animeheaven.me/gate.php", {
-        headers: {
+      const gateRes = await this.fetchAnimeHeavenGet(
+        "https://animeheaven.me/gate.php",
+        {
           "User-Agent": USER_AGENT,
           Referer: `https://animeheaven.me/${bestPage.href}`,
           Cookie: `key=${epHash}`,
         },
-        timeout: 6000,
-      });
+        6500
+      );
 
       const gateHtml = String(gateRes.data || "");
       const rawSources = [...gateHtml.matchAll(/<source[^>]+src=['"]([^'"]+)['"]/gi)]
@@ -1418,8 +1482,11 @@ export class ConsumetStreamProvider implements StreamProvider {
       default: this.pickDefaultServerIndex(allServers),
     };
 
-    // Only cache if we resolved full multi-server results (never cache degraded single-server states)
-    if (allServers.length > 1) {
+    // Only cache if we resolved reliable multi-server results (never sticky-cache degraded Zoko-only states)
+    if (
+      allServers.length > 1 &&
+      allServers.some((s) => !this.isZokoServer(s.id) && !this.isItalianHardsubServer(s.id))
+    ) {
       streamCache.set(cacheKey, result);
     }
     return result;

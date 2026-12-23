@@ -23,6 +23,16 @@ const sanitizeUrl = (raw: string) => {
 const buildProxyUrl = (url: string, audio?: "jpn" | "eng", quality?: string) =>
   buildStreamProxyUrl(sanitizeUrl(url), { audio, quality });
 
+const fetchKaaJson = async (url: string, timeoutMs = 6000) => {
+  const proxied = buildStreamProxyUrl(url, { referer: "https://kaa.lt/" });
+  return fetch(proxied, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+};
+
 /**
  * Direct client-side KickAssAnime resolver.
  * kaa.lt has open `Access-Control-Allow-Origin: *` headers, so client browsers
@@ -89,11 +99,10 @@ export async function resolveKaaClient(
 
     if (!slug) return [];
 
-    // 2. Query kaa.lt for episode list (has Access-Control-Allow-Origin: *)
-    const epRes = await fetch(
-      `https://kaa.lt/api/show/${slug}/episodes?ep=${episodeNum}&lang=ja-JP`,
-      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
-    ).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    // 2. Query kaa.lt for episode list via proxy (kaa.lt no longer sends CORS headers directly)
+    const epRes = await fetchKaaJson(
+      `https://kaa.lt/api/show/${slug}/episodes?ep=${episodeNum}&lang=ja-JP`
+    );
 
     const epList: any[] = epRes?.result || [];
     const target = epList.find(
@@ -106,10 +115,7 @@ export async function resolveKaaClient(
     const epNumStr = target.episode_string || String(Math.floor(Number(target.episode_number)));
     const detailUrl = `https://kaa.lt/api/show/${slug}/episode/ep-${epNumStr}-${target.slug}`;
 
-    const detail = await fetch(detailUrl, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(6000),
-    }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const detail = await fetchKaaJson(detailUrl);
 
     const epServers: Array<{ name: string; src: string }> = detail?.servers || [];
     if (!epServers.length) return [];
@@ -172,10 +178,9 @@ export async function resolveKaaClient(
 
     // 3. Also check for English DUB servers (en-US locale)
     try {
-      const dubEpRes = await fetch(
-        `https://kaa.lt/api/show/${slug}/episodes?ep=${episodeNum}&lang=en-US`,
-        { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
-      ).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const dubEpRes = await fetchKaaJson(
+        `https://kaa.lt/api/show/${slug}/episodes?ep=${episodeNum}&lang=en-US`
+      );
 
       const dubEpList: any[] = dubEpRes?.result || [];
       const dubTarget = dubEpList.find(
@@ -185,10 +190,9 @@ export async function resolveKaaClient(
       );
       if (dubTarget) {
         const epNumStr = dubTarget.episode_string || String(Math.floor(Number(dubTarget.episode_number)));
-        const dubDetail = await fetch(
-          `https://kaa.lt/api/show/${slug}/episode/ep-${epNumStr}-${dubTarget.slug}`,
-          { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
-        ).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const dubDetail = await fetchKaaJson(
+          `https://kaa.lt/api/show/${slug}/episode/ep-${epNumStr}-${dubTarget.slug}`
+        );
 
         const dubServers: Array<{ name: string; src: string }> = dubDetail?.servers || [];
         for (let i = 0; i < dubServers.length; i++) {
