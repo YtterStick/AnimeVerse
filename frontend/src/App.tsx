@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { ScrollToTop } from "@/components/shared/ScrollToTop";
 import { AppUpdatePrompt } from "@/components/shared/AppUpdatePrompt";
@@ -28,6 +28,14 @@ const AdminPage = lazy(() => import("@/pages/AdminPage"));
 const AuthCallbackPage = lazy(() => import("@/pages/AuthCallbackPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
+// Dedicated 10-foot AniVerse TV Shell (Google TV / Android TV / Fire TV)
+const TvLayout = lazy(() => import("@/components/tv/TvLayout"));
+const TvHomePage = lazy(() => import("@/pages/tv/TvHomePage"));
+const TvAnimePage = lazy(() => import("@/pages/tv/TvAnimePage"));
+const TvSearchPage = lazy(() => import("@/pages/tv/TvSearchPage"));
+const TvCollectionPage = lazy(() => import("@/pages/tv/TvCollectionPage"));
+const TvWatchPage = lazy(() => import("@/pages/tv/TvWatchPage"));
+
 // Minimal loading fallback – matches the dark theme
 function PageLoader() {
   return (
@@ -38,17 +46,28 @@ function PageLoader() {
 }
 
 // Guarantees native Android always returns to normal portrait mode on any page outside /watch
+// (skipped on Android TV / Google TV and inside /tv routes).
 function NativeOrientationGuard() {
   const location = useLocation();
+  const navigate = useNavigate();
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
+    const bridge = (
+      window as Window & {
+        AniVerseNative?: { exitFullscreenPortrait?: () => void; isAndroidTv?: () => boolean };
+      }
+    ).AniVerseNative;
+    const isTv = Boolean(bridge?.isAndroidTv?.());
+
+    if (isTv && location.pathname === "/") {
+      navigate("/tv", { replace: true });
+      return;
+    }
+
+    if (!Capacitor.isNativePlatform() || isTv || location.pathname.startsWith("/tv")) return;
     if (!location.pathname.startsWith("/watch")) {
-      const bridge = (
-        window as Window & { AniVerseNative?: { exitFullscreenPortrait?: () => void } }
-      ).AniVerseNative;
       bridge?.exitFullscreenPortrait?.();
     }
-  }, [location.pathname]);
+  }, [location.pathname, navigate]);
   return null;
 }
 
@@ -59,6 +78,24 @@ export function App() {
       <NativeOrientationGuard />
       <AppUpdatePrompt />
       <Routes>
+        {/* Dedicated AniVerse 10-Foot TV Shell */}
+        <Route
+          path="/tv"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <TvLayout />
+            </Suspense>
+          }
+        >
+          <Route index element={<Suspense fallback={<PageLoader />}><TvHomePage /></Suspense>} />
+          <Route path="anime/:id" element={<Suspense fallback={<PageLoader />}><TvAnimePage /></Suspense>} />
+          <Route path="search" element={<Suspense fallback={<PageLoader />}><TvSearchPage /></Suspense>} />
+          <Route path="movies" element={<Suspense fallback={<PageLoader />}><TvCollectionPage mode="movies" /></Suspense>} />
+          <Route path="watchlist" element={<Suspense fallback={<PageLoader />}><TvCollectionPage mode="watchlist" /></Suspense>} />
+          <Route path="history" element={<Suspense fallback={<PageLoader />}><TvCollectionPage mode="history" /></Suspense>} />
+          <Route path="watch/:id/:episode" element={<Suspense fallback={<PageLoader />}><TvWatchPage /></Suspense>} />
+        </Route>
+
         {/* Dedicated AniVerse Manga / Manhwa Shell */}
         <Route path="/manga" element={<MangaLayout />}>
           <Route index element={<Suspense fallback={<PageLoader />}><MangaHomePage /></Suspense>} />

@@ -1,11 +1,14 @@
 package com.aniverse.app;
 
 import android.app.PictureInPictureParams;
+import android.app.UiModeManager;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -21,16 +24,38 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean isVideoPlaying = false;
     private boolean wasInPip = false;
 
+    private boolean isTvDevice() {
+        if (BuildConfig.IS_TV) return true;
+        PackageManager pm = getPackageManager();
+        if (pm != null && pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            return true;
+        }
+        UiModeManager uiModeManager = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        return uiModeManager != null
+            && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Always start in normal portrait mode; only fullscreen video enters landscape.
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        final boolean tvMode = isTvDevice();
+        if (tvMode) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            applyImmersiveSystemBars();
+        } else {
+            // Mobile always starts in normal portrait mode; only fullscreen video enters landscape.
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
 
         WebView webView = getBridge().getWebView();
         if (webView != null) {
             webView.addJavascriptInterface(new AniVerseNativeBridge(), "AniVerseNative");
+            if (tvMode) {
+                webView.setFocusable(true);
+                webView.setFocusableInTouchMode(true);
+                webView.requestFocus();
+            }
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -38,6 +63,32 @@ public class MainActivity extends BridgeActivity {
             public void handleOnBackPressed() {
                 WebView wv = getBridge().getWebView();
                 if (isPlayerLocked) {
+                    return;
+                }
+
+                if (tvMode) {
+                    if (wv != null) {
+                        wv.evaluateJavascript(
+                            "(function(){var ev=new CustomEvent('aniverse:tv-back',{detail:{handled:false}});window.dispatchEvent(ev);return ev.detail.handled?'1':'0';})()",
+                            result -> {
+                                if ("\"1\"".equals(result) || "1".equals(result)) {
+                                    return;
+                                }
+                                if (wv.canGoBack()) {
+                                    String url = wv.getUrl();
+                                    if (url != null && url.matches(".*/tv/?$")) {
+                                        finish();
+                                    } else {
+                                        wv.goBack();
+                                    }
+                                } else {
+                                    finish();
+                                }
+                            }
+                        );
+                        return;
+                    }
+                    finish();
                     return;
                 }
 
@@ -60,6 +111,50 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isTvDevice() && event.getAction() == KeyEvent.ACTION_DOWN) {
+            String mediaKey = null;
+            switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                    mediaKey = "play_pause";
+                    break;
+                case KeyEvent.KEYCODE_MEDIA_PLAY:
+                    mediaKey = "play";
+                    break;
+                case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                    mediaKey = "pause";
+                    break;
+                case KeyEvent.KEYCODE_MEDIA_REWIND:
+                    mediaKey = "rewind";
+                    break;
+                case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                    mediaKey = "fast_forward";
+                    break;
+                case KeyEvent.KEYCODE_MEDIA_NEXT:
+                    mediaKey = "next";
+                    break;
+                case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+                    mediaKey = "previous";
+                    break;
+                default:
+                    break;
+            }
+            if (mediaKey != null) {
+                WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                if (wv != null) {
+                    final String key = mediaKey;
+                    wv.post(() -> wv.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('aniverse:tv-media-key', { detail: { key: '" + key + "' } }));",
+                        null
+                    ));
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private PictureInPictureParams buildPipParams() {
@@ -103,7 +198,7 @@ public class MainActivity extends BridgeActivity {
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
         // On Android 8-11 (and as fallback on 12+), auto-enter mini-player when pressing Home while watching
-        if (isVideoPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isInPictureInPictureMode()) {
+        if (!isTvDevice() && isVideoPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isInPictureInPictureMode()) {
             enterPipInternal();
         }
     }
@@ -151,8 +246,13 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (!isInPictureInPictureMode && !isFullscreenActive) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-            restoreNormalSystemBars();
+            if (isTvDevice()) {
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                applyImmersiveSystemBars();
+            } else {
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                restoreNormalSystemBars();
+            }
         }
     }
 
@@ -164,7 +264,10 @@ public class MainActivity extends BridgeActivity {
             return;
         }
 
-        if (isFullscreenActive) {
+        if (isTvDevice()) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            applyImmersiveSystemBars();
+        } else if (isFullscreenActive) {
             applyImmersiveSystemBars();
         } else {
             // Guarantee portrait + normal system bars when returning from device Home/background
@@ -205,11 +308,21 @@ public class MainActivity extends BridgeActivity {
     private void exitFullscreenInternal() {
         isFullscreenActive = false;
         isPlayerLocked = false;
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        restoreNormalSystemBars();
+        if (isTvDevice()) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            applyImmersiveSystemBars();
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            restoreNormalSystemBars();
+        }
     }
 
     public class AniVerseNativeBridge {
+        @JavascriptInterface
+        public boolean isAndroidTv() {
+            return isTvDevice();
+        }
+
         @JavascriptInterface
         public void enterFullscreenLandscape() {
             runOnUiThread(MainActivity.this::enterFullscreenInternal);

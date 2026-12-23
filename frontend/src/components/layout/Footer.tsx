@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Download, Smartphone } from "lucide-react";
+import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Download, Smartphone, Tv } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
 import { DonationModal } from "@/components/shared/DonationModal";
 import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
 import { IpaDownloadModal } from "@/components/shared/IpaDownloadModal";
+import { TvApkDownloadModal } from "@/components/shared/TvApkDownloadModal";
 
 export function Footer() {
   const [isDonationOpen, setIsDonationOpen] = useState(false);
   const [isApkModalOpen, setIsApkModalOpen] = useState(false);
   const [isIpaModalOpen, setIsIpaModalOpen] = useState(false);
+  const [isTvApkModalOpen, setIsTvApkModalOpen] = useState(false);
 
   return (
     <>
@@ -44,6 +46,15 @@ export function Footer() {
                     <Smartphone className="w-3.5 h-3.5 text-primary" />
                     <span>iOS App (IPA)</span>
                   </button>
+                  <a
+                    href="/downloads/AniVerse-TV.apk"
+                    download="AniVerse-TV.apk"
+                    onClick={() => setIsTvApkModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors"
+                  >
+                    <Tv className="w-3.5 h-3.5 text-primary" />
+                    <span>Android / Google TV (APK)</span>
+                  </a>
                 </div>
               )}
             </div>
@@ -176,6 +187,9 @@ export function Footer() {
 
       {/* iOS IPA / PWA Install Guide Modal */}
       <IpaDownloadModal isOpen={isIpaModalOpen} onClose={() => setIsIpaModalOpen(false)} />
+
+      {/* Android TV / Google TV APK Install Guide Modal */}
+      <TvApkDownloadModal isOpen={isTvApkModalOpen} onClose={() => setIsTvApkModalOpen(false)} />
     </>
   );
 }

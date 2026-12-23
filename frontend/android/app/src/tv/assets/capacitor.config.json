@@ -1,0 +1,21 @@
+{
+	"appId": "com.aniverse.tv",
+	"appName": "AniVerse TV",
+	"webDir": "dist",
+	"backgroundColor": "#0a0a0d",
+	"server": {
+		"url": "https://anime-verse-ytter.pages.dev/tv",
+		"cleartext": false,
+		"androidScheme": "https",
+		"allowNavigation": [
+			"anime-verse-ytter.pages.dev",
+			"*.pages.dev",
+			"animeverse-z6p4.onrender.com",
+			"aniverse-stream.andreidilag12.workers.dev"
+		]
+	},
+	"android": {
+		"allowMixedContent": true,
+		"backgroundColor": "#0a0a0d"
+	}
+}

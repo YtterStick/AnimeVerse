@@ -67,6 +67,10 @@ const PAUSE_OVERLAY_IDLE_MS = 10_000;
 
 function getDefaultSubtitleSize(): number {
   if (typeof window === "undefined") return 125;
+  const bridge = (window as Window & { AniVerseNative?: { isAndroidTv?: () => boolean } }).AniVerseNative;
+  if (window.location.pathname.startsWith("/tv") || bridge?.isAndroidTv?.()) {
+    return 135;
+  }
   if (Capacitor.isNativePlatform()) return 100;
   const isDesktop =
     typeof window.matchMedia === "function"

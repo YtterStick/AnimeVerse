@@ -2095,5 +2095,59 @@ html.aniverse-pip [data-aniverse-player="true"] video {
   object-fit: cover !important;
 }
 
+/* ============================================
+   AniVerse 10-Foot TV UI (Google TV / Android TV)
+   ============================================ */
+
+html.tv-shell-active,
+html.tv-shell-active body {
+  background: #09090d !important;
+  overflow-x: hidden !important;
+}
+
+.tv-shell {
+  background: #09090d;
+  color: #f8fafc;
+  overflow-x: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tv-row-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.tv-row-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tv-focusable {
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 150ms ease;
+}
+
+.tv-focusable:focus,
+.tv-focusable:focus-visible {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(235, 52, 68, 0.55), 0 18px 40px rgba(0, 0, 0, 0.75);
+  transform: scale(1.06);
+  z-index: 20;
+}
+
+.tv-focusable-btn {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.tv-focusable-btn:focus,
+.tv-focusable-btn:focus-visible {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(235, 52, 68, 0.55);
+  transform: scale(1.04);
+  z-index: 20;
+}
+
+
 
 
