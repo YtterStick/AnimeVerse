@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { ScrollToTop } from "@/components/shared/ScrollToTop";
+import { AppUpdatePrompt } from "@/components/shared/AppUpdatePrompt";
 import { Layout } from "@/components/layout/Layout";
 import { MangaLayout } from "@/components/layout/MangaLayout";
 import { HomePage } from "@/pages/HomePage";
@@ -56,6 +57,7 @@ export function App() {
     <BrowserRouter useTransitions={false}>
       <ScrollToTop />
       <NativeOrientationGuard />
+      <AppUpdatePrompt />
       <Routes>
         {/* Dedicated AniVerse Manga / Manhwa Shell */}
         <Route path="/manga" element={<MangaLayout />}>

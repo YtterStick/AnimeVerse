@@ -1,0 +1,27 @@
+{
+  "android": {
+    "latestVersion": "1.23",
+    "latestBuild": 24,
+    "minVersion": "1.0",
+    "forceUpdate": false,
+    "downloadUrl": "https://github.com/YtterStick/AnimeVerse/releases/latest",
+    "notes": [
+      "Added Zenith HD (1080p HLS + soft English subtitles + hover preview thumbnails)",
+      "Redesigned video player with Netflix-style controls and in-player Episodes drawer",
+      "Added Settings → Quality submenu and automatic live app updates"
+    ]
+  },
+  "ios": {
+    "latestVersion": "1.23",
+    "latestBuild": 24,
+    "minVersion": "1.0",
+    "forceUpdate": false,
+    "downloadUrl": "https://github.com/YtterStick/AnimeVerse/releases/latest",
+    "notes": [
+      "Added Zenith HD (1080p HLS + soft English subtitles + hover preview thumbnails)",
+      "Redesigned video player with Netflix-style controls and in-player Episodes drawer",
+      "Added Settings → Quality submenu and automatic live app updates"
+    ]
+  },
+  "webBuild": "2026.12.23-1"
+}
