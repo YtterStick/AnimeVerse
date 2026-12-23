@@ -10,7 +10,7 @@ import {
   type MangaReadHistoryEntry,
   type SavedMangaEntry,
 } from "@/lib/mangaStorage";
-import { getMangaDisplayLabel } from "@/lib/mangaApi";
+import { MangaFormatBadge } from "@/components/manga/MangaFormatBadge";
 
 export function MangaLibraryPage() {
   const [tab, setTab] = useState<"saved" | "history">("saved");
@@ -95,9 +95,7 @@ export function MangaLibraryPage() {
                       loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/75 border border-white/10 text-[10px] font-semibold text-white/90 uppercase">
-                      {getMangaDisplayLabel(item)}
-                    </span>
+                    <MangaFormatBadge item={item} variant="overlay" size="xs" className="absolute top-2 left-2" />
                   </div>
                   <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
                     <h3 className="text-sm font-semibold text-white line-clamp-2 group-hover:text-primary">
@@ -148,7 +146,16 @@ export function MangaLibraryPage() {
                   <p className="text-sm font-semibold text-white truncate group-hover:text-primary">
                     {h.title}
                   </p>
-                  <p className="text-xs font-medium text-primary">{h.chapterLabel}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-medium text-primary truncate">{h.chapterLabel}</p>
+                    {h.format && (
+                      <MangaFormatBadge
+                        item={{ format: h.format, countryOfOrigin: h.countryOfOrigin ?? null }}
+                        variant="inline"
+                        size="xs"
+                      />
+                    )}
+                  </div>
                 </div>
               </Link>
               <button

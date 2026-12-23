@@ -53,6 +53,8 @@ export interface MangaSourceBundle {
   id: MangaSourceId;
   name: string;
   chapters: MangaChapter[];
+  contentType?: "novel" | "comic";
+  matchedTitle?: string;
 }
 
 export function inferMangaSourceFromChapterId(chapterId: string): {
@@ -382,6 +384,7 @@ export const mangaApi = {
     title: string;
     titleEnglish?: string | null;
     synonyms?: string[];
+    format?: string;
   }): Promise<{
     mangadexId: string | null;
     chapters: MangaChapter[];
@@ -393,6 +396,7 @@ export const mangaApi = {
       anilistId: String(manga.id),
     });
     if (manga.idMal) params.set("malId", String(manga.idMal));
+    if (manga.format) params.set("format", manga.format);
     if (manga.synonyms && manga.synonyms.length > 0) {
       params.set("alt", manga.synonyms.slice(0, 4).join("|"));
     }

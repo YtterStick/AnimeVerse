@@ -383,6 +383,8 @@ export function MangaReaderPage() {
       mangaId: manga.id,
       title: manga.title,
       cover: manga.coverMedium || manga.coverLarge,
+      format: manga.format,
+      countryOfOrigin: manga.countryOfOrigin,
       chapterId,
       chapterNumber: currentChapter?.chapter || null,
       chapterLabel: currentChapter?.chapter ? `Chapter ${currentChapter.chapter}` : "Reading",
@@ -1006,10 +1008,19 @@ export function MangaReaderPage() {
                 <div className="grid grid-cols-2 gap-2">
                   {sources.map((src) => {
                     const isCurrent = activeServerInfo.id === src.id;
+                    const isNovelSource = src.contentType === "novel";
+                    const srcTag = isNovelSource
+                      ? "Novel"
+                      : manga?.countryOfOrigin === "KR"
+                        ? "Manhwa"
+                        : manga?.countryOfOrigin === "CN" || manga?.countryOfOrigin === "TW"
+                          ? "Manhua"
+                          : "Manga";
                     return (
                       <button
                         key={src.id}
                         type="button"
+                        title={src.matchedTitle ? `${src.name} — ${src.matchedTitle}` : src.name}
                         onClick={() => handleSwitchServer(src.id)}
                         className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                           isCurrent
@@ -1017,7 +1028,18 @@ export function MangaReaderPage() {
                             : "bg-white/[0.04] border-white/10 text-neutral-300 hover:bg-white/[0.08] hover:text-white"
                         }`}
                       >
-                        <span className="truncate">{src.name}</span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="truncate">{src.name}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded border text-[9px] font-bold uppercase tracking-wider leading-none shrink-0 ${
+                              isNovelSource
+                                ? "bg-amber-500/20 text-amber-300 border-amber-400/35"
+                                : "bg-white/10 text-neutral-200 border-white/15"
+                            }`}
+                          >
+                            {srcTag}
+                          </span>
+                        </div>
                         <span className="text-[10px] text-neutral-400 tabular-nums shrink-0">
                           {src.chapters.length} ch
                         </span>

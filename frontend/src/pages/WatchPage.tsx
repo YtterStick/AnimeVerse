@@ -38,6 +38,12 @@ export function WatchPage() {
   const [selectedServer, setSelectedServer] = useState(0);
   const [streamLoading, setStreamLoading] = useState(true);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const multiStreamRef = useRef<MultiStreamResult | null>(null);
+  multiStreamRef.current = multiStream;
+  const selectedServerRef = useRef(0);
+  selectedServerRef.current = selectedServer;
+  const streamErrorRef = useRef<string | null>(null);
+  streamErrorRef.current = streamError;
   const [, setFailedServerIndices] = useState<Set<number>>(new Set());
   const [serverToast, setServerToast] = useState<string | null>(null);
   const [isReportOpen, setIsReportOpen] = useState(false);
@@ -325,25 +331,54 @@ export function WatchPage() {
     streamApi
       .getStreamUrl(animeId, episodeNum, false, (lateServers) => {
         if (cancelled || lateServers.length === 0) return;
-        setMultiStream((prev) => {
-          if (!prev) return prev;
-          const existingKeys = new Set(
-            prev.servers.map(
-              (s) => `${s.name.replace(/\s*\(.*?\)/g, "").trim().toLowerCase()}-${s.category}`
-            )
-          );
-          const freshAdditions = lateServers.filter((s) => {
-            const k = `${s.name.replace(/\s*\(.*?\)/g, "").trim().toLowerCase()}-${s.category}`;
-            if (existingKeys.has(k)) return false;
-            existingKeys.add(k);
-            return true;
-          });
-          if (freshAdditions.length === 0) return prev;
-          return {
-            ...prev,
-            servers: [...prev.servers, ...freshAdditions],
-          };
+        const current = multiStreamRef.current;
+        if (!current) return;
+
+        const existingKeys = new Set(
+          current.servers.map(
+            (s) => `${s.name.replace(/\s*\(.*?\)/g, "").trim().toLowerCase()}-${s.category}`
+          )
+        );
+        const freshAdditions = lateServers.filter((s) => {
+          const k = `${s.name.replace(/\s*\(.*?\)/g, "").trim().toLowerCase()}-${s.category}`;
+          if (existingKeys.has(k)) return false;
+          existingKeys.add(k);
+          return true;
         });
+        if (freshAdditions.length === 0) return;
+
+        const combined = [...current.servers, ...freshAdditions];
+        const nextMulti: MultiStreamResult = { ...current, servers: combined };
+        multiStreamRef.current = nextMulti;
+        setMultiStream(nextMulti);
+
+        const activeIdx = selectedServerRef.current;
+        const shouldRecover =
+          Boolean(streamErrorRef.current) || failedServerIndicesRef.current.has(activeIdx);
+        if (shouldRecover) {
+          const targetCat = preferredCategoryRef.current || "SUB";
+          const relIdx = freshAdditions.findIndex(
+            (s) =>
+              (s.category || "SUB") === targetCat &&
+              !s.id.startsWith("zoko-") &&
+              !s.id.startsWith("animeunity-") &&
+              !s.id.startsWith("stellar-")
+          );
+          const fallbackRelIdx =
+            relIdx !== -1
+              ? relIdx
+              : freshAdditions.findIndex(
+                  (s) =>
+                    !s.id.startsWith("zoko-") &&
+                    !s.id.startsWith("animeunity-") &&
+                    !s.id.startsWith("stellar-")
+                );
+          if (fallbackRelIdx !== -1) {
+            setStreamError(null);
+            setSelectedServer(current.servers.length + fallbackRelIdx);
+            setServerToast("Switched to a working backup server.");
+          }
+        }
       })
       .then((res) => {
         if (!cancelled) {
@@ -359,14 +394,25 @@ export function WatchPage() {
               savedServerName = null;
             }
             if (savedServerName) {
+              const hasReliableAlternative = res.servers.some(
+                (s) =>
+                  (s.category || "SUB") === targetCat &&
+                  !s.id.startsWith("zoko-") &&
+                  !s.id.startsWith("animeunity-") &&
+                  !s.id.startsWith("stellar-")
+              );
               const savedIdx = res.servers.findIndex(
                 (s, idx) =>
                   (s.category || "SUB") === targetCat &&
                   getCleanServerName(s.name, idx).toLowerCase() === savedServerName!.toLowerCase()
               );
-              if (savedIdx !== -1) {
+              const savedServer = savedIdx !== -1 ? res.servers[savedIdx] : null;
+              const allowSaved =
+                savedIdx !== -1 &&
+                (!savedServer?.id.startsWith("zoko-") || !hasReliableAlternative);
+              if (allowSaved) {
                 targetIdx = savedIdx;
-              } else if (preferredCategoryRef.current) {
+              } else if (preferredCategoryRef.current && !savedServer?.id.startsWith("zoko-")) {
                 const catIdx = res.servers.findIndex(
                   (s) => (s.category || "SUB") === preferredCategoryRef.current
                 );

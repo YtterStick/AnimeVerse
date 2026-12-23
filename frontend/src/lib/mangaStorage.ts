@@ -14,6 +14,8 @@ export interface MangaReadHistoryEntry {
   mangaId: number;
   title: string;
   cover: string;
+  format?: string;
+  countryOfOrigin?: string | null;
   chapterId: string;
   chapterLabel: string;
   chapterNumber?: string | null;

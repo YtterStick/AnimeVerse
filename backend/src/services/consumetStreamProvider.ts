@@ -1296,8 +1296,32 @@ export class ConsumetStreamProvider implements StreamProvider {
     return serverId.startsWith("animeunity-") || serverId.startsWith("stellar-");
   }
 
+  private isZokoServer(serverId: string): boolean {
+    return serverId.startsWith("zoko-");
+  }
+
   private pickDefaultServerIndex(servers: StreamServer[]): number {
-    // 1. Prefer a non-Italian SUB server with soft English subtitles
+    // 1. Prefer a reliable non-Italian, non-Zoko SUB server with soft English subtitles (e.g. KAA)
+    const reliableEngSub = servers.findIndex(
+      (s) =>
+        s.category === "SUB" &&
+        !this.isItalianHardsubServer(s.id) &&
+        !this.isZokoServer(s.id) &&
+        s.subtitles &&
+        s.subtitles.some((sub) => sub.lang === "en")
+    );
+    if (reliableEngSub !== -1) return reliableEngSub;
+
+    // 2. Otherwise prefer non-Italian, non-Zoko SUB (e.g. AnimeHeaven 1080p via Cloudflare Worker)
+    const reliableSub = servers.findIndex(
+      (s) =>
+        s.category === "SUB" &&
+        !this.isItalianHardsubServer(s.id) &&
+        !this.isZokoServer(s.id)
+    );
+    if (reliableSub !== -1) return reliableSub;
+
+    // 3. Fallback to non-Italian SUB with soft English subtitles (e.g. Zoko)
     const cleanEngSub = servers.findIndex(
       (s) =>
         s.category === "SUB" &&
@@ -1307,13 +1331,13 @@ export class ConsumetStreamProvider implements StreamProvider {
     );
     if (cleanEngSub !== -1) return cleanEngSub;
 
-    // 2. Otherwise any non-Italian SUB server (e.g. AnimeHeaven English Hard-Sub)
+    // 4. Otherwise any non-Italian SUB server
     const cleanSub = servers.findIndex(
       (s) => s.category === "SUB" && !this.isItalianHardsubServer(s.id)
     );
     if (cleanSub !== -1) return cleanSub;
 
-    // 3. Fallback to any SUB server
+    // 5. Fallback to any SUB server
     const anySub = servers.findIndex((s) => s.category === "SUB");
     if (anySub !== -1) return anySub;
 
@@ -1351,12 +1375,18 @@ export class ConsumetStreamProvider implements StreamProvider {
       this.withProviderTimeout("AnimeUnity", this.fetchAnimeUnityServers(meta, episode)),
     ]);
 
-    const subServers = [
+    const zokoSkips = (zokoServers || []).find((s) => s.skips && s.skips.length > 0)?.skips;
+    const rawSubServers = [
       ...(kaaServers || []).filter((s) => s.category === "SUB"),
       ...(ahServers || []).filter((s) => s.category === "SUB"),
       ...(zokoServers || []).filter((s) => s.category === "SUB"),
       ...(auServers || []).filter((s) => s.category === "SUB"),
     ];
+    const subServers = zokoSkips
+      ? rawSubServers.map((s) =>
+          s.skips && s.skips.length > 0 ? s : { ...s, skips: zokoSkips }
+        )
+      : rawSubServers;
     const dubServers = [
       ...(kaaServers || []).filter((s) => s.category === "DUB"),
       ...(zokoServers || []).filter((s) => s.category === "DUB"),

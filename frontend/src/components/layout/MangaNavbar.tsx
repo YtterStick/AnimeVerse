@@ -14,7 +14,8 @@ import {
   Menu,
 } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
-import { getMangaDisplayLabel, mangaApi, type MangaItem } from "@/lib/mangaApi";
+import { mangaApi, type MangaItem } from "@/lib/mangaApi";
+import { MangaFormatBadge } from "@/components/manga/MangaFormatBadge";
 import { getMangaLibrary, subscribeMangaStorage } from "@/lib/mangaStorage";
 
 export function MangaNavbar() {
@@ -229,7 +230,7 @@ export function MangaNavbar() {
                             {item.title}
                           </p>
                           <div className="flex items-center gap-2 mt-0.5 text-[10px] text-neutral-400">
-                            <span>{getMangaDisplayLabel(item)}</span>
+                            <MangaFormatBadge item={item} variant="inline" size="xs" />
                             {item.year && <span>· {item.year}</span>}
                             {item.score && (
                               <span className="inline-flex items-center gap-0.5 text-amber-400 font-medium">

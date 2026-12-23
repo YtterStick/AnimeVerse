@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Star, BookOpen } from "lucide-react";
 import { getMangaDisplayLabel, type MangaItem } from "@/lib/mangaApi";
+import { MangaFormatBadge } from "./MangaFormatBadge";
 
 interface MangaCardProps {
   manga: MangaItem;
@@ -37,9 +38,7 @@ export function MangaCard({ manga }: MangaCardProps) {
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/55 to-transparent" />
 
-        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/75 border border-white/10 text-[10px] font-semibold tracking-wide text-white/90 uppercase">
-          {formatLabel}
-        </span>
+        <MangaFormatBadge item={manga} variant="overlay" size="xs" className="absolute top-2 left-2" />
 
         <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
           <div className="w-11 h-11 rounded-full bg-primary flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-200">

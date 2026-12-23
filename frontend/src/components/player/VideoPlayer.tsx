@@ -983,6 +983,18 @@ export function VideoPlayer({
     };
   }, [subtitles, skips, duration, episodeNumber]);
 
+  // Keep activeSkip synced immediately whenever refinedSkips updates (even while paused inside the OP/ED)
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !activeSrc || isLoadingStream) {
+      setActiveSkip(null);
+      return;
+    }
+    const t = Number(player.currentTime) || 0;
+    const current = refinedSkips.find((s) => t >= s.start && t < s.end - 0.5) || null;
+    setActiveSkip(current);
+  }, [refinedSkips, activeSrc, isLoadingStream]);
+
   // Locate the Vidstack seekbar element in the player DOM to mount yellow skip lines
   useEffect(() => {
     const locateSlider = () => {
@@ -1586,7 +1598,11 @@ export function VideoPlayer({
 
         {/* Skip Intro / Outro button (rendered inside <MediaPlayer> so it shows in fullscreen) */}
         {activeSrc && !isLoadingStream && activeSkip && (
-          <div className="absolute bottom-20 right-4 z-40 flex items-center gap-2">
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="absolute bottom-20 right-4 z-40 flex items-center gap-2"
+          >
             <button
               type="button"
               onClick={() => seekPast(activeSkip)}

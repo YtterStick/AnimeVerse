@@ -60,6 +60,24 @@ interface MangaSourceBundle {
   id: MangaSourceId;
   name: string;
   chapters: NormalizedChapter[];
+  contentType?: "novel" | "comic";
+  matchedTitle?: string;
+}
+
+interface ProviderResult {
+  chapters: NormalizedChapter[];
+  matchedTitle?: string;
+  contentType: "novel" | "comic";
+}
+
+function detectMatchedContentType(matchedSlugOrTitle: string, html?: string): "novel" | "comic" {
+  if (/\b(light[\s-]?novel|web[\s-]?novel|novel)\b/i.test(matchedSlugOrTitle)) {
+    return "novel";
+  }
+  if (html && /<div[^>]*>\s*Type\s*<\/div>\s*<div[^>]*>\s*novel\s*<\/div>/i.test(html)) {
+    return "novel";
+  }
+  return "comic";
 }
 
 const chapterListCache = new Map<string, CacheEntry<any>>();
@@ -169,11 +187,12 @@ function decodeProviderPath(encoded: string): string {
 
 // ─── 1. WeebCentral Provider (official & Manhwa/Manga chapters from Ch. 1) ───
 
-async function fetchWeebCentralChapters(titles: string[]): Promise<NormalizedChapter[]> {
+async function fetchWeebCentralChapters(titles: string[]): Promise<ProviderResult> {
   const uniqueTitles = buildSearchVariants(titles);
-  if (uniqueTitles.length === 0) return [];
+  if (uniqueTitles.length === 0) return { chapters: [], contentType: "comic" };
 
   let matchedSeriesId: string | null = null;
+  let matchedSlugTitle: string | null = null;
 
   for (const title of uniqueTitles.slice(0, 4)) {
     try {
@@ -195,6 +214,7 @@ async function fetchWeebCentralChapters(titles: string[]): Promise<NormalizedCha
       if (matches.length === 0) continue;
 
       let bestId: string | null = null;
+      let bestSlug: string | null = null;
       let bestScore = 0;
 
       for (const m of matches) {
@@ -204,11 +224,13 @@ async function fetchWeebCentralChapters(titles: string[]): Promise<NormalizedCha
         if (score > bestScore) {
           bestScore = score;
           bestId = seriesId;
+          bestSlug = slugTitle;
         }
       }
 
       if (bestId && bestScore >= 45) {
         matchedSeriesId = bestId;
+        matchedSlugTitle = bestSlug;
         break;
       }
     } catch {
@@ -216,7 +238,7 @@ async function fetchWeebCentralChapters(titles: string[]): Promise<NormalizedCha
     }
   }
 
-  if (!matchedSeriesId) return [];
+  if (!matchedSeriesId) return { chapters: [], contentType: "comic" };
 
   try {
     const listUrl = `${WEEBCENTRAL_BASE}/series/${matchedSeriesId}/full-chapter-list`;
@@ -227,7 +249,7 @@ async function fetchWeebCentralChapters(titles: string[]): Promise<NormalizedCha
       },
       signal: AbortSignal.timeout(8500),
     });
-    if (!listRes.ok) return [];
+    if (!listRes.ok) return { chapters: [], contentType: "comic" };
     const html = await listRes.text();
 
     const regex =
@@ -257,9 +279,13 @@ async function fetchWeebCentralChapters(titles: string[]): Promise<NormalizedCha
       });
     }
 
-    return sortChaptersAsc(chapters);
+    return {
+      chapters: sortChaptersAsc(chapters),
+      matchedTitle: matchedSlugTitle || undefined,
+      contentType: detectMatchedContentType(matchedSlugTitle || ""),
+    };
   } catch {
-    return [];
+    return { chapters: [], contentType: "comic" };
   }
 }
 
@@ -292,11 +318,12 @@ async function fetchWeebCentralPages(rawChapterId: string): Promise<string[]> {
 
 // ─── 2. MangaPill Provider (Fast CDN, broad Manga & Manhwa library) ──────────
 
-async function fetchMangaPillChapters(titles: string[]): Promise<NormalizedChapter[]> {
+async function fetchMangaPillChapters(titles: string[]): Promise<ProviderResult> {
   const uniqueTitles = buildSearchVariants(titles);
-  if (uniqueTitles.length === 0) return [];
+  if (uniqueTitles.length === 0) return { chapters: [], contentType: "comic" };
 
   let matchedPath: string | null = null;
+  let matchedSlugTitle: string | null = null;
 
   for (const title of uniqueTitles.slice(0, 4)) {
     try {
@@ -312,6 +339,7 @@ async function fetchMangaPillChapters(titles: string[]): Promise<NormalizedChapt
       if (matches.length === 0) continue;
 
       let bestPath: string | null = null;
+      let bestSlug: string | null = null;
       let bestScore = 0;
 
       for (const m of matches) {
@@ -321,11 +349,13 @@ async function fetchMangaPillChapters(titles: string[]): Promise<NormalizedChapt
         if (score > bestScore) {
           bestScore = score;
           bestPath = path;
+          bestSlug = slugTitle;
         }
       }
 
       if (bestPath && bestScore >= 45) {
         matchedPath = bestPath;
+        matchedSlugTitle = bestSlug;
         break;
       }
     } catch {
@@ -333,14 +363,14 @@ async function fetchMangaPillChapters(titles: string[]): Promise<NormalizedChapt
     }
   }
 
-  if (!matchedPath) return [];
+  if (!matchedPath) return { chapters: [], contentType: "comic" };
 
   try {
     const res = await fetch(`${MANGAPILL_BASE}${matchedPath}`, {
       headers: MANGAPILL_HEADERS,
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return { chapters: [], contentType: "comic" };
     const html = await res.text();
 
     const regex = /href="(\/chapters\/[^"?#]+)"[^>]*>([^<]+)</gi;
@@ -368,9 +398,13 @@ async function fetchMangaPillChapters(titles: string[]): Promise<NormalizedChapt
       });
     }
 
-    return sortChaptersAsc(chapters);
+    return {
+      chapters: sortChaptersAsc(chapters),
+      matchedTitle: matchedSlugTitle || undefined,
+      contentType: detectMatchedContentType(matchedSlugTitle || "", html),
+    };
   } catch {
-    return [];
+    return { chapters: [], contentType: "comic" };
   }
 }
 
@@ -395,11 +429,12 @@ async function fetchMangaPillPages(encodedPath: string): Promise<string[]> {
 
 // ─── 3. MangaKatana Provider (Huge Manhwa / Manhua / Manga catalog) ──────────
 
-async function fetchMangaKatanaChapters(titles: string[]): Promise<NormalizedChapter[]> {
+async function fetchMangaKatanaChapters(titles: string[]): Promise<ProviderResult> {
   const uniqueTitles = buildSearchVariants(titles);
-  if (uniqueTitles.length === 0) return [];
+  if (uniqueTitles.length === 0) return { chapters: [], contentType: "comic" };
 
   let matchedSeriesUrl: string | null = null;
+  let matchedSlugTitle: string | null = null;
 
   for (const title of uniqueTitles.slice(0, 4)) {
     try {
@@ -415,6 +450,8 @@ async function fetchMangaKatanaChapters(titles: string[]): Promise<NormalizedCha
       // MangaKatana auto-redirects to the series page when there's a single exact hit
       if (/\/manga\/[^/]+$/i.test(res.url)) {
         matchedSeriesUrl = res.url.replace(/\/+$/, "");
+        const slugPart = matchedSeriesUrl.split("/manga/")[1] || "";
+        matchedSlugTitle = decodeURIComponent(slugPart).replace(/\.\d+$/, "").replace(/-/g, " ");
         break;
       }
 
@@ -425,6 +462,7 @@ async function fetchMangaKatanaChapters(titles: string[]): Promise<NormalizedCha
       if (matches.length === 0) continue;
 
       let bestUrl: string | null = null;
+      let bestSlug: string | null = null;
       let bestScore = 0;
 
       for (const m of matches) {
@@ -434,11 +472,13 @@ async function fetchMangaKatanaChapters(titles: string[]): Promise<NormalizedCha
         if (score > bestScore) {
           bestScore = score;
           bestUrl = seriesUrl;
+          bestSlug = rawSlug;
         }
       }
 
       if (bestUrl && bestScore >= 45) {
         matchedSeriesUrl = bestUrl.replace(/\/+$/, "");
+        matchedSlugTitle = bestSlug;
         break;
       }
     } catch {
@@ -446,14 +486,14 @@ async function fetchMangaKatanaChapters(titles: string[]): Promise<NormalizedCha
     }
   }
 
-  if (!matchedSeriesUrl) return [];
+  if (!matchedSeriesUrl) return { chapters: [], contentType: "comic" };
 
   try {
     const res = await fetch(matchedSeriesUrl, {
       headers: MANGAKATANA_HEADERS,
       signal: AbortSignal.timeout(8500),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return { chapters: [], contentType: "comic" };
     const html = await res.text();
 
     const escapedPrefix = matchedSeriesUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -491,9 +531,13 @@ async function fetchMangaKatanaChapters(titles: string[]): Promise<NormalizedCha
       });
     }
 
-    return sortChaptersAsc(chapters);
+    return {
+      chapters: sortChaptersAsc(chapters),
+      matchedTitle: matchedSlugTitle || undefined,
+      contentType: detectMatchedContentType(matchedSlugTitle || ""),
+    };
   } catch {
-    return [];
+    return { chapters: [], contentType: "comic" };
   }
 }
 
@@ -698,10 +742,16 @@ async function fetchMangaDexChapters(
 
 // ─── Multi-Server Merge (Auto / Best Channel) ────────────────────────────────
 
-function mergeAllSources(sources: MangaSourceBundle[]): NormalizedChapter[] {
+function mergeAllSources(sources: MangaSourceBundle[], preferNovel = false): NormalizedChapter[] {
   const nonEmpty = sources.filter((s) => s.chapters.length > 0);
   if (nonEmpty.length === 0) return [];
-  if (nonEmpty.length === 1) return nonEmpty[0].chapters;
+
+  const filtered = preferNovel
+    ? nonEmpty.filter((s) => s.contentType === "novel")
+    : nonEmpty.filter((s) => s.contentType !== "novel");
+  const pool = filtered.length > 0 ? filtered : nonEmpty;
+
+  if (pool.length === 1) return pool[0].chapters;
 
   // Prefer English sources first, then fall back to MangaDex (All Languages) for any missing chapters
   const priorityBonus: Record<MangaSourceId, number> = {
@@ -712,7 +762,7 @@ function mergeAllSources(sources: MangaSourceBundle[]): NormalizedChapter[] {
     "mangadex-all": 0,
   };
 
-  const ranked = [...nonEmpty].sort((a, b) => {
+  const ranked = [...pool].sort((a, b) => {
     const aHasCh1 = a.chapters.some((c) => extractChapterNum(c.chapter) <= 1) ? 400 : 0;
     const bHasCh1 = b.chapters.some((c) => extractChapterNum(c.chapter) <= 1) ? 400 : 0;
     const scoreA = priorityBonus[a.id] + aHasCh1 + Math.min(a.chapters.length, 500);
@@ -734,7 +784,7 @@ function mergeAllSources(sources: MangaSourceBundle[]): NormalizedChapter[] {
   return sortChaptersAsc(Array.from(byNum.values()));
 }
 
-// GET /api/manga/chapters?title=...&romaji=...&alt=...&malId=...&anilistId=...
+// GET /api/manga/chapters?title=...&romaji=...&alt=...&malId=...&anilistId=...&format=...
 router.get("/chapters", async (req: Request, res: Response) => {
   try {
     const title = String(req.query.title || "").trim();
@@ -748,18 +798,21 @@ router.get("/chapters", async (req: Request, res: Response) => {
       : [];
     const malId = req.query.malId ? parseInt(String(req.query.malId), 10) : undefined;
     const anilistId = req.query.anilistId ? parseInt(String(req.query.anilistId), 10) : undefined;
+    const requestedFormat = String(req.query.format || "").trim().toUpperCase();
+    const preferNovel = requestedFormat === "NOVEL";
 
-    const cacheKey = `v3:${anilistId || ""}:${malId || ""}:${title}:${romaji}:${altTitles.slice(0, 2).join(",")}`;
+    const cacheKey = `v4:${requestedFormat}:${anilistId || ""}:${malId || ""}:${title}:${romaji}:${altTitles.slice(0, 2).join(",")}`;
     const cached = getCached(chapterListCache, cacheKey);
     if (cached) {
       return res.json(cached);
     }
 
     const titles = [title, romaji, ...altTitles];
-    const [wcChapters, mpChapters, mkChapters, mdRes] = await Promise.all([
-      fetchWeebCentralChapters(titles).catch(() => [] as NormalizedChapter[]),
-      fetchMangaPillChapters(titles).catch(() => [] as NormalizedChapter[]),
-      fetchMangaKatanaChapters(titles).catch(() => [] as NormalizedChapter[]),
+    const emptyProvider: ProviderResult = { chapters: [], contentType: "comic" };
+    const [wcRes, mpRes, mkRes, mdRes] = await Promise.all([
+      fetchWeebCentralChapters(titles).catch(() => emptyProvider),
+      fetchMangaPillChapters(titles).catch(() => emptyProvider),
+      fetchMangaKatanaChapters(titles).catch(() => emptyProvider),
       fetchMangaDexChapters(titles, malId, anilistId).catch(() => ({
         mangadexId: null,
         enChapters: [] as NormalizedChapter[],
@@ -768,10 +821,33 @@ router.get("/chapters", async (req: Request, res: Response) => {
     ]);
 
     const allSources: MangaSourceBundle[] = [
-      { id: "weebcentral", name: "WeebCentral", chapters: wcChapters },
-      { id: "mangapill", name: "MangaPill", chapters: mpChapters },
-      { id: "mangakatana", name: "MangaKatana", chapters: mkChapters },
-      { id: "mangadex", name: "MangaDex (EN)", chapters: mdRes.enChapters },
+      {
+        id: "weebcentral",
+        name: "WeebCentral",
+        chapters: wcRes.chapters,
+        contentType: wcRes.contentType,
+        matchedTitle: wcRes.matchedTitle,
+      },
+      {
+        id: "mangapill",
+        name: "MangaPill",
+        chapters: mpRes.chapters,
+        contentType: mpRes.contentType,
+        matchedTitle: mpRes.matchedTitle,
+      },
+      {
+        id: "mangakatana",
+        name: "MangaKatana",
+        chapters: mkRes.chapters,
+        contentType: mkRes.contentType,
+        matchedTitle: mkRes.matchedTitle,
+      },
+      {
+        id: "mangadex",
+        name: "MangaDex (EN)",
+        chapters: mdRes.enChapters,
+        contentType: "comic",
+      },
     ];
 
     // Include MangaDex (All Languages) whenever it adds extra chapters or when English is unavailable
@@ -780,11 +856,12 @@ router.get("/chapters", async (req: Request, res: Response) => {
         id: "mangadex-all",
         name: "MangaDex (All Langs)",
         chapters: mdRes.allLangChapters,
+        contentType: "comic",
       });
     }
 
     const availableSources = allSources.filter((s) => s.chapters.length > 0);
-    const chapters = mergeAllSources(availableSources);
+    const chapters = mergeAllSources(availableSources, preferNovel);
     const result = {
       mangadexId: mdRes.mangadexId,
       chapters,

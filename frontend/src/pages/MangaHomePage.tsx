@@ -8,10 +8,10 @@ import {
   X,
 } from "lucide-react";
 import {
-  getMangaDisplayLabel,
   mangaApi,
   type MangaItem,
 } from "@/lib/mangaApi";
+import { MangaFormatBadge } from "@/components/manga/MangaFormatBadge";
 import {
   getMangaHistory,
   isMangaInLibrary,
@@ -218,9 +218,7 @@ export function MangaHomePage() {
                   </span>
                 )}
                 <span className="text-white/30">·</span>
-                <span className="uppercase tracking-wider text-white/90 font-semibold text-xs">
-                  {getMangaDisplayLabel(currentHero)}
-                </span>
+                <MangaFormatBadge item={currentHero} variant="inline" size="sm" />
                 <span className="text-white/30">·</span>
                 <span>{currentHero.status}</span>
                 {currentHero.year && (
@@ -345,6 +343,14 @@ export function MangaHomePage() {
                         loading="lazy"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
+                      {h.format && (
+                        <MangaFormatBadge
+                          item={{ format: h.format, countryOfOrigin: h.countryOfOrigin ?? null }}
+                          variant="overlay"
+                          size="xs"
+                          className="absolute top-2 left-2"
+                        />
+                      )}
                       <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white border border-white/10 tabular-nums">
                         {h.chapterLabel}
                         {typeof h.pageIndex === "number" && h.pageIndex > 0 ? ` · p.${h.pageIndex + 1}` : ""}

@@ -4,6 +4,7 @@ export interface Cue {
   start: number;
   end: number;
   text?: string;
+  isTopPositioned?: boolean;
 }
 
 interface SongCandidate {
@@ -21,12 +22,15 @@ function toSeconds(ts: string): number {
 /** Parse WEBVTT/SRT text into a sorted list of subtitle cues with timestamps and dialogue text. */
 export function parseCues(text: string): Cue[] {
   const cues: Cue[] = [];
-  const re = /((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})/g;
+  const re =
+    /((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})([^\r\n]*)/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(text)) !== null) {
     const start = toSeconds(match[1]);
     const end = toSeconds(match[2]);
     if (end > start) {
+      const settings = match[3] || "";
+      const isTopPositioned = /\bline:\s*(?:[0-2]?\d)%/i.test(settings);
       const idx = match.index + match[0].length;
       const snippet = text.slice(idx, idx + 250).split(/\r?\n\r?\n/)[0] || "";
       const cleanText = snippet
@@ -35,7 +39,7 @@ export function parseCues(text: string): Cue[] {
         .map((l) => l.trim())
         .filter((l) => l && !l.includes("-->") && !/^\d+$/.test(l))
         .join(" ");
-      cues.push({ start, end, text: cleanText });
+      cues.push({ start, end, text: cleanText, isTopPositioned });
     }
   }
   return cues.sort((a, b) => a.start - b.start);
@@ -48,7 +52,9 @@ export function parseCues(text: string): Cue[] {
  * An OP/ED song has long sustained musical phrasing (avg display duration >= 2.4s), music symbols (♪, ♫), or silence.
  */
 export function isHighDensityDialogue(cues: Cue[], start: number, end: number): boolean {
-  const inRange = cues.filter((c) => c.start >= start - 1.5 && c.end <= end + 1.5);
+  const inRange = cues.filter(
+    (c) => !c.isTopPositioned && c.start >= start - 1.5 && c.end <= end + 1.5
+  );
   if (inRange.length < 3) return false;
 
   // If there are explicit song/music markers, it's definitely a song, not dialogue
@@ -225,10 +231,9 @@ export function refineSkips(
       continue;
     }
 
-    // Check core body of OP/ED so a +5s shifted AniSkip tail over scene dialogue trims rather than discards the whole OP
-    const coreStart = s.start + 8;
-    const coreEnd = Math.max(coreStart + 10, s.end - 14);
-    if (isHighDensityDialogue(cues, coreStart, coreEnd)) {
+    // Stream-native skip intervals are timed directly to this exact video file; preserve them directly
+    if (s.source === "stream") {
+      refined.push(...applySafeSkipBaseline([s], episodeNumber));
       continue;
     }
 
@@ -254,9 +259,13 @@ export function refineSkips(
     if (s.type === "op") {
       const midStart = s.start + 12;
       const midEnd = Math.max(midStart, s.end - 18);
-      const midCues = cues.filter((c) => c.start >= midStart && c.end <= midEnd && !isMusicMarkerCue(c));
+      const midCues = cues.filter(
+        (c) => !c.isTopPositioned && c.start >= midStart && c.end <= midEnd && !isMusicMarkerCue(c)
+      );
       const tailStart = Math.max(s.start + 45, s.end - 18);
-      const tailCues = cues.filter((c) => c.start >= tailStart && c.start < s.end && !isMusicMarkerCue(c));
+      const tailCues = cues.filter(
+        (c) => !c.isTopPositioned && c.start >= tailStart && c.start < s.end && !isMusicMarkerCue(c)
+      );
 
       if (midCues.length <= 2 && tailCues.length >= 1) {
         // Unsubbed OP where actual scene cues began before s.end

@@ -492,13 +492,23 @@ async function fetchAniSkipDirect(
   episode: number,
   duration = 0
 ): Promise<SkipLookupResult> {
+  const queryLength = async (epLen: number): Promise<any[]> => {
+    const url = `https://api.aniskip.com/v2/skip-times/${animeId}/${episode}?types[]=op&types[]=ed&types[]=recap&types[]=mixed-op&types[]=mixed-ed&episodeLength=${epLen}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.results) ? json.results : [];
+  };
+
   try {
     const len = Math.max(0, Math.round(duration));
-    const url = `https://api.aniskip.com/v2/skip-times/${animeId}/${episode}?types[]=op&types[]=ed&types[]=recap&types[]=mixed-op&types[]=mixed-ed&episodeLength=${len}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
-    if (!res.ok) return { found: false, skips: [] };
-    const json = await res.json();
-    const rawResults: any[] = json?.results || [];
+    let rawResults = await queryLength(len);
+    if (rawResults.length === 0 && len > 0) {
+      rawResults = await queryLength(0);
+    }
+    if (rawResults.length === 0) {
+      return { found: false, skips: [] };
+    }
     const bestByType = new Map<string, any>();
 
     for (const r of rawResults) {
@@ -544,6 +554,10 @@ function buildEdgeWithRenderBackup(targetUrl: string, referer?: string): string[
 
 function isItalianHardsubServer(serverId: string): boolean {
   return serverId.startsWith("animeunity-") || serverId.startsWith("stellar-");
+}
+
+function isZokoServer(serverId: string): boolean {
+  return serverId.startsWith("zoko-");
 }
 
 function hasEnglishSubtitles(server: MultiStreamResult["servers"][number]): boolean {
@@ -631,50 +645,66 @@ export const streamApi = {
       }
     };
 
+    const rewriteBackendServers = (raw: MultiStreamResult | null): MultiStreamResult["servers"] =>
+      (raw?.servers || []).map((s) => ({
+        ...s,
+        url: rewriteStreamUrlToEdgeProxy(s.url),
+        thumbnails: s.thumbnails ? rewriteStreamUrlToEdgeProxy(s.thumbnails) : s.thumbnails,
+        subtitles: s.subtitles?.map((sub) => ({
+          ...sub,
+          url: rewriteStreamUrlToEdgeProxy(sub.url),
+        })),
+      }));
+
+    // Always request backend servers in parallel with client resolvers so reliable
+    // AnimeHeaven 1080p streams (Aether HD / Orion HD via Cloudflare Worker) are never
+    // skipped when ZokoAnime returns a WAF-blocked hls.dramahot.top URL.
+    let backendSettled = false;
+    const backendPromise = fetchApi<MultiStreamResult>(
+      fresh ? `/stream/${animeId}/${episode}?fresh=1` : `/stream/${animeId}/${episode}`,
+      { timeoutMs: 8500, maxAttempts: 1 }
+    )
+      .catch(() => {
+        markRenderColdAndWake();
+        return null;
+      })
+      .finally(() => {
+        backendSettled = true;
+      });
+
     if (fresh) {
-      const [_, backendRes] = await Promise.all([
-        resolveZokoAndKaa(),
-        fetchApi<MultiStreamResult>(
-          `/stream/${animeId}/${episode}?fresh=1`,
-          { timeoutMs: 8500, maxAttempts: 1 }
-        ).catch(() => {
-          markRenderColdAndWake();
-          return null;
-        }),
-      ]);
+      const [, backendRes] = await Promise.all([resolveZokoAndKaa(), backendPromise]);
       backendValue = backendRes;
     } else {
       await resolveZokoAndKaa();
       if (zokoServers.length === 0 && clientServers.length === 0) {
-        backendValue = await fetchApi<MultiStreamResult>(
-          `/stream/${animeId}/${episode}`,
-          { timeoutMs: 8500, maxAttempts: 1 }
-        ).catch(() => {
-          markRenderColdAndWake();
-          return null;
-        });
+        backendValue = await backendPromise;
+      } else {
+        backendValue = await Promise.race([
+          backendPromise,
+          new Promise<MultiStreamResult | null>((r) => setTimeout(() => r(null), 4500)),
+        ]);
+        if (!backendSettled && onAdditionalServers) {
+          backendPromise.then((lateBackend) => {
+            const lateServers = rewriteBackendServers(lateBackend);
+            if (lateServers.length > 0) onAdditionalServers(lateServers);
+          });
+        }
       }
     }
 
     let res: MultiStreamResult = { servers: [], default: 0 };
 
-    const backendServers = (backendValue?.servers || []).map((s) => ({
-      ...s,
-      url: rewriteStreamUrlToEdgeProxy(s.url),
-      thumbnails: s.thumbnails ? rewriteStreamUrlToEdgeProxy(s.thumbnails) : s.thumbnails,
-      subtitles: s.subtitles?.map((sub) => ({
-        ...sub,
-        url: rewriteStreamUrlToEdgeProxy(sub.url),
-      })),
-    }));
+    const backendServers = rewriteBackendServers(backendValue);
 
     const nonItalianBackend = backendServers.filter((s) => !isItalianHardsubServer(s.id));
     const italianBackend = backendServers.filter((s) => isItalianHardsubServer(s.id));
     const hasKaa = backendServers.some((s) => s.id.startsWith("kaa-"));
     const mergedClean = [
-      ...zokoServers,
       ...(hasKaa ? [] : clientServers),
-      ...nonItalianBackend,
+      ...nonItalianBackend.filter((s) => !isZokoServer(s.id)),
+      ...zokoServers,
+      ...nonItalianBackend.filter((s) => isZokoServer(s.id)),
     ];
 
     res.servers = [...mergedClean, ...italianBackend];
@@ -731,7 +761,31 @@ export const streamApi = {
       }
     }
 
-    // Pick best default server: clean non-Italian English soft-subbed SUB > any non-Italian SUB > any SUB
+    // Propagate any stream-native skip intervals (e.g. from Zoko) onto SUB servers lacking skips
+    const sharedSkips = res.servers.find((s) => s.skips && s.skips.length > 0)?.skips;
+    if (sharedSkips) {
+      res.servers = res.servers.map((server) =>
+        (server.category || "SUB") === "SUB" && (!server.skips || server.skips.length === 0)
+          ? { ...server, skips: sharedSkips }
+          : server
+      );
+    }
+
+    // Pick best default server: reliable non-Italian/non-Zoko English soft-subbed SUB >
+    // reliable non-Italian/non-Zoko SUB (Aether HD / Orion HD) > non-Italian soft-subbed SUB > any non-Italian SUB > any SUB
+    const reliableEngSubIdx = res.servers.findIndex(
+      (s) =>
+        (s.category || "SUB") === "SUB" &&
+        !isItalianHardsubServer(s.id) &&
+        !isZokoServer(s.id) &&
+        hasEnglishSubtitles(s)
+    );
+    const reliableSubIdx = res.servers.findIndex(
+      (s) =>
+        (s.category || "SUB") === "SUB" &&
+        !isItalianHardsubServer(s.id) &&
+        !isZokoServer(s.id)
+    );
     const cleanEngSubIdx = res.servers.findIndex(
       (s) =>
         (s.category || "SUB") === "SUB" &&
@@ -746,7 +800,9 @@ export const streamApi = {
     );
     const anySubIdx = res.servers.findIndex((s) => (s.category || "SUB") === "SUB");
 
-    if (cleanEngSubIdx !== -1) res.default = cleanEngSubIdx;
+    if (reliableEngSubIdx !== -1) res.default = reliableEngSubIdx;
+    else if (reliableSubIdx !== -1) res.default = reliableSubIdx;
+    else if (cleanEngSubIdx !== -1) res.default = cleanEngSubIdx;
     else if (cleanSubIdx !== -1) res.default = cleanSubIdx;
     else if (fallbackEngSubIdx !== -1) res.default = fallbackEngSubIdx;
     else res.default = anySubIdx !== -1 ? anySubIdx : 0;
@@ -778,7 +834,7 @@ export const streamApi = {
             `/stream/skip-times/${animeId}/${episode}?duration=${len}`,
             { timeoutMs: 3200, maxAttempts: 1 }
           );
-          if (data && Array.isArray(data.skips)) {
+          if (data && Array.isArray(data.skips) && data.found && data.skips.length > 0) {
             writeSkipCache(cacheKey, data);
             return data;
           }
