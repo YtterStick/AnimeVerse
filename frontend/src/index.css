@@ -493,6 +493,110 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 .av-nf-episodes-list {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile portrait compact pills & labels */
+.av-nf-pill-btn-sm {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.av-nf-mobile-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 44vw;
+}
+
+.av-nf-mobile-ep-label {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 0.5rem;
+}
+
+/* Mobile portrait [data-sm] Netflix spacing */
+.vds-video-layout[data-sm] .vds-controls-group:first-child {
+  padding: 8px 10px 0 !important;
+  gap: 4px;
+}
+
+.vds-video-layout[data-sm] .vds-controls-group:nth-last-child(2) {
+  padding: 0 12px !important;
+  margin-bottom: 0 !important;
+  gap: 8px;
+}
+
+.vds-video-layout[data-sm] .vds-controls-group:last-child {
+  padding: 0 12px 10px !important;
+}
+
+/* Mobile landscape fullscreen tighter Netflix footer so all icons + title fit */
+@media (max-height: 520px) {
+  .vds-video-layout[data-lg] .vds-controls-group:first-child {
+    padding: 10px 16px 0 !important;
+  }
+
+  .vds-video-layout[data-lg] .vds-controls-group:nth-last-child(2) {
+    padding: 0 16px !important;
+    gap: 10px;
+  }
+
+  .vds-video-layout[data-lg] .vds-controls-group:last-child {
+    padding: 2px 14px 10px !important;
+    gap: 6px;
+  }
+
+  .vds-video-layout[data-lg] .vds-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .vds-video-layout[data-lg] .vds-play-button svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .av-nf-series-title {
+    font-size: 13px;
+  }
+
+  .av-nf-ep-meta {
+    font-size: 12.5px;
+  }
+
+  [data-fullscreen] .av-nf-episodes-drawer {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(68px, calc(60px + env(safe-area-inset-bottom)));
+    left: auto;
+    width: min(420px, calc(100% - 28px));
+    max-height: none;
+  }
+}
+
+/* Mobile portrait non-fullscreen: sheet-style drawer so it never clips inside 16:9 box */
+@media (max-width: 640px) {
+  [data-aniverse-player="true"] [data-media-player]:not([data-fullscreen]) .av-nf-episodes-drawer {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 68dvh;
+    z-index: 9999;
+  }
 }
 
 .av-nf-episodes-list::-webkit-scrollbar {
@@ -769,21 +873,6 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   aspect-ratio: auto !important;
   border: 0 !important;
   border-radius: 0 !important;
-}
-
-[data-aniverse-player="true"] [data-media-player][data-fullscreen] .av-native-player-toolbar,
-[data-aniverse-player="true"] :fullscreen .av-native-player-toolbar {
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transition: opacity 0.15s ease;
-}
-
-[data-aniverse-player="true"] [data-media-player][data-fullscreen][data-controls] .av-native-player-toolbar,
-[data-aniverse-player="true"] :fullscreen[data-controls] .av-native-player-toolbar {
-  opacity: 1;
-  pointer-events: auto;
-  visibility: visible;
 }
 
 [data-native-app="true"] .vds-video-layout[data-sm] .vds-controls .vds-play-button {

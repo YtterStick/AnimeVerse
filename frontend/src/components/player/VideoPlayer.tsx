@@ -15,6 +15,7 @@ import {
   Sun,
   Unlock,
   Volume2,
+  X,
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
@@ -1570,6 +1571,23 @@ export function VideoPlayer({
               ) : null,
               topControlsGroupEnd: (
                 <div className="flex items-center gap-1.5">
+                  {isNativeApp && isFullscreen && (
+                    <DefaultTooltip content="Lock controls" placement="bottom end">
+                      <button
+                        type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsLocked(true);
+                        }}
+                        className="av-nf-pill-btn"
+                        aria-label="Lock playback controls"
+                      >
+                        <Lock className="h-4 w-4" />
+                        <span>Lock</span>
+                      </button>
+                    </DefaultTooltip>
+                  )}
                   {isFullscreen && (
                     <DefaultTooltip
                       content={videoFit === "cover" ? "Fit video" : "Fill screen"}
@@ -1718,26 +1736,123 @@ export function VideoPlayer({
               downloadButton: null,
             },
             smallLayout: {
-              beforeSettingsMenu: resolutionBadgeNode,
+              beforeSettingsMenu: null,
               settingsMenuItemsStart: qualitySubmenuNode,
-              topControlsGroupEnd:
-                episodes && episodes.length > 0 && onSelectEpisode ? (
+              topControlsGroupStart: isFullscreen ? (
+                <div className="flex items-center gap-1.5 min-w-0">
                   <button
                     type="button"
-                    data-av-episodes-toggle="true"
                     onPointerDown={(e) => e.stopPropagation()}
                     onTouchStart={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setIsEpisodesOpen((prev) => !prev);
+                      handleExitFullscreen();
                     }}
-                    className="vds-button"
-                    aria-label="Episodes"
-                    aria-expanded={isEpisodesOpen}
+                    className="vds-button av-nf-top-btn shrink-0"
+                    aria-label="Exit Fullscreen"
                   >
-                    <NetflixEpisodesIcon className="h-5 w-5" />
+                    <ArrowLeft className="h-5 w-5" />
                   </button>
-                ) : null,
+                  <span className="av-nf-mobile-title">
+                    {episodeNumber != null
+                      ? `E${episodeNumber}${episodeTitle ? ` ${episodeTitle}` : ""}`
+                      : displaySeriesTitle}
+                  </span>
+                </div>
+              ) : null,
+              topControlsGroupEnd: (
+                <div className="flex items-center gap-1">
+                  {isNativeApp && isFullscreen && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsLocked(true);
+                      }}
+                      className="av-nf-pill-btn av-nf-pill-btn-sm"
+                      aria-label="Lock playback controls"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {isFullscreen && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setVideoFit((fit) => {
+                          const next = fit === "contain" ? "cover" : "contain";
+                          showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
+                          return next;
+                        });
+                      }}
+                      className="av-nf-pill-btn av-nf-pill-btn-sm"
+                      aria-label={
+                        videoFit === "cover"
+                          ? "Fit full video on screen"
+                          : "Fill screen and crop edges"
+                      }
+                    >
+                      {videoFit === "cover" ? (
+                        <Shrink className="h-3.5 w-3.5" />
+                      ) : (
+                        <Expand className="h-3.5 w-3.5" />
+                      )}
+                      <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
+                    </button>
+                  )}
+                  {onNextEpisode && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNextEpisode();
+                      }}
+                      className="vds-button"
+                      aria-label="Next Episode"
+                    >
+                      <NextEpisodeIcon className="h-5 w-5" />
+                    </button>
+                  )}
+                  {episodes && episodes.length > 0 && onSelectEpisode && (
+                    <button
+                      type="button"
+                      data-av-episodes-toggle="true"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsEpisodesOpen((prev) => !prev);
+                      }}
+                      className="vds-button"
+                      aria-label="Episodes"
+                      aria-expanded={isEpisodesOpen}
+                    >
+                      <NetflixEpisodesIcon className="h-5 w-5" />
+                    </button>
+                  )}
+                </div>
+              ),
+              currentTime: null,
+              timeDivider: null,
+              endTime: (
+                <div className="av-nf-time-end">
+                  <Time className="vds-time" type="current" remainder toggle />
+                </div>
+              ),
+              chapterTitle: (
+                <div className="av-nf-mobile-ep-label">
+                  {episodeNumber != null
+                    ? `E${episodeNumber}${episodeTitle ? ` · ${episodeTitle}` : ""}`
+                    : displaySeriesTitle}
+                </div>
+              ),
               beforePlayButton: (
                 <button
                   type="button"
@@ -1785,48 +1900,6 @@ export function VideoPlayer({
             },
           }}
         />
-
-        {isFullscreen && !isLocked && (
-          <div
-            className={`av-native-player-toolbar absolute right-4 top-4 z-30 flex items-center gap-2 ${
-              !isNativeApp ? "sm:hidden" : ""
-            }`}
-          >
-            {isNativeApp && (
-              <button
-                type="button"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setIsLocked(true);
-                }}
-                aria-label="Lock playback controls"
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-[hsl(240_10%_7%/0.82)] px-3 text-xs font-semibold text-white shadow-lg backdrop-blur-md"
-              >
-                <Lock className="h-4 w-4" />
-                <span>Lock</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                setVideoFit((fit) => {
-                  const next = fit === "contain" ? "cover" : "contain";
-                  showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
-                  return next;
-                });
-              }}
-              aria-label={videoFit === "cover" ? "Fit full video on screen" : "Fill screen and crop edges"}
-              title={videoFit === "cover" ? "Fit full video" : "Fill screen"}
-              className="inline-flex h-10 min-w-16 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-[hsl(240_10%_7%/0.82)] px-3 text-xs font-semibold text-white shadow-lg backdrop-blur-md hover:border-primary/60"
-            >
-              {videoFit === "cover" ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
-              <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
-            </button>
-          </div>
-        )}
 
         {/* Brightness Dimmer Overlay */}
         {brightness < 0.99 && (
@@ -1994,9 +2067,19 @@ export function VideoPlayer({
                 <h3 className="text-[17px] sm:text-[18px] font-bold leading-snug text-white line-clamp-2">
                   {displaySeriesTitle}
                 </h3>
-                <span className="text-[11px] font-medium text-white/55 tabular-nums shrink-0 mt-1">
-                  {episodes.length} Ep{episodes.length === 1 ? "" : "s"}
-                </span>
+                <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                  <span className="text-[11px] font-medium text-white/55 tabular-nums">
+                    {episodes.length} Ep{episodes.length === 1 ? "" : "s"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsEpisodesOpen(false)}
+                    aria-label="Close episodes"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/80 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
               {episodes.length > 24 && (
                 <input
