@@ -1128,6 +1128,214 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtitle Style Customization Submenu (unscoped so portaled mobile menus stay styled) */
+.av-sub-style-panel {
+  min-width: 248px;
+  max-width: 280px;
+}
+
+.av-sub-style-body {
+  padding: 6px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.av-sub-preview {
+  min-height: 46px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: linear-gradient(135deg, #1b1e29 0%, #2a2433 50%, #16181f 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.av-sub-preview-text {
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  border-radius: 6px;
+  transition: all 0.14s ease;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.av-sub-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.av-sub-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.av-sub-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.av-sub-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+.av-sub-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.av-sub-step-btn {
+  flex: 1;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, opacity 0.14s ease;
+}
+
+.av-sub-step-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.av-sub-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.av-sub-step-readout {
+  min-width: 48px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.av-sub-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.av-sub-pills-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.av-sub-pill {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.av-sub-pill:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.av-sub-pill-active {
+  background: #e50914 !important;
+  color: #fff !important;
+  border-color: rgba(229, 9, 20, 0.9) !important;
+  font-weight: 600;
+}
+
+.av-sub-swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.av-sub-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.av-sub-swatch:hover {
+  transform: scale(1.06);
+}
+
+.av-sub-swatch-active {
+  box-shadow: 0 0 0 2px #141418, 0 0 0 4px #e50914;
+  transform: scale(1.06);
+}
+
+.av-sub-reset {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.av-sub-reset:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.av-sub-reset:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-height: 520px) {
+  .av-sub-style-panel {
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .av-sub-style-body {
+    gap: 7px;
+    padding: 5px 7px 7px;
+  }
+
+  .av-sub-preview {
+    min-height: 36px;
+    padding: 5px 8px;
+  }
+}
+
 .vds-video-layout .vds-radio {
   border-radius: 8px !important;
 }
@@ -1247,6 +1455,50 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 .av-seek-ripple-right {
   background: radial-gradient(circle at 70% 50%, rgba(229, 9, 20, 0.24), transparent 72%);
   animation: avSeekRipplePulse 0.8s ease-out forwards;
+}
+
+/* Clean cinema subtitles by default (no black box), customizable via Settings -> Subtitle Style */
+.vds-video-layout .vds-captions {
+  --cue-color: var(--av-sub-color, #ffffff);
+  --cue-bg-color: var(--av-sub-bg, transparent);
+  --cue-font-size: calc(var(--cue-default-font-size) * var(--av-sub-scale, 1));
+  --cue-padding-y: var(--av-sub-pad-y, 0.04em);
+  --cue-padding-x: var(--av-sub-pad-x, 0.18em);
+  --cue-padding: var(--cue-padding-y) var(--cue-padding-x);
+  --media-cue-backdrop: var(--av-sub-backdrop, none);
+}
+
+.vds-video-layout .vds-captions [data-part="cue"] {
+  background-color: var(--av-sub-bg, transparent) !important;
+  color: var(--av-sub-color, #ffffff) !important;
+  backdrop-filter: var(--av-sub-backdrop, none) !important;
+  -webkit-backdrop-filter: var(--av-sub-backdrop, none) !important;
+  padding: var(--av-sub-pad-y, 0.04em) var(--av-sub-pad-x, 0.18em) !important;
+  border-radius: 6px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  text-shadow: var(
+    --av-sub-shadow,
+    0 0 3px rgba(0, 0, 0, 0.98),
+    -1.5px -1.5px 0 rgba(0, 0, 0, 0.95),
+    1.5px -1.5px 0 rgba(0, 0, 0, 0.95),
+    -1.5px 1.5px 0 rgba(0, 0, 0, 0.95),
+    1.5px 1.5px 0 rgba(0, 0, 0, 0.95),
+    0 2px 6px rgba(0, 0, 0, 0.9)
+  ) !important;
+}
+
+/* Native <video>::cue fallback (e.g., iOS native fullscreen) */
+[data-aniverse-player="true"] video::cue {
+  background-color: transparent;
+  color: #ffffff;
+  font-weight: 600;
+  text-shadow:
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    1px 1px 0 #000,
+    0 2px 5px rgba(0, 0, 0, 0.9);
 }
 
 /* Prevent subtitles from overlapping the bottom time/seek bar */

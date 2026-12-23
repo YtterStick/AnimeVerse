@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useMemo, useCallback } from "react";
+import { useRef, useEffect, useState, useMemo, useCallback, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
@@ -51,6 +51,87 @@ import { getCleanServerName } from "@/lib/serverNames";
 
 const WORKER_HOST_BYPASS_TTL_MS = 15 * 60_000;
 const WORKER_HOST_BYPASS_STORAGE_KEY = "aniverse:worker-blocked-hosts";
+
+type SubtitleBgPreset = "none" | "light" | "dark" | "solid";
+type SubtitleEdgePreset = "outline" | "shadow" | "none";
+
+interface SubtitleStylePrefs {
+  size: number; // percentage: 60..200, default 100
+  background: SubtitleBgPreset;
+  edge: SubtitleEdgePreset;
+  color: string;
+}
+
+const SUBTITLE_STYLE_STORAGE_KEY = "aniverse:subtitle-style";
+
+const DEFAULT_SUBTITLE_STYLE: SubtitleStylePrefs = {
+  size: 100,
+  background: "none",
+  edge: "outline",
+  color: "#ffffff",
+};
+
+const SUBTITLE_BG_OPTIONS: {
+  value: SubtitleBgPreset;
+  label: string;
+  bg: string;
+  backdrop: string;
+  padY: string;
+  padX: string;
+}[] = [
+  { value: "none", label: "None", bg: "transparent", backdrop: "none", padY: "0.04em", padX: "0.18em" },
+  { value: "light", label: "Light", bg: "rgba(0, 0, 0, 0.45)", backdrop: "blur(6px)", padY: "0.18em", padX: "0.48em" },
+  { value: "dark", label: "Dark", bg: "rgba(0, 0, 0, 0.78)", backdrop: "blur(6px)", padY: "0.2em", padX: "0.52em" },
+  { value: "solid", label: "Solid", bg: "rgba(0, 0, 0, 0.96)", backdrop: "none", padY: "0.2em", padX: "0.52em" },
+];
+
+const SUBTITLE_EDGE_OPTIONS: { value: SubtitleEdgePreset; label: string; shadow: string }[] = [
+  {
+    value: "outline",
+    label: "Outline",
+    shadow:
+      "0 0 3px rgba(0, 0, 0, 0.98), -1.5px -1.5px 0 rgba(0, 0, 0, 0.95), 1.5px -1.5px 0 rgba(0, 0, 0, 0.95), -1.5px 1.5px 0 rgba(0, 0, 0, 0.95), 1.5px 1.5px 0 rgba(0, 0, 0, 0.95), 0 2px 6px rgba(0, 0, 0, 0.9)",
+  },
+  {
+    value: "shadow",
+    label: "Shadow",
+    shadow: "0 2px 4px rgba(0, 0, 0, 0.95), 0 4px 12px rgba(0, 0, 0, 0.85)",
+  },
+  { value: "none", label: "None", shadow: "none" },
+];
+
+const SUBTITLE_COLOR_OPTIONS: { value: string; label: string }[] = [
+  { value: "#ffffff", label: "White" },
+  { value: "#fde047", label: "Yellow" },
+  { value: "#67e8f9", label: "Cyan" },
+  { value: "#e4e4e7", label: "Gray" },
+];
+
+const SUBTITLE_SIZE_PRESETS = [75, 100, 125, 150];
+
+function loadSubtitleStyle(): SubtitleStylePrefs {
+  try {
+    const raw = window.localStorage?.getItem(SUBTITLE_STYLE_STORAGE_KEY);
+    if (!raw) return DEFAULT_SUBTITLE_STYLE;
+    const parsed = JSON.parse(raw) as Partial<SubtitleStylePrefs>;
+    const size =
+      typeof parsed.size === "number" && Number.isFinite(parsed.size)
+        ? Math.min(200, Math.max(60, Math.round(parsed.size)))
+        : DEFAULT_SUBTITLE_STYLE.size;
+    const background = SUBTITLE_BG_OPTIONS.some((o) => o.value === parsed.background)
+      ? (parsed.background as SubtitleBgPreset)
+      : DEFAULT_SUBTITLE_STYLE.background;
+    const edge = SUBTITLE_EDGE_OPTIONS.some((o) => o.value === parsed.edge)
+      ? (parsed.edge as SubtitleEdgePreset)
+      : DEFAULT_SUBTITLE_STYLE.edge;
+    const color = SUBTITLE_COLOR_OPTIONS.some((o) => o.value === parsed.color)
+      ? (parsed.color as string)
+      : DEFAULT_SUBTITLE_STYLE.color;
+    return { size, background, edge, color };
+  } catch {
+    return DEFAULT_SUBTITLE_STYLE;
+  }
+}
 
 function loadWorkerBlockedHosts(): Map<string, number> {
   const map = new Map<string, number>();
@@ -478,6 +559,15 @@ export function VideoPlayer({
   const [hlsLevelCount, setHlsLevelCount] = useState<number>(0);
   const [selectedQualityUrl, setSelectedQualityUrl] = useState<string | null>(null);
   const [isEpisodesOpen, setIsEpisodesOpen] = useState(false);
+  const [subtitleStyle, setSubtitleStyle] = useState<SubtitleStylePrefs>(() => loadSubtitleStyle());
+
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem(SUBTITLE_STYLE_STORAGE_KEY, JSON.stringify(subtitleStyle));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [subtitleStyle]);
   const [episodeSearchQuery, setEpisodeSearchQuery] = useState("");
   const episodesDrawerRef = useRef<HTMLDivElement | null>(null);
   const activeDrawerEpRef = useRef<HTMLDivElement | null>(null);
@@ -1622,6 +1712,204 @@ export function VideoPlayer({
       </Menu.Root>
     ) : null;
 
+  const activeSubBg =
+    SUBTITLE_BG_OPTIONS.find((o) => o.value === subtitleStyle.background) || SUBTITLE_BG_OPTIONS[0];
+  const activeSubEdge =
+    SUBTITLE_EDGE_OPTIONS.find((o) => o.value === subtitleStyle.edge) || SUBTITLE_EDGE_OPTIONS[0];
+
+  const subtitleCssVars = useMemo(
+    () =>
+      ({
+        "--av-sub-scale": String(subtitleStyle.size / 100),
+        "--av-sub-color": subtitleStyle.color,
+        "--av-sub-bg": activeSubBg.bg,
+        "--av-sub-backdrop": activeSubBg.backdrop,
+        "--av-sub-pad-y": activeSubBg.padY,
+        "--av-sub-pad-x": activeSubBg.padX,
+        "--av-sub-shadow": activeSubEdge.shadow,
+      }) as CSSProperties & Record<`--${string}`, string | number>,
+    [subtitleStyle.size, subtitleStyle.color, activeSubBg, activeSubEdge]
+  );
+
+  const isDefaultSubtitleStyle =
+    subtitleStyle.size === DEFAULT_SUBTITLE_STYLE.size &&
+    subtitleStyle.background === DEFAULT_SUBTITLE_STYLE.background &&
+    subtitleStyle.edge === DEFAULT_SUBTITLE_STYLE.edge &&
+    subtitleStyle.color === DEFAULT_SUBTITLE_STYLE.color;
+
+  const subtitleStyleHint = `${subtitleStyle.size}% · ${
+    subtitleStyle.background === "none" ? "No BG" : activeSubBg.label
+  }`;
+
+  const previewFontSize = Math.min(21, Math.max(10, Math.round(13 * (subtitleStyle.size / 100))));
+
+  const subtitleStyleSubmenuNode = (
+    <Menu.Root className="vds-sub-style-menu vds-menu">
+      <DefaultMenuButton
+        label="Subtitle Style"
+        hint={subtitleStyleHint}
+        Icon={defaultLayoutIcons.Menu.Captions}
+      />
+      <Menu.Content className="vds-menu-items av-sub-style-panel">
+        <div
+          className="av-sub-style-body"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {/* Live Preview */}
+          <div className="av-sub-preview" aria-label="Subtitle style preview">
+            <span
+              className="av-sub-preview-text"
+              style={{
+                color: subtitleStyle.color,
+                backgroundColor: activeSubBg.bg,
+                backdropFilter: activeSubBg.backdrop,
+                WebkitBackdropFilter: activeSubBg.backdrop,
+                textShadow: activeSubEdge.shadow,
+                padding: `${activeSubBg.padY} ${activeSubBg.padX}`,
+                fontSize: `${previewFontSize}px`,
+              }}
+            >
+              Sample subtitle text
+            </span>
+          </div>
+
+          {/* Text Size */}
+          <div className="av-sub-section">
+            <div className="av-sub-section-head">
+              <span className="av-sub-label">Text Size</span>
+              <span className="av-sub-value">{subtitleStyle.size}%</span>
+            </div>
+            <div className="av-sub-stepper">
+              <button
+                type="button"
+                className="av-sub-step-btn"
+                disabled={subtitleStyle.size <= 60}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSubtitleStyle((s) => ({ ...s, size: Math.max(60, s.size - 15) }));
+                }}
+                aria-label="Decrease subtitle size"
+              >
+                −
+              </button>
+              <span className="av-sub-step-readout">{subtitleStyle.size}%</span>
+              <button
+                type="button"
+                className="av-sub-step-btn"
+                disabled={subtitleStyle.size >= 200}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSubtitleStyle((s) => ({ ...s, size: Math.min(200, s.size + 15) }));
+                }}
+                aria-label="Increase subtitle size"
+              >
+                +
+              </button>
+            </div>
+            <div className="av-sub-pills">
+              {SUBTITLE_SIZE_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`av-sub-pill ${subtitleStyle.size === preset ? "av-sub-pill-active" : ""}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSubtitleStyle((s) => ({ ...s, size: preset }));
+                  }}
+                >
+                  {preset}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Background */}
+          <div className="av-sub-section">
+            <span className="av-sub-label">Background</span>
+            <div className="av-sub-pills">
+              {SUBTITLE_BG_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`av-sub-pill ${subtitleStyle.background === opt.value ? "av-sub-pill-active" : ""}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSubtitleStyle((s) => ({ ...s, background: opt.value }));
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Text Edge */}
+          <div className="av-sub-section">
+            <span className="av-sub-label">Text Edge</span>
+            <div className="av-sub-pills av-sub-pills-3">
+              {SUBTITLE_EDGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`av-sub-pill ${subtitleStyle.edge === opt.value ? "av-sub-pill-active" : ""}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSubtitleStyle((s) => ({ ...s, edge: opt.value }));
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Text Color */}
+          <div className="av-sub-section">
+            <span className="av-sub-label">Text Color</span>
+            <div className="av-sub-swatches">
+              {SUBTITLE_COLOR_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  title={opt.label}
+                  aria-label={`${opt.label} subtitle color`}
+                  aria-pressed={subtitleStyle.color === opt.value}
+                  className={`av-sub-swatch ${subtitleStyle.color === opt.value ? "av-sub-swatch-active" : ""}`}
+                  style={{ backgroundColor: opt.value }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSubtitleStyle((s) => ({ ...s, color: opt.value }));
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Reset */}
+          <button
+            type="button"
+            disabled={isDefaultSubtitleStyle}
+            className="av-sub-reset"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSubtitleStyle(DEFAULT_SUBTITLE_STYLE);
+            }}
+          >
+            <RefreshCw className="h-3 w-3" />
+            <span>Reset to default</span>
+          </button>
+        </div>
+      </Menu.Content>
+    </Menu.Root>
+  );
+
   const resolutionBadgeNode = resolutionBadgeLabel ? (
     <span
       title={
@@ -1658,6 +1946,7 @@ export function VideoPlayer({
       data-aniverse-player="true"
       data-locked={isNativeApp && isLocked ? "true" : undefined}
       data-pause-screen={isPauseScreenVisible ? "true" : undefined}
+      style={subtitleCssVars}
       onPointerMove={() => {
         if (isPaused && hasStartedPlayback && !isEpisodesOpen && !isLocked) {
           if (showPauseOverlay) setShowPauseOverlay(false);
@@ -1673,6 +1962,7 @@ export function VideoPlayer({
       <MediaPlayer
         ref={playerRef}
         title={title}
+        style={subtitleCssVars}
         src={mediaSource as any}
         onProviderChange={handleProviderChange}
         onCanPlay={handleCanPlay}
@@ -1735,6 +2025,7 @@ export function VideoPlayer({
           slots={{
             beforeSettingsMenu: resolutionBadgeNode,
             settingsMenuItemsStart: qualitySubmenuNode,
+            settingsMenuItemsEnd: subtitleStyleSubmenuNode,
             largeLayout: {
               beforeSettingsMenu: null,
               topControlsGroupStart: isFullscreen ? (
@@ -1922,6 +2213,7 @@ export function VideoPlayer({
             smallLayout: {
               beforeSettingsMenu: null,
               settingsMenuItemsStart: qualitySubmenuNode,
+              settingsMenuItemsEnd: subtitleStyleSubmenuNode,
               topControlsGroupStart: isFullscreen ? (
                 <div className="flex items-center gap-1.5 min-w-0">
                   <button
