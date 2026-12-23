@@ -368,6 +368,9 @@ export function WatchPage() {
           stuckOnZoko;
         if (shouldRecover) {
           const targetCat = preferredCategoryRef.current || "SUB";
+          const zenithIdx = freshAdditions.findIndex(
+            (s) => (s.category || "SUB") === targetCat && s.id.startsWith("megaplay-")
+          );
           const novaIdx = freshAdditions.findIndex(
             (s) => (s.category || "SUB") === targetCat && s.id.startsWith("animegg-")
           );
@@ -378,25 +381,33 @@ export function WatchPage() {
               !s.id.startsWith("animeunity-") &&
               !s.id.startsWith("stellar-")
           );
+          const anyZenithIdx = freshAdditions.findIndex((s) => s.id.startsWith("megaplay-"));
           const anyNovaIdx = freshAdditions.findIndex((s) => s.id.startsWith("animegg-"));
           const fallbackRelIdx =
-            novaIdx !== -1
-              ? novaIdx
-              : relIdx !== -1
-                ? relIdx
-                : anyNovaIdx !== -1
-                  ? anyNovaIdx
-                  : freshAdditions.findIndex(
-                      (s) =>
-                        !s.id.startsWith("zoko-") &&
-                        !s.id.startsWith("animeunity-") &&
-                        !s.id.startsWith("stellar-")
-                    );
+            zenithIdx !== -1
+              ? zenithIdx
+              : novaIdx !== -1
+                ? novaIdx
+                : relIdx !== -1
+                  ? relIdx
+                  : anyZenithIdx !== -1
+                    ? anyZenithIdx
+                    : anyNovaIdx !== -1
+                      ? anyNovaIdx
+                      : freshAdditions.findIndex(
+                          (s) =>
+                            !s.id.startsWith("zoko-") &&
+                            !s.id.startsWith("animeunity-") &&
+                            !s.id.startsWith("stellar-")
+                        );
           if (fallbackRelIdx !== -1) {
+            const picked = freshAdditions[fallbackRelIdx];
             setStreamError(null);
             setSelectedServer(current.servers.length + fallbackRelIdx);
             setServerToast(
-              stuckOnZoko ? "Switched to Nova HD." : "Switched to a working backup server."
+              stuckOnZoko
+                ? `Switched to ${picked.id.startsWith("megaplay-") ? "Zenith HD" : "Nova HD"}.`
+                : "Switched to a working backup server."
             );
           }
         }

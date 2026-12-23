@@ -17,6 +17,7 @@ import type {
 import { anilistBrowserFallback, isAniListRateLimited } from "./anilistBrowserFallback";
 import { resolveKaaClient } from "./kaaDirectResolver";
 import { resolveKnownStream } from "./knownStreamResolver";
+import { resolveMegaPlayClient } from "./megaplayDirectResolver";
 import { resolveExternalEnglishSubtitles } from "./subtitleFallbackResolver";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { resolveZokoClient } from "./zokoDirectResolver";
@@ -575,24 +576,23 @@ export const streamApi = {
     fresh = false,
     onAdditionalServers?: (extraServers: MultiStreamResult["servers"]) => void
   ): Promise<MultiStreamResult> => {
-    const zokoOptions = {
+    const edgeOptions = {
       buildProxyUrls: buildEdgeWithRenderBackup,
       buildStreamProxyUrl: (targetUrl: string, referer?: string) =>
         buildStreamProxyUrl(targetUrl, referer ? { referer } : undefined),
       fresh,
     };
 
-    // 1. Resolve ZokoAnime (high-bitrate crisp 1080p SUB+DUB with English soft-subs & skip markers)
-    // and KAA (multi-quality 1080p/720p/360p) in parallel directly via browser + Cloudflare Worker.
-    // Never stall playback waiting for the slower resolver, AND never drop the slower resolver:
-    // if KAA finishes a second after Zoko, deliver it via `onAdditionalServers` so Nova HD
-    // (with full 1080p/720p/360p quality options) always appears alongside Mirage HD.
+    // 1. Resolve MegaPlay (Zenith HD — full-catalog 1080p HLS SUB+DUB with soft English VTT subtitles,
+    // storyboard thumbnails, skip markers, and Cloudflare Worker support) and KAA in parallel.
+    // Only fall back to ZokoAnime (Mirage HD) if both MegaPlay and KAA return zero servers.
+    let megaplayServers: MultiStreamResult["servers"] = [];
     let zokoServers: MultiStreamResult["servers"] = [];
     let clientServers: MultiStreamResult["servers"] = [];
     let backendValue: MultiStreamResult | null = null;
 
-    const resolveZokoAndKaa = async () => {
-      const zokoPromise = resolveZokoClient(animeId, episode, zokoOptions).catch(
+    const resolveEdgeClients = async () => {
+      const megaplayPromise = resolveMegaPlayClient(animeId, episode, edgeOptions).catch(
         () => [] as MultiStreamResult["servers"]
       );
       const kaaPromise = resolveKaaClient(animeId, episode).catch(
@@ -600,13 +600,13 @@ export const streamApi = {
       );
 
       let kaaSettled = false;
-      let zokoSettled = false;
+      let megaplaySettled = false;
       const trackedKaa = kaaPromise.then((list) => {
         kaaSettled = true;
         return list;
       });
-      const trackedZoko = zokoPromise.then((list) => {
-        zokoSettled = true;
+      const trackedMegaPlay = megaplayPromise.then((list) => {
+        megaplaySettled = true;
         return list;
       });
 
@@ -614,14 +614,14 @@ export const streamApi = {
         Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallbackVal), ms))]);
 
       const firstReady = await Promise.race([
-        trackedZoko.then((list) => ({ who: "zoko" as const, list })),
+        trackedMegaPlay.then((list) => ({ who: "megaplay" as const, list })),
         trackedKaa.then((list) => ({ who: "kaa" as const, list })),
       ]);
 
-      if (firstReady.who === "zoko") {
-        zokoServers = firstReady.list;
+      if (firstReady.who === "megaplay") {
+        megaplayServers = firstReady.list;
         if (firstReady.list.length > 0) {
-          clientServers = await waitWithCap(trackedKaa, 2800, []);
+          clientServers = await waitWithCap(trackedKaa, 1800, []);
           if (!kaaSettled && onAdditionalServers) {
             trackedKaa.then((lateKaa) => {
               if (lateKaa.length > 0) onAdditionalServers(lateKaa);
@@ -633,15 +633,21 @@ export const streamApi = {
       } else {
         clientServers = firstReady.list;
         if (firstReady.list.length > 0) {
-          zokoServers = await waitWithCap(trackedZoko, 2800, []);
-          if (!zokoSettled && onAdditionalServers) {
-            trackedZoko.then((lateZoko) => {
-              if (lateZoko.length > 0) onAdditionalServers(lateZoko);
+          megaplayServers = await waitWithCap(trackedMegaPlay, 2800, []);
+          if (!megaplaySettled && onAdditionalServers) {
+            trackedMegaPlay.then((lateMp) => {
+              if (lateMp.length > 0) onAdditionalServers(lateMp);
             });
           }
         } else {
-          zokoServers = await trackedZoko;
+          megaplayServers = await trackedMegaPlay;
         }
+      }
+
+      if (megaplayServers.length === 0 && clientServers.length === 0) {
+        zokoServers = await resolveZokoClient(animeId, episode, edgeOptions).catch(
+          () => [] as MultiStreamResult["servers"]
+        );
       }
     };
 
@@ -660,9 +666,8 @@ export const streamApi = {
         })),
       }));
 
-    // Always request backend servers in parallel with client resolvers so reliable
-    // AnimeHeaven 1080p streams (Aether HD / Orion HD via Cloudflare Worker) are never
-    // skipped when ZokoAnime returns a WAF-blocked hls.dramahot.top URL.
+    // Always request backend servers in parallel with client resolvers so Nova HD / Aether HD /
+    // Orion HD append automatically alongside Zenith HD (MegaPlay).
     let backendSettled = false;
     const backendPromise = fetchApi<MultiStreamResult>(
       fresh ? `/stream/${animeId}/${episode}?fresh=1` : `/stream/${animeId}/${episode}`,
@@ -677,14 +682,19 @@ export const streamApi = {
       });
 
     if (fresh) {
-      const [, backendRes] = await Promise.all([resolveZokoAndKaa(), backendPromise]);
+      const [, backendRes] = await Promise.all([resolveEdgeClients(), backendPromise]);
       backendValue = backendRes;
     } else {
-      await resolveZokoAndKaa();
-      if (zokoServers.length === 0 && clientServers.length === 0) {
+      await resolveEdgeClients();
+      if (megaplayServers.length === 0 && zokoServers.length === 0 && clientServers.length === 0) {
         backendValue = await backendPromise;
       } else {
-        const waitMs = clientServers.length === 0 ? 10500 : 4500;
+        const waitMs =
+          megaplayServers.length > 0
+            ? 1800
+            : clientServers.length === 0
+              ? 10500
+              : 4500;
         backendValue = await Promise.race([
           backendPromise,
           new Promise<MultiStreamResult | null>((r) => setTimeout(() => r(null), waitMs)),
@@ -705,16 +715,23 @@ export const streamApi = {
     const nonItalianBackend = backendServers.filter((s) => !isItalianHardsubServer(s.id));
     const italianBackend = backendServers.filter((s) => isItalianHardsubServer(s.id));
     const hasKaa = backendServers.some((s) => s.id.startsWith("kaa-"));
+    const megaplayBackend = nonItalianBackend.filter((s) => s.id.startsWith("megaplay-"));
     const animeggBackend = nonItalianBackend.filter((s) => s.id.startsWith("animegg-"));
     const otherReliableBackend = nonItalianBackend.filter(
-      (s) => !s.id.startsWith("animegg-") && !isZokoServer(s.id)
+      (s) =>
+        !s.id.startsWith("megaplay-") &&
+        !s.id.startsWith("animegg-") &&
+        !isZokoServer(s.id)
     );
+    const hasMegaPlay = megaplayServers.length > 0 || megaplayBackend.length > 0;
     const mergedClean = [
+      ...megaplayServers,
+      ...megaplayBackend,
       ...animeggBackend,
       ...(hasKaa ? [] : clientServers),
       ...otherReliableBackend,
-      ...zokoServers,
-      ...nonItalianBackend.filter((s) => isZokoServer(s.id)),
+      ...(hasMegaPlay ? [] : zokoServers),
+      ...(hasMegaPlay ? [] : nonItalianBackend.filter((s) => isZokoServer(s.id))),
     ];
 
     res.servers = [...mergedClean, ...italianBackend];
@@ -774,18 +791,30 @@ export const streamApi = {
       }
     }
 
-    // Propagate any stream-native skip intervals (e.g. from Zoko) onto SUB servers lacking skips
+    // Propagate any stream-native skip intervals & storyboard thumbnails (e.g. from MegaPlay/Zoko)
+    // onto SUB servers lacking them.
     const sharedSkips = res.servers.find((s) => s.skips && s.skips.length > 0)?.skips;
-    if (sharedSkips) {
-      res.servers = res.servers.map((server) =>
-        (server.category || "SUB") === "SUB" && (!server.skips || server.skips.length === 0)
-          ? { ...server, skips: sharedSkips }
-          : server
-      );
+    const sharedThumbs = res.servers.find((s) => Boolean(s.thumbnails))?.thumbnails;
+    if (sharedSkips || sharedThumbs) {
+      res.servers = res.servers.map((server) => {
+        if ((server.category || "SUB") !== "SUB") return server;
+        const patch: Partial<typeof server> = {};
+        if (sharedSkips && (!server.skips || server.skips.length === 0)) {
+          patch.skips = sharedSkips;
+        }
+        if (sharedThumbs && !server.thumbnails) {
+          patch.thumbnails = sharedThumbs;
+        }
+        return Object.keys(patch).length > 0 ? { ...server, ...patch } : server;
+      });
     }
 
-    // Pick best default server: Nova HD (AnimeGG multi-quality 1080p) > reliable English soft-subbed SUB >
+    // Pick best default server: Zenith HD (MegaPlay 1080p HLS + soft subs + thumbnails + skips) >
+    // Nova HD (AnimeGG multi-quality 1080p) > reliable English soft-subbed SUB >
     // reliable non-Italian/non-Zoko SUB (Aether HD / Orion HD) > non-Italian soft-subbed SUB > any non-Italian SUB > any SUB
+    const megaplaySubIdx = res.servers.findIndex(
+      (s) => (s.category || "SUB") === "SUB" && s.id.startsWith("megaplay-")
+    );
     const novaSubIdx = res.servers.findIndex(
       (s) => (s.category || "SUB") === "SUB" && s.id.startsWith("animegg-")
     );
@@ -816,7 +845,8 @@ export const streamApi = {
     );
     const anySubIdx = res.servers.findIndex((s) => (s.category || "SUB") === "SUB");
 
-    if (novaSubIdx !== -1) res.default = novaSubIdx;
+    if (megaplaySubIdx !== -1) res.default = megaplaySubIdx;
+    else if (novaSubIdx !== -1) res.default = novaSubIdx;
     else if (reliableEngSubIdx !== -1) res.default = reliableEngSubIdx;
     else if (reliableSubIdx !== -1) res.default = reliableSubIdx;
     else if (cleanEngSubIdx !== -1) res.default = cleanEngSubIdx;

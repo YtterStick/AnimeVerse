@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import https from "https";
 import { ANIME } from "@consumet/extensions";
 import axios from "axios";
@@ -58,6 +59,8 @@ export class ConsumetStreamProvider implements StreamProvider {
   private animeUnity: any;
   private readonly providerTimeoutMs = 8500;
   private readonly animeggSlugCache = new Map<number, { slug: string; expiresAt: number }>();
+  private megaplayEncKey = "i?LMTAx0Q6,:}50U";
+  private megaplayEncIv = "W0;27ToaUpl_P%'c";
 
   constructor() {
     this.kaa = new ANIME.KickAssAnime();
@@ -894,6 +897,203 @@ export class ConsumetStreamProvider implements StreamProvider {
     return servers;
   }
 
+  // ─── MegaPlay (megaplay.buzz) Full-Catalog 1080p HLS (SUB + DUB) ─
+
+  private decryptMegaPlayEnc(enc: string, keyStr: string, ivStr: string): string | null {
+    try {
+      const pad = (str: string, len: number) => {
+        const buf = Buffer.alloc(len);
+        Buffer.from(str, "utf8").copy(buf, 0, 0, Math.min(len, Buffer.byteLength(str)));
+        return buf;
+      };
+      let b64 = enc.trim().replace(/-/g, "+").replace(/_/g, "/");
+      const mod = b64.length % 4;
+      if (mod) b64 += "====".slice(mod);
+      const decipher = crypto.createDecipheriv("aes-256-cbc", pad(keyStr, 32), pad(ivStr, 16));
+      const decrypted = Buffer.concat([
+        decipher.update(Buffer.from(b64, "base64")),
+        decipher.final(),
+      ]).toString("utf8");
+      const parsed = JSON.parse(decrypted);
+      return typeof parsed?.file === "string" && parsed.file.trim()
+        ? this.sanitizeUrl(parsed.file)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async refreshMegaPlayKeys(embedHtml: string): Promise<boolean> {
+    try {
+      const scriptUrl = embedHtml.match(/https?:\/\/megaplay\.buzz\/lib\/e1-player[^"'\s<>]*/i)?.[0];
+      if (!scriptUrl) return false;
+      const res = await axios.get(scriptUrl, {
+        headers: {
+          "User-Agent": USER_AGENT,
+          Referer: "https://megaplay.buzz/",
+        },
+        timeout: 6000,
+      });
+      const js = String(res.data || "");
+      const keyMatch = js.match(/SOURCE_ENC_KEY\s*=\s*"([^"]+)"/);
+      const ivMatch = js.match(/SOURCE_ENC_IV\s*=\s*"([^"]+)"/);
+      if (!keyMatch?.[1] || !ivMatch?.[1]) return false;
+      const changed = keyMatch[1] !== this.megaplayEncKey || ivMatch[1] !== this.megaplayEncIv;
+      this.megaplayEncKey = keyMatch[1];
+      this.megaplayEncIv = ivMatch[1];
+      return changed;
+    } catch {
+      return false;
+    }
+  }
+
+  private normalizeMegaPlayTracks(rawTracks: any): {
+    subtitles: SubtitleTrack[];
+    thumbnails?: string;
+  } {
+    if (!Array.isArray(rawTracks)) return { subtitles: [] };
+
+    const scored: Array<{ track: SubtitleTrack; priority: number }> = [];
+    let thumbnails: string | undefined;
+
+    for (let i = 0; i < rawTracks.length; i++) {
+      const raw = rawTracks[i];
+      const url = this.sanitizeUrl(String(raw?.file || ""));
+      if (!url || !url.startsWith("http")) continue;
+
+      const kind = String(raw?.kind || "").toLowerCase();
+      if (kind === "thumbnails") {
+        if (!thumbnails) {
+          thumbnails = this.proxyUrl(url, undefined, "https://megaplay.buzz/");
+        }
+        continue;
+      }
+
+      const isCaption =
+        kind === "captions" ||
+        kind === "subtitles" ||
+        (/\.(?:vtt|srt)(?:$|\?)/i.test(url) && !/thumbnail/i.test(url));
+      if (!isCaption) continue;
+
+      const rawLabel = String(raw?.label || "").trim();
+      const isEnglish = /\benglish\b/i.test(rawLabel) || (!rawLabel && Boolean(raw?.default));
+      const isSigns = /signs\s*&?\s*songs/i.test(rawLabel);
+      const label = isEnglish
+        ? isSigns
+          ? "English (Signs & Songs)"
+          : "English"
+        : rawLabel.replace(/\s*\((?:SRT|ASS|VTT)\)\s*/gi, "").trim() || "Subtitles";
+
+      let lang = "und";
+      const lower = label.toLowerCase();
+      if (/\benglish\b/.test(lower)) lang = "en";
+      else if (/\barabic\b/.test(lower)) lang = "ar";
+      else if (/\bfrench\b|fran[cç]ais/.test(lower)) lang = "fr";
+      else if (/\bgerman\b|deutsch/.test(lower)) lang = "de";
+      else if (/\bitalian\b|italiano/.test(lower)) lang = "it";
+      else if (/\bportuguese\b|portugu[eê]s/.test(lower)) lang = "pt";
+      else if (/\brussian\b/.test(lower)) lang = "ru";
+      else if (/\bspanish\b|espa[nñ]ol/.test(lower)) lang = "es";
+      else if (/\bjapanese\b/.test(lower)) lang = "ja";
+      else if (/\bindonesian\b/.test(lower)) lang = "id";
+      else if (/\bthai\b/.test(lower)) lang = "th";
+      else if (/\bvietnamese\b/.test(lower)) lang = "vi";
+      else if (/\bkorean\b/.test(lower)) lang = "ko";
+      else if (/\bchinese\b/.test(lower)) lang = "zh";
+
+      let priority = 0;
+      if (isEnglish && !isSigns) priority += 100;
+      else if (isEnglish) priority += 40;
+      if (raw?.default && isEnglish && !isSigns) priority += 20;
+
+      scored.push({
+        priority,
+        track: {
+          id: `megaplay-sub-track-${i}`,
+          url: this.proxyUrl(url, undefined, "https://megaplay.buzz/"),
+          label,
+          lang: lang === "und" && isEnglish ? "en" : lang,
+          type: "vtt",
+        },
+      });
+    }
+
+    scored.sort((a, b) => b.priority - a.priority);
+    return {
+      subtitles: scored.map((item) => item.track),
+      ...(thumbnails ? { thumbnails } : {}),
+    };
+  }
+
+  private async fetchMegaPlayServers(animeId: number, episode: number): Promise<StreamServer[]> {
+    const categories: Array<"SUB" | "DUB"> = ["SUB", "DUB"];
+    const resolved = await Promise.all(
+      categories.map(async (category): Promise<StreamServer | null> => {
+        const mode = category === "DUB" ? "dub" : "sub";
+        const embedUrl = `https://megaplay.buzz/stream/mal/${animeId}/${episode}/${mode}`;
+        try {
+          const embedRes = await axios.get(embedUrl, {
+            headers: {
+              "User-Agent": USER_AGENT,
+              Referer: "https://gogoanime.me.uk/",
+            },
+            timeout: 7000,
+          });
+          const html = String(embedRes.data || "");
+          const dataId = html.match(/data-id="(\d+)"/)?.[1];
+          if (!dataId) return null;
+
+          const srcRes = await axios.get(`https://megaplay.buzz/stream/getSources?id=${dataId}`, {
+            headers: {
+              "User-Agent": USER_AGENT,
+              Referer: embedUrl,
+              "X-Requested-With": "XMLHttpRequest",
+            },
+            timeout: 7000,
+          });
+          const json = srcRes.data;
+          if (!json || typeof json !== "object") return null;
+
+          let streamUrl: string | null = null;
+          if (json.sources && !Array.isArray(json.sources) && typeof json.sources.file === "string") {
+            streamUrl = this.sanitizeUrl(json.sources.file);
+          } else if (Array.isArray(json.sources) && typeof json.sources[0]?.file === "string") {
+            streamUrl = this.sanitizeUrl(json.sources[0].file);
+          } else if (typeof json.enc === "string" && json.enc.trim()) {
+            streamUrl = this.decryptMegaPlayEnc(json.enc, this.megaplayEncKey, this.megaplayEncIv);
+            if (!streamUrl) {
+              const updated = await this.refreshMegaPlayKeys(html);
+              if (updated) {
+                streamUrl = this.decryptMegaPlayEnc(json.enc, this.megaplayEncKey, this.megaplayEncIv);
+              }
+            }
+          }
+
+          if (!streamUrl || !streamUrl.startsWith("http")) return null;
+
+          const { subtitles, thumbnails } = this.normalizeMegaPlayTracks(json.tracks);
+          const skips = this.normalizeZokoSkips(json);
+
+          return {
+            id: `megaplay-${mode}-0`,
+            name: "Zenith HD",
+            category,
+            url: this.proxyUrl(streamUrl, undefined, "https://megaplay.buzz/"),
+            type: "hls",
+            quality: "Auto",
+            subtitles,
+            ...(thumbnails ? { thumbnails } : {}),
+            ...(skips.length > 0 ? { skips } : {}),
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    return resolved.filter((s): s is StreamServer => Boolean(s));
+  }
+
   // ─── ZokoAnime (zokoanime.video) Clean English SUB & DUB Resolver ─
 
   private decodeZokoPayload(b64: string): any | null {
@@ -1550,7 +1750,13 @@ export class ConsumetStreamProvider implements StreamProvider {
   }
 
   private pickDefaultServerIndex(servers: StreamServer[]): number {
-    // 0. Always prefer Nova HD (AnimeGG multi-quality 1080p) by default
+    // 0. Always prefer Zenith HD (MegaPlay full-catalog 1080p HLS + soft subs + thumbnails + skips)
+    const zenithSub = servers.findIndex(
+      (s) => s.category === "SUB" && s.id.startsWith("megaplay-")
+    );
+    if (zenithSub !== -1) return zenithSub;
+
+    // 1. Prefer Nova HD (AnimeGG multi-quality 1080p)
     const novaSub = servers.findIndex(
       (s) => s.category === "SUB" && s.id.startsWith("animegg-")
     );
@@ -1623,7 +1829,8 @@ export class ConsumetStreamProvider implements StreamProvider {
       `[StreamProvider] Resolved Metadata: "${meta.title}" | EN: "${meta.titleEnglish}" (${meta.year})`
     );
 
-    const [kaaServers, aggServers, ahServers, zokoServers, auServers] = await Promise.all([
+    const [mpServers, kaaServers, aggServers, ahServers, zokoServers, auServers] = await Promise.all([
+      this.withProviderTimeout("MegaPlay", this.fetchMegaPlayServers(animeId, episode), 10000),
       this.withProviderTimeout("KAA", this.fetchKAAServers(meta, episode)),
       this.withProviderTimeout("AnimeGG", this.fetchAnimeGGServers(meta, episode), 14000),
       this.withProviderTimeout("AnimeHeaven", this.fetchAnimeHeavenServers(meta, episode)),
@@ -1631,23 +1838,33 @@ export class ConsumetStreamProvider implements StreamProvider {
       this.withProviderTimeout("AnimeUnity", this.fetchAnimeUnityServers(meta, episode)),
     ]);
 
-    const zokoSkips = (zokoServers || []).find((s) => s.skips && s.skips.length > 0)?.skips;
+    const mpSub = (mpServers || []).filter((s) => s.category === "SUB");
+    const mpDub = (mpServers || []).filter((s) => s.category === "DUB");
+    const sharedSkips =
+      (mpServers || []).find((s) => s.skips && s.skips.length > 0)?.skips ||
+      (zokoServers || []).find((s) => s.skips && s.skips.length > 0)?.skips;
+    const sharedThumbs = (mpServers || []).find((s) => Boolean(s.thumbnails))?.thumbnails;
     const rawSubServers = [
+      ...mpSub,
       ...(kaaServers || []).filter((s) => s.category === "SUB"),
       ...(aggServers || []).filter((s) => s.category === "SUB"),
       ...(ahServers || []).filter((s) => s.category === "SUB"),
-      ...(zokoServers || []).filter((s) => s.category === "SUB"),
+      ...(mpSub.length > 0 ? [] : (zokoServers || []).filter((s) => s.category === "SUB")),
       ...(auServers || []).filter((s) => s.category === "SUB"),
     ];
-    const subServers = zokoSkips
-      ? rawSubServers.map((s) =>
-          s.skips && s.skips.length > 0 ? s : { ...s, skips: zokoSkips }
-        )
-      : rawSubServers;
+    const subServers =
+      sharedSkips || sharedThumbs
+        ? rawSubServers.map((s) => ({
+            ...s,
+            ...(sharedSkips && (!s.skips || s.skips.length === 0) ? { skips: sharedSkips } : {}),
+            ...(sharedThumbs && !s.thumbnails ? { thumbnails: sharedThumbs } : {}),
+          }))
+        : rawSubServers;
     const dubServers = [
+      ...mpDub,
       ...(kaaServers || []).filter((s) => s.category === "DUB"),
       ...(aggServers || []).filter((s) => s.category === "DUB"),
-      ...(zokoServers || []).filter((s) => s.category === "DUB"),
+      ...(mpDub.length > 0 ? [] : (zokoServers || []).filter((s) => s.category === "DUB")),
     ];
 
     const allServers = [...subServers, ...dubServers];
