@@ -66,30 +66,226 @@ function b64UrlToBytes(enc: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+  if (typeof AbortController === "undefined") {
+    return fetch(url);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal }).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
+// ── Pure-JS AES-256-CBC fallback (for mobile WebViews without crypto.subtle) ──
+function gfMul(a: number, b: number): number {
+  let p = 0;
+  let x = a;
+  let y = b;
+  for (let i = 0; i < 8; i++) {
+    if (y & 1) p ^= x;
+    const hi = x & 0x80;
+    x = (x << 1) & 0xff;
+    if (hi) x ^= 0x1b;
+    y >>= 1;
+  }
+  return p;
+}
+
+function rotl8(x: number, n: number): number {
+  return ((x << n) | (x >>> (8 - n))) & 0xff;
+}
+
+const AES_SBOX = new Uint8Array(256);
+const AES_INV_SBOX = new Uint8Array(256);
+(() => {
+  const gfInv = new Uint8Array(256);
+  for (let a = 1; a < 256; a++) {
+    for (let b = 1; b < 256; b++) {
+      if (gfMul(a, b) === 1) {
+        gfInv[a] = b;
+        break;
+      }
+    }
+  }
+  for (let a = 0; a < 256; a++) {
+    const inv = gfInv[a];
+    const s = inv ^ rotl8(inv, 1) ^ rotl8(inv, 2) ^ rotl8(inv, 3) ^ rotl8(inv, 4) ^ 0x63;
+    AES_SBOX[a] = s;
+    AES_INV_SBOX[s] = a;
+  }
+})();
+
+const AES_RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40];
+
+function aes256ExpandKey(key: Uint8Array): Uint8Array {
+  // 15 round keys * 16 bytes = 240 bytes (Nk = 8, Nr = 14)
+  const w = new Uint8Array(240);
+  w.set(key.subarray(0, 32), 0);
+  const tmp = new Uint8Array(4);
+  for (let i = 8; i < 60; i++) {
+    const off = (i - 1) * 4;
+    tmp[0] = w[off];
+    tmp[1] = w[off + 1];
+    tmp[2] = w[off + 2];
+    tmp[3] = w[off + 3];
+    if (i % 8 === 0) {
+      const t = tmp[0];
+      tmp[0] = AES_SBOX[tmp[1]] ^ AES_RCON[i / 8 - 1];
+      tmp[1] = AES_SBOX[tmp[2]];
+      tmp[2] = AES_SBOX[tmp[3]];
+      tmp[3] = AES_SBOX[t];
+    } else if (i % 8 === 4) {
+      tmp[0] = AES_SBOX[tmp[0]];
+      tmp[1] = AES_SBOX[tmp[1]];
+      tmp[2] = AES_SBOX[tmp[2]];
+      tmp[3] = AES_SBOX[tmp[3]];
+    }
+    const dst = i * 4;
+    const prev = (i - 8) * 4;
+    w[dst] = w[prev] ^ tmp[0];
+    w[dst + 1] = w[prev + 1] ^ tmp[1];
+    w[dst + 2] = w[prev + 2] ^ tmp[2];
+    w[dst + 3] = w[prev + 3] ^ tmp[3];
+  }
+  return w;
+}
+
+function aesAddRoundKey(s: Uint8Array, rk: Uint8Array, round: number): void {
+  const off = round * 16;
+  for (let i = 0; i < 16; i++) s[i] ^= rk[off + i];
+}
+
+function aesInvShiftRows(s: Uint8Array): void {
+  // Column-major 4x4 state
+  let t = s[13];
+  s[13] = s[9];
+  s[9] = s[5];
+  s[5] = s[1];
+  s[1] = t;
+
+  t = s[2];
+  s[2] = s[10];
+  s[10] = t;
+  t = s[6];
+  s[6] = s[14];
+  s[14] = t;
+
+  t = s[3];
+  s[3] = s[7];
+  s[7] = s[11];
+  s[11] = s[15];
+  s[15] = t;
+}
+
+function aesInvSubBytes(s: Uint8Array): void {
+  for (let i = 0; i < 16; i++) s[i] = AES_INV_SBOX[s[i]];
+}
+
+function aesInvMixColumns(s: Uint8Array): void {
+  for (let c = 0; c < 4; c++) {
+    const i = c * 4;
+    const a0 = s[i];
+    const a1 = s[i + 1];
+    const a2 = s[i + 2];
+    const a3 = s[i + 3];
+    s[i] = gfMul(a0, 14) ^ gfMul(a1, 11) ^ gfMul(a2, 13) ^ gfMul(a3, 9);
+    s[i + 1] = gfMul(a0, 9) ^ gfMul(a1, 14) ^ gfMul(a2, 11) ^ gfMul(a3, 13);
+    s[i + 2] = gfMul(a0, 13) ^ gfMul(a1, 9) ^ gfMul(a2, 14) ^ gfMul(a3, 11);
+    s[i + 3] = gfMul(a0, 11) ^ gfMul(a1, 13) ^ gfMul(a2, 9) ^ gfMul(a3, 14);
+  }
+}
+
+export function decryptAes256CbcFallback(
+  ciphertext: Uint8Array,
+  keyBytes: Uint8Array,
+  ivBytes: Uint8Array
+): Uint8Array | null {
+  if (
+    ciphertext.length === 0 ||
+    ciphertext.length % 16 !== 0 ||
+    keyBytes.length !== 32 ||
+    ivBytes.length !== 16
+  ) {
+    return null;
+  }
+  const rk = aes256ExpandKey(keyBytes);
+  const out = new Uint8Array(ciphertext.length);
+  const state = new Uint8Array(16);
+
+  for (let off = 0; off < ciphertext.length; off += 16) {
+    state.set(ciphertext.subarray(off, off + 16), 0);
+    aesAddRoundKey(state, rk, 14);
+    for (let round = 13; round >= 1; round--) {
+      aesInvShiftRows(state);
+      aesInvSubBytes(state);
+      aesAddRoundKey(state, rk, round);
+      aesInvMixColumns(state);
+    }
+    aesInvShiftRows(state);
+    aesInvSubBytes(state);
+    aesAddRoundKey(state, rk, 0);
+
+    for (let j = 0; j < 16; j++) {
+      out[off + j] = state[j] ^ (off === 0 ? ivBytes[j] : ciphertext[off - 16 + j]);
+    }
+  }
+
+  const pad = out[out.length - 1];
+  if (pad < 1 || pad > 16 || pad > out.length) return null;
+  for (let i = out.length - pad; i < out.length; i++) {
+    if (out[i] !== pad) return null;
+  }
+  return out.subarray(0, out.length - pad);
+}
+
+function parseDecryptedFileUrl(bytes: Uint8Array): string | null {
+  const text = new TextDecoder().decode(bytes);
+  const parsed = JSON.parse(text) as { file?: unknown };
+  return typeof parsed?.file === "string" && parsed.file.trim()
+    ? sanitizeUrl(parsed.file)
+    : null;
+}
+
 async function decryptMegaPlayEnc(
   enc: string,
   keyStr: string,
   ivStr: string
 ): Promise<string | null> {
-  if (typeof window === "undefined" || !window.crypto?.subtle) return null;
+  const keyBytes = padKeyBytes(keyStr, 32);
+  const ivBytes = padKeyBytes(ivStr, 16);
+  let cipherBytes: Uint8Array<ArrayBuffer>;
   try {
-    const key = await window.crypto.subtle.importKey(
-      "raw",
-      padKeyBytes(keyStr, 32),
-      { name: "AES-CBC" },
-      false,
-      ["decrypt"]
-    );
-    const decrypted = await window.crypto.subtle.decrypt(
-      { name: "AES-CBC", iv: padKeyBytes(ivStr, 16) },
-      key,
-      b64UrlToBytes(enc)
-    );
-    const text = new TextDecoder().decode(decrypted);
-    const parsed = JSON.parse(text) as { file?: unknown };
-    return typeof parsed?.file === "string" && parsed.file.trim()
-      ? sanitizeUrl(parsed.file)
-      : null;
+    cipherBytes = b64UrlToBytes(enc);
+  } catch {
+    return null;
+  }
+
+  if (typeof window !== "undefined" && window.crypto?.subtle) {
+    try {
+      const key = await window.crypto.subtle.importKey(
+        "raw",
+        keyBytes,
+        { name: "AES-CBC" },
+        false,
+        ["decrypt"]
+      );
+      const decrypted = await window.crypto.subtle.decrypt(
+        { name: "AES-CBC", iv: ivBytes },
+        key,
+        cipherBytes
+      );
+      const url = parseDecryptedFileUrl(new Uint8Array(decrypted));
+      if (url) return url;
+    } catch {
+      // Fall through to pure-JS AES-256-CBC fallback
+    }
+  }
+
+  try {
+    const plain = decryptAes256CbcFallback(cipherBytes, keyBytes, ivBytes);
+    if (!plain) return null;
+    return parseDecryptedFileUrl(plain);
   } catch {
     return null;
   }
@@ -103,9 +299,7 @@ async function fetchTextThroughProxy(
   const candidates = options.buildProxyUrls(targetUrl, referer);
   for (const proxyUrl of candidates) {
     try {
-      const res = await fetch(proxyUrl, {
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
+      const res = await fetchWithTimeout(proxyUrl, REQUEST_TIMEOUT_MS);
       if (!res.ok) continue;
       const text = await res.text();
       if (text && text.trim()) return text;

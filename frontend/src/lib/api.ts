@@ -20,7 +20,6 @@ import { resolveKnownStream } from "./knownStreamResolver";
 import { resolveMegaPlayClient } from "./megaplayDirectResolver";
 import { resolveExternalEnglishSubtitles } from "./subtitleFallbackResolver";
 import { supabase, isSupabaseConfigured } from "./supabase";
-import { resolveZokoClient } from "./zokoDirectResolver";
 
 export type { SkipInterval };
 
@@ -78,7 +77,12 @@ function markRenderColdAndWake(): void {
 function probeRenderWarmthBackground(): void {
   if (import.meta.env.DEV || renderProbeStarted || renderIsWarm) return;
   renderProbeStarted = true;
-  fetch(`${API_BASE}/health`, { cache: "no-store", signal: AbortSignal.timeout(12_000) })
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+  const timer = controller ? window.setTimeout(() => controller.abort(), 12_000) : undefined;
+  fetch(`${API_BASE}/health`, {
+    cache: "no-store",
+    ...(controller ? { signal: controller.signal } : {}),
+  })
     .then((res) => {
       if (res.ok) {
         renderIsWarm = true;
@@ -87,6 +91,9 @@ function probeRenderWarmthBackground(): void {
     })
     .catch(() => {
       renderProbeStarted = false;
+    })
+    .finally(() => {
+      if (timer !== undefined) clearTimeout(timer);
     });
 }
 
@@ -598,9 +605,8 @@ export const streamApi = {
 
     // 1. Resolve MegaPlay (Zenith HD — full-catalog 1080p HLS SUB+DUB with soft English VTT subtitles,
     // storyboard thumbnails, skip markers, and Cloudflare Worker support) and KAA in parallel.
-    // Only fall back to ZokoAnime (Mirage HD) if both MegaPlay and KAA return zero servers.
+    // Mirage HD (ZokoAnime) is removed because its upstream host is dead.
     let megaplayServers: MultiStreamResult["servers"] = [];
-    let zokoServers: MultiStreamResult["servers"] = [];
     let clientServers: MultiStreamResult["servers"] = [];
     let backendValue: MultiStreamResult | null = null;
 
@@ -656,28 +662,24 @@ export const streamApi = {
           megaplayServers = await trackedMegaPlay;
         }
       }
-
-      if (megaplayServers.length === 0 && clientServers.length === 0) {
-        zokoServers = await resolveZokoClient(animeId, episode, edgeOptions).catch(
-          () => [] as MultiStreamResult["servers"]
-        );
-      }
     };
 
     const rewriteBackendServers = (raw: MultiStreamResult | null): MultiStreamResult["servers"] =>
-      (raw?.servers || []).map((s) => ({
-        ...s,
-        url: rewriteStreamUrlToEdgeProxy(s.url),
-        qualities: s.qualities?.map((q) => ({
-          ...q,
-          url: rewriteStreamUrlToEdgeProxy(q.url),
-        })),
-        thumbnails: s.thumbnails ? rewriteStreamUrlToEdgeProxy(s.thumbnails) : s.thumbnails,
-        subtitles: s.subtitles?.map((sub) => ({
-          ...sub,
-          url: rewriteStreamUrlToEdgeProxy(sub.url),
-        })),
-      }));
+      (raw?.servers || [])
+        .filter((s) => !isZokoServer(s.id))
+        .map((s) => ({
+          ...s,
+          url: rewriteStreamUrlToEdgeProxy(s.url),
+          qualities: s.qualities?.map((q) => ({
+            ...q,
+            url: rewriteStreamUrlToEdgeProxy(q.url),
+          })),
+          thumbnails: s.thumbnails ? rewriteStreamUrlToEdgeProxy(s.thumbnails) : s.thumbnails,
+          subtitles: s.subtitles?.map((sub) => ({
+            ...sub,
+            url: rewriteStreamUrlToEdgeProxy(sub.url),
+          })),
+        }));
 
     // Always request backend servers in parallel with client resolvers so Nova HD / Aether HD /
     // Orion HD append automatically alongside Zenith HD (MegaPlay).
@@ -699,7 +701,7 @@ export const streamApi = {
       backendValue = backendRes;
     } else {
       await resolveEdgeClients();
-      if (megaplayServers.length === 0 && zokoServers.length === 0 && clientServers.length === 0) {
+      if (megaplayServers.length === 0 && clientServers.length === 0) {
         backendValue = await backendPromise;
       } else {
         const waitMs =
@@ -736,15 +738,12 @@ export const streamApi = {
         !s.id.startsWith("animegg-") &&
         !isZokoServer(s.id)
     );
-    const hasMegaPlay = megaplayServers.length > 0 || megaplayBackend.length > 0;
     const mergedClean = [
       ...megaplayServers,
       ...megaplayBackend,
       ...animeggBackend,
       ...(hasKaa ? [] : clientServers),
       ...otherReliableBackend,
-      ...(hasMegaPlay ? [] : zokoServers),
-      ...(hasMegaPlay ? [] : nonItalianBackend.filter((s) => isZokoServer(s.id))),
     ];
 
     res.servers = [...mergedClean, ...italianBackend];

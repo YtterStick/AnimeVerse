@@ -1829,27 +1829,23 @@ export class ConsumetStreamProvider implements StreamProvider {
       `[StreamProvider] Resolved Metadata: "${meta.title}" | EN: "${meta.titleEnglish}" (${meta.year})`
     );
 
-    const [mpServers, kaaServers, aggServers, ahServers, zokoServers, auServers] = await Promise.all([
+    const [mpServers, kaaServers, aggServers, ahServers, auServers] = await Promise.all([
       this.withProviderTimeout("MegaPlay", this.fetchMegaPlayServers(animeId, episode), 10000),
       this.withProviderTimeout("KAA", this.fetchKAAServers(meta, episode)),
       this.withProviderTimeout("AnimeGG", this.fetchAnimeGGServers(meta, episode), 14000),
       this.withProviderTimeout("AnimeHeaven", this.fetchAnimeHeavenServers(meta, episode)),
-      this.withProviderTimeout("ZokoAnime", this.fetchZokoServers(animeId, episode)),
       this.withProviderTimeout("AnimeUnity", this.fetchAnimeUnityServers(meta, episode)),
     ]);
 
     const mpSub = (mpServers || []).filter((s) => s.category === "SUB");
     const mpDub = (mpServers || []).filter((s) => s.category === "DUB");
-    const sharedSkips =
-      (mpServers || []).find((s) => s.skips && s.skips.length > 0)?.skips ||
-      (zokoServers || []).find((s) => s.skips && s.skips.length > 0)?.skips;
+    const sharedSkips = (mpServers || []).find((s) => s.skips && s.skips.length > 0)?.skips;
     const sharedThumbs = (mpServers || []).find((s) => Boolean(s.thumbnails))?.thumbnails;
     const rawSubServers = [
       ...mpSub,
       ...(kaaServers || []).filter((s) => s.category === "SUB"),
       ...(aggServers || []).filter((s) => s.category === "SUB"),
       ...(ahServers || []).filter((s) => s.category === "SUB"),
-      ...(mpSub.length > 0 ? [] : (zokoServers || []).filter((s) => s.category === "SUB")),
       ...(auServers || []).filter((s) => s.category === "SUB"),
     ];
     const subServers =
@@ -1864,7 +1860,6 @@ export class ConsumetStreamProvider implements StreamProvider {
       ...mpDub,
       ...(kaaServers || []).filter((s) => s.category === "DUB"),
       ...(aggServers || []).filter((s) => s.category === "DUB"),
-      ...(mpDub.length > 0 ? [] : (zokoServers || []).filter((s) => s.category === "DUB")),
     ];
 
     const allServers = [...subServers, ...dubServers];
