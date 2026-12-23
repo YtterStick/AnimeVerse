@@ -908,6 +908,28 @@ export function VideoPlayer({
     }
   }, [isIosApp, isIosBrowser, isNativeApp]);
 
+  useEffect(() => {
+    const syncNativeFs = () => {
+      const fsEl =
+        document.fullscreenElement ||
+        (document as Document & { webkitFullscreenElement?: Element | null })
+          .webkitFullscreenElement ||
+        null;
+      const playerEl = playerRef.current?.el as HTMLElement | null;
+      if (fsEl && playerEl && (fsEl === playerEl || playerEl.contains(fsEl))) {
+        setIsFullscreen(true);
+      } else if (!fsEl && !iosLandscapeFs) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", syncNativeFs);
+    document.addEventListener("webkitfullscreenchange", syncNativeFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncNativeFs);
+      document.removeEventListener("webkitfullscreenchange", syncNativeFs);
+    };
+  }, [iosLandscapeFs]);
+
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (isLocked) return;
     const target = e.target as HTMLElement | null;
@@ -2361,10 +2383,15 @@ export function VideoPlayer({
             },
             smallLayout: {
               beforeSettingsMenu: null,
+              airPlayButton: null,
+              googleCastButton: null,
+              downloadButton: null,
+              chaptersMenu: null,
+              pipButton: null,
               settingsMenuItemsStart: qualitySubmenuNode,
               settingsMenuItemsEnd: subtitleStyleSubmenuNode,
               topControlsGroupStart: isFullscreen ? (
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onPointerDown={(e) => e.stopPropagation()}
@@ -2378,16 +2405,33 @@ export function VideoPlayer({
                   >
                     <ArrowLeft className="h-5 w-5" />
                   </button>
-                  <span className="av-nf-mobile-title">
-                    {episodeNumber != null
-                      ? `E${episodeNumber}${episodeTitle ? ` ${episodeTitle}` : ""}`
-                      : displaySeriesTitle}
-                  </span>
-                </div>
-              ) : null,
-              topControlsGroupEnd: (
-                <div className="flex items-center gap-1">
-                  {isNativeApp && isFullscreen && (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setVideoFit((fit) => {
+                        const next = fit === "contain" ? "cover" : "contain";
+                        showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
+                        return next;
+                      });
+                    }}
+                    className="av-nf-pill-btn av-nf-pill-btn-sm shrink-0"
+                    aria-label={
+                      videoFit === "cover"
+                        ? "Fit full video on screen"
+                        : "Fill screen and crop edges"
+                    }
+                  >
+                    {videoFit === "cover" ? (
+                      <Shrink className="h-3.5 w-3.5" />
+                    ) : (
+                      <Expand className="h-3.5 w-3.5" />
+                    )}
+                    <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
+                  </button>
+                  {isNativeApp && (
                     <button
                       type="button"
                       onPointerDown={(e) => e.stopPropagation()}
@@ -2396,40 +2440,16 @@ export function VideoPlayer({
                         e.stopPropagation();
                         setIsLocked(true);
                       }}
-                      className="av-nf-pill-btn av-nf-pill-btn-sm"
+                      className="av-nf-pill-btn av-nf-pill-btn-sm shrink-0"
                       aria-label="Lock playback controls"
                     >
                       <Lock className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  {isFullscreen && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onTouchStart={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setVideoFit((fit) => {
-                          const next = fit === "contain" ? "cover" : "contain";
-                          showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
-                          return next;
-                        });
-                      }}
-                      className="av-nf-pill-btn av-nf-pill-btn-sm"
-                      aria-label={
-                        videoFit === "cover"
-                          ? "Fit full video on screen"
-                          : "Fill screen and crop edges"
-                      }
-                    >
-                      {videoFit === "cover" ? (
-                        <Shrink className="h-3.5 w-3.5" />
-                      ) : (
-                        <Expand className="h-3.5 w-3.5" />
-                      )}
-                      <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
-                    </button>
-                  )}
+                </div>
+              ) : null,
+              topControlsGroupEnd: (
+                <div className="flex items-center gap-1">
                   {onNextEpisode && (
                     <button
                       type="button"

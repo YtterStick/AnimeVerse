@@ -767,6 +767,10 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  position: relative;
+  z-index: 60;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.14s ease;
 }
 
@@ -918,7 +922,14 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 /* Mobile portrait [data-sm] Netflix spacing */
 .vds-video-layout[data-sm] .vds-controls-group:first-child {
   padding: 8px 10px 0 !important;
-  gap: 4px;
+  gap: 2px;
+}
+
+.vds-video-layout[data-sm] .vds-controls-group:first-child .vds-button {
+  --media-button-size: 32px;
+  width: 32px !important;
+  height: 32px !important;
+  flex-shrink: 0;
 }
 
 .vds-video-layout[data-sm] .vds-controls-group:nth-last-child(2) {
