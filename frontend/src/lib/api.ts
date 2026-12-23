@@ -666,7 +666,7 @@ export const streamApi = {
     let backendSettled = false;
     const backendPromise = fetchApi<MultiStreamResult>(
       fresh ? `/stream/${animeId}/${episode}?fresh=1` : `/stream/${animeId}/${episode}`,
-      { timeoutMs: 12000, maxAttempts: 1 }
+      { timeoutMs: 65000, maxAttempts: 2 }
     )
       .catch(() => {
         markRenderColdAndWake();

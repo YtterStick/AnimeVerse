@@ -57,6 +57,7 @@ export class ConsumetStreamProvider implements StreamProvider {
   private kaa: any;
   private animeUnity: any;
   private readonly providerTimeoutMs = 8500;
+  private readonly animeggSlugCache = new Map<number, { slug: string; expiresAt: number }>();
 
   constructor() {
     this.kaa = new ANIME.KickAssAnime();
@@ -1020,59 +1021,70 @@ export class ConsumetStreamProvider implements StreamProvider {
     const servers: StreamServer[] = [];
 
     try {
-      const queries = this.buildAnimeHeavenQueries(meta);
-      const candidates = new Map<
-        string,
-        { slug: string; title: string; altTitles: string[]; epCount: number; score: number }
-      >();
+      const cachedSlug = this.animeggSlugCache.get(meta.malId);
+      let bestSlug =
+        cachedSlug && cachedSlug.expiresAt > Date.now() ? cachedSlug.slug : "";
 
-      for (const q of queries) {
-        try {
-          const searchRes = await this.fetchAnimeHeavenGet(
-            `https://www.animegg.org/search/?q=${encodeURIComponent(q)}`,
-            { "User-Agent": USER_AGENT, Referer: "https://www.animegg.org/" },
-            5500
-          );
-          const html = String(searchRes.data || "");
-          const cardRegex = /<a\s+href="\/series\/([^"]+)"\s+class="mse">([\s\S]*?)<\/a>/gi;
-          let foundStrong = false;
-          for (const m of html.matchAll(cardRegex)) {
-            const slug = m[1].trim();
-            if (!slug || candidates.has(slug)) continue;
-            const body = m[2];
-            const title = body.match(/<h2>([^<]+)<\/h2>/i)?.[1]?.trim() || "";
-            const altRaw = body.match(/Alt Titles\s*:\s*([^<]+)/i)?.[1]?.trim() || "";
-            const altTitles = altRaw
-              ? altRaw
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean)
-              : [];
-            const epMatch = body.match(/Episodes:\s*(\d+)/i)?.[1];
-            const epCount = epMatch ? parseInt(epMatch, 10) : 0;
+      if (!bestSlug) {
+        const queries = this.buildAnimeHeavenQueries(meta);
+        const candidates = new Map<
+          string,
+          { slug: string; title: string; altTitles: string[]; epCount: number; score: number }
+        >();
 
-            let score = this.scoreCandidate(meta, [title, ...altTitles], null, "TV");
-            if (epCount === 0) score -= 60;
-            else if (epCount >= episode) score += 10;
+        for (const q of queries) {
+          try {
+            const searchRes = await this.fetchAnimeHeavenGet(
+              `https://www.animegg.org/search/?q=${encodeURIComponent(q)}`,
+              { "User-Agent": USER_AGENT, Referer: "https://www.animegg.org/" },
+              5500
+            );
+            const html = String(searchRes.data || "");
+            const cardRegex = /<a\s+href="\/series\/([^"]+)"\s+class="mse">([\s\S]*?)<\/a>/gi;
+            let foundStrong = false;
+            for (const m of html.matchAll(cardRegex)) {
+              const slug = m[1].trim();
+              if (!slug || candidates.has(slug)) continue;
+              const body = m[2];
+              const title = body.match(/<h2>([^<]+)<\/h2>/i)?.[1]?.trim() || "";
+              const altRaw = body.match(/Alt Titles\s*:\s*([^<]+)/i)?.[1]?.trim() || "";
+              const altTitles = altRaw
+                ? altRaw
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                : [];
+              const epMatch = body.match(/Episodes:\s*(\d+)/i)?.[1];
+              const epCount = epMatch ? parseInt(epMatch, 10) : 0;
 
-            candidates.set(slug, { slug, title, altTitles, epCount, score });
-            if (score >= 70) foundStrong = true;
+              let score = this.scoreCandidate(meta, [title, ...altTitles], null, "TV");
+              if (epCount === 0) score -= 60;
+              else if (epCount >= episode) score += 10;
+
+              candidates.set(slug, { slug, title, altTitles, epCount, score });
+              if (score >= 70) foundStrong = true;
+            }
+            if (foundStrong) break;
+          } catch {
+            // Try next query variant
           }
-          if (foundStrong) break;
-        } catch {
-          // Try next query variant
         }
-      }
 
-      const best = [...candidates.values()].sort((a, b) => b.score - a.score)[0];
-      if (!best || best.score < 50) return servers;
+        const best = [...candidates.values()].sort((a, b) => b.score - a.score)[0];
+        if (!best || best.score < 50) return servers;
+        bestSlug = best.slug;
+        this.animeggSlugCache.set(meta.malId, {
+          slug: bestSlug,
+          expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+        });
+      }
 
       // Try direct episode URL first; fallback to series page lookup if slug format differs
       let epHtml = "";
       try {
         const directRes = await this.fetchAnimeHeavenGet(
-          `https://www.animegg.org/${best.slug}-episode-${episode}`,
-          { "User-Agent": USER_AGENT, Referer: `https://www.animegg.org/series/${best.slug}` },
+          `https://www.animegg.org/${bestSlug}-episode-${episode}`,
+          { "User-Agent": USER_AGENT, Referer: `https://www.animegg.org/series/${bestSlug}` },
           5500
         );
         const body = String(directRes.data || "");
@@ -1086,7 +1098,7 @@ export class ConsumetStreamProvider implements StreamProvider {
       if (!epHtml) {
         try {
           const seriesRes = await this.fetchAnimeHeavenGet(
-            `https://www.animegg.org/series/${best.slug}`,
+            `https://www.animegg.org/series/${bestSlug}`,
             { "User-Agent": USER_AGENT, Referer: "https://www.animegg.org/" },
             6000
           );
@@ -1099,7 +1111,7 @@ export class ConsumetStreamProvider implements StreamProvider {
           if (matchedHref) {
             const epRes = await this.fetchAnimeHeavenGet(
               `https://www.animegg.org${matchedHref}`,
-              { "User-Agent": USER_AGENT, Referer: `https://www.animegg.org/series/${best.slug}` },
+              { "User-Agent": USER_AGENT, Referer: `https://www.animegg.org/series/${bestSlug}` },
               6000
             );
             epHtml = String(epRes.data || "");
@@ -1506,14 +1518,18 @@ export class ConsumetStreamProvider implements StreamProvider {
 
   // ─── Timeout & Ordering Helpers ───────────────────────────
 
-  private async withProviderTimeout<T>(label: string, promise: Promise<T>): Promise<T | null> {
+  private async withProviderTimeout<T>(
+    label: string,
+    promise: Promise<T>,
+    timeoutMs = this.providerTimeoutMs
+  ): Promise<T | null> {
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     const timeoutPromise = new Promise<null>((resolve) => {
       timeoutId = setTimeout(() => {
-        console.warn(`[StreamProvider] ${label} timed out after ${this.providerTimeoutMs}ms`);
+        console.warn(`[StreamProvider] ${label} timed out after ${timeoutMs}ms`);
         resolve(null);
-      }, this.providerTimeoutMs);
+      }, timeoutMs);
     });
 
     try {
@@ -1609,7 +1625,7 @@ export class ConsumetStreamProvider implements StreamProvider {
 
     const [kaaServers, aggServers, ahServers, zokoServers, auServers] = await Promise.all([
       this.withProviderTimeout("KAA", this.fetchKAAServers(meta, episode)),
-      this.withProviderTimeout("AnimeGG", this.fetchAnimeGGServers(meta, episode)),
+      this.withProviderTimeout("AnimeGG", this.fetchAnimeGGServers(meta, episode), 14000),
       this.withProviderTimeout("AnimeHeaven", this.fetchAnimeHeavenServers(meta, episode)),
       this.withProviderTimeout("ZokoAnime", this.fetchZokoServers(animeId, episode)),
       this.withProviderTimeout("AnimeUnity", this.fetchAnimeUnityServers(meta, episode)),
