@@ -236,6 +236,17 @@ function formatTime(seconds: number): string {
   return `${m}:${remainingS < 10 ? "0" : ""}${remainingS}`;
 }
 
+export interface PlayerEpisodeItem {
+  episode_number: number;
+  title?: string | null;
+  title_japanese?: string | null;
+  aired?: string | null;
+  filler?: boolean;
+  recap?: boolean;
+  isWatched?: boolean;
+  progressPercent?: number;
+}
+
 interface VideoPlayerProps {
   src: string;
   type?: "hls" | "mp4";
@@ -273,6 +284,9 @@ interface VideoPlayerProps {
   onEnded?: () => void;
   onPrevEpisode?: () => void;
   onNextEpisode?: () => void;
+  episodes?: PlayerEpisodeItem[];
+  onSelectEpisode?: (episodeNumber: number) => void;
+  animeSynopsis?: string | null;
   serverName?: string;
   availableServers?: Array<{ id: string; name: string; category?: string }>;
   onSelectServer?: (index: number) => void;
@@ -343,28 +357,50 @@ function NetflixForward10Icon({ className }: { className?: string }) {
   );
 }
 
-function PrevEpisodeIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className || "w-5 h-5"}
-    >
-      <path d="M6 6h2v12H6V6zm3.5 6 8.5 6V6l-8.5 6z" />
-    </svg>
-  );
-}
-
 function NextEpisodeIcon({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className || "w-5 h-5"}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className || "w-6 h-6"}
     >
-      <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+      <polygon points="4 5 15 12 4 19 4 5" />
+      <line x1="19" y1="5" x2="19" y2="19" />
     </svg>
   );
+}
+
+function NetflixEpisodesIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className || "w-6 h-6"}
+    >
+      <rect x="3" y="10" width="13" height="10" rx="1.5" />
+      <path d="M6 7h12a1.5 1.5 0 0 1 1.5 1.5V17" />
+      <path d="M9 4h11a1.5 1.5 0 0 1 1.5 1.5V14" />
+    </svg>
+  );
+}
+
+function formatAiredDate(raw?: string | null): string | null {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 export function VideoPlayer({
@@ -390,8 +426,11 @@ export function VideoPlayer({
   onError,
   onRetry,
   onEnded,
-  onPrevEpisode,
+  onPrevEpisode: _onPrevEpisode,
   onNextEpisode,
+  episodes,
+  onSelectEpisode,
+  animeSynopsis,
   serverName,
   availableServers,
   onSelectServer,
@@ -428,7 +467,57 @@ export function VideoPlayer({
   const [detectedHeight, setDetectedHeight] = useState<number | null>(null);
   const [hlsLevelCount, setHlsLevelCount] = useState<number>(0);
   const [selectedQualityUrl, setSelectedQualityUrl] = useState<string | null>(null);
+  const [isEpisodesOpen, setIsEpisodesOpen] = useState(false);
+  const [episodeSearchQuery, setEpisodeSearchQuery] = useState("");
+  const episodesDrawerRef = useRef<HTMLDivElement | null>(null);
+  const activeDrawerEpRef = useRef<HTMLDivElement | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsEpisodesOpen(false);
+    setEpisodeSearchQuery("");
+  }, [episodeNumber]);
+
+  useEffect(() => {
+    if (!isEpisodesOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      activeDrawerEpRef.current?.scrollIntoView({
+        block: "center",
+        behavior: "instant" as ScrollBehavior,
+      });
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsEpisodesOpen(false);
+        e.stopPropagation();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (episodesDrawerRef.current?.contains(target)) return;
+      if (target.closest('[data-av-episodes-toggle="true"]')) return;
+      setIsEpisodesOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [isEpisodesOpen]);
+
+  const filteredDrawerEpisodes = useMemo(() => {
+    if (!episodes || episodes.length === 0) return [];
+    const q = episodeSearchQuery.trim().toLowerCase();
+    if (!q) return episodes;
+    return episodes.filter(
+      (ep) =>
+        String(ep.episode_number).includes(q) ||
+        (ep.title && ep.title.toLowerCase().includes(q))
+    );
+  }, [episodes, episodeSearchQuery]);
   const [refinedSkips, setRefinedSkips] = useState<SkipInterval[]>(() =>
     applySafeSkipBaseline(skips, episodeNumber)
   );
@@ -1462,6 +1551,7 @@ export function VideoPlayer({
             beforeSettingsMenu: resolutionBadgeNode,
             settingsMenuItemsStart: qualitySubmenuNode,
             largeLayout: {
+              beforeSettingsMenu: null,
               topControlsGroupStart: isFullscreen ? (
                 <DefaultTooltip content="Exit Fullscreen" placement="bottom start">
                   <button
@@ -1532,9 +1622,7 @@ export function VideoPlayer({
               ),
               afterTimeSlider: (
                 <div className="av-nf-time-end">
-                  <Time className="vds-time" type="current" />
-                  <span className="av-nf-time-sep">/</span>
-                  <Time className="vds-time" type="duration" />
+                  <Time className="vds-time" type="current" remainder toggle />
                 </div>
               ),
               beforePlayButton: null,
@@ -1558,7 +1646,7 @@ export function VideoPlayer({
                           seekKick?.side === "left" ? "av-spin-ccw" : ""
                         }`}
                       >
-                        <NetflixRewind10Icon className="h-[26px] w-[26px] shrink-0" />
+                        <NetflixRewind10Icon className="h-[28px] w-[28px] shrink-0" />
                       </span>
                     </button>
                   </DefaultTooltip>
@@ -1580,7 +1668,7 @@ export function VideoPlayer({
                           seekKick?.side === "right" ? "av-spin-cw" : ""
                         }`}
                       >
-                        <NetflixForward10Icon className="h-[26px] w-[26px] shrink-0" />
+                        <NetflixForward10Icon className="h-[28px] w-[28px] shrink-0" />
                       </span>
                     </button>
                   </DefaultTooltip>
@@ -1592,18 +1680,6 @@ export function VideoPlayer({
               chapterTitle: netflixTitleNode,
               beforeCaptionButton: (
                 <>
-                  {onPrevEpisode && (
-                    <DefaultTooltip content="Previous Episode" placement="top">
-                      <button
-                        type="button"
-                        onClick={onPrevEpisode}
-                        className="vds-button"
-                        aria-label="Previous Episode"
-                      >
-                        <PrevEpisodeIcon className="h-[24px] w-[24px]" />
-                      </button>
-                    </DefaultTooltip>
-                  )}
                   {onNextEpisode && (
                     <DefaultTooltip content="Next Episode" placement="top">
                       <button
@@ -1612,16 +1688,56 @@ export function VideoPlayer({
                         className="vds-button"
                         aria-label="Next Episode"
                       >
-                        <NextEpisodeIcon className="h-[24px] w-[24px]" />
+                        <NextEpisodeIcon className="h-[26px] w-[26px]" />
+                      </button>
+                    </DefaultTooltip>
+                  )}
+                  {episodes && episodes.length > 0 && onSelectEpisode && (
+                    <DefaultTooltip content="Episodes" placement="top">
+                      <button
+                        type="button"
+                        data-av-episodes-toggle="true"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsEpisodesOpen((prev) => !prev);
+                        }}
+                        className={`vds-button ${isEpisodesOpen ? "text-white scale-110" : ""}`}
+                        aria-label="Episodes"
+                        aria-expanded={isEpisodesOpen}
+                      >
+                        <NetflixEpisodesIcon className="h-[26px] w-[26px]" />
                       </button>
                     </DefaultTooltip>
                   )}
                 </>
               ),
+              pipButton: null,
+              airPlayButton: null,
+              googleCastButton: null,
+              downloadButton: null,
             },
             smallLayout: {
               beforeSettingsMenu: resolutionBadgeNode,
               settingsMenuItemsStart: qualitySubmenuNode,
+              topControlsGroupEnd:
+                episodes && episodes.length > 0 && onSelectEpisode ? (
+                  <button
+                    type="button"
+                    data-av-episodes-toggle="true"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsEpisodesOpen((prev) => !prev);
+                    }}
+                    className="vds-button"
+                    aria-label="Episodes"
+                    aria-expanded={isEpisodesOpen}
+                  >
+                    <NetflixEpisodesIcon className="h-5 w-5" />
+                  </button>
+                ) : null,
               beforePlayButton: (
                 <button
                   type="button"
@@ -1860,6 +1976,151 @@ export function VideoPlayer({
         {autoSkipToast && (
           <div className="pointer-events-none absolute top-4 right-4 z-40 rounded-md bg-black/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
             {autoSkipToast}
+          </div>
+        )}
+
+        {/* Netflix-Style In-Player Episodes Drawer (works in both normal & fullscreen) */}
+        {isEpisodesOpen && episodes && episodes.length > 0 && onSelectEpisode && (
+          <div
+            ref={episodesDrawerRef}
+            className="av-nf-episodes-drawer"
+            onPointerDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 pt-4 pb-3 border-b border-white/10 shrink-0 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-[17px] sm:text-[18px] font-bold leading-snug text-white line-clamp-2">
+                  {displaySeriesTitle}
+                </h3>
+                <span className="text-[11px] font-medium text-white/55 tabular-nums shrink-0 mt-1">
+                  {episodes.length} Ep{episodes.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              {episodes.length > 24 && (
+                <input
+                  type="text"
+                  value={episodeSearchQuery}
+                  onChange={(e) => setEpisodeSearchQuery(e.target.value)}
+                  placeholder="Filter episode number or title..."
+                  className="w-full rounded bg-black/50 border border-white/15 px-3 py-1.5 text-xs text-white placeholder:text-white/40 outline-none focus:border-white/50"
+                />
+              )}
+            </div>
+
+            <div className="av-nf-episodes-list flex-1 overflow-y-auto">
+              {filteredDrawerEpisodes.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs text-white/50">
+                  No episodes match &ldquo;{episodeSearchQuery}&rdquo;
+                </div>
+              ) : (
+                filteredDrawerEpisodes.map((ep) => {
+                  const isActive = ep.episode_number === episodeNumber;
+                  const epLabel = ep.title?.trim() || `Episode ${ep.episode_number}`;
+                  const barPct = ep.isWatched
+                    ? 100
+                    : Math.min(100, Math.max(0, ep.progressPercent || 0));
+                  const airedLabel = formatAiredDate(ep.aired);
+
+                  if (isActive) {
+                    return (
+                      <div
+                        key={ep.episode_number}
+                        ref={activeDrawerEpRef}
+                        className="border-2 border-white bg-[#141414] px-4 py-3.5"
+                      >
+                        <div className="flex items-center gap-3 mb-3">
+                          <span className="text-[14px] font-bold text-white min-w-[22px] tabular-nums shrink-0">
+                            {ep.episode_number}
+                          </span>
+                          <span className="text-[14px] font-semibold text-white truncate flex-1">
+                            {epLabel}
+                          </span>
+                          {ep.filler && (
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300 shrink-0">
+                              Filler
+                            </span>
+                          )}
+                          <div className="w-[68px] h-[2px] bg-white/25 overflow-hidden shrink-0">
+                            <div
+                              className="h-full bg-[#e50914]"
+                              style={{ width: `${barPct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex gap-3.5 items-start">
+                          <div className="relative w-[148px] sm:w-[168px] aspect-video rounded-sm overflow-hidden bg-black shrink-0 border border-white/10">
+                            {poster && (
+                              <img
+                                src={poster}
+                                alt={epLabel}
+                                className="w-full h-full object-cover opacity-45"
+                              />
+                            )}
+                            <div className="absolute inset-0 bg-black/35 flex items-center justify-center gap-2 px-2">
+                              <div className="av-nf-eq-bars" aria-hidden="true">
+                                <span className="av-nf-eq-bar" />
+                                <span className="av-nf-eq-bar" />
+                                <span className="av-nf-eq-bar" />
+                                <span className="av-nf-eq-bar" />
+                              </div>
+                              <span className="text-[12px] font-bold text-white tracking-tight whitespace-nowrap drop-shadow">
+                                Now Playing
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            {airedLabel && (
+                              <p className="text-[11px] font-medium text-white/55">
+                                Aired {airedLabel}
+                              </p>
+                            )}
+                            <p className="text-[12.5px] leading-snug text-white/85 line-clamp-3">
+                              {animeSynopsis ||
+                                ep.title_japanese ||
+                                `Currently playing Episode ${ep.episode_number}.`}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={ep.episode_number}
+                      type="button"
+                      onClick={() => {
+                        onSelectEpisode(ep.episode_number);
+                        setIsEpisodesOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left border-b border-white/[0.08] bg-transparent hover:bg-white/[0.08] transition-colors cursor-pointer"
+                    >
+                      <span className="text-[14px] font-semibold text-white/90 min-w-[22px] tabular-nums shrink-0">
+                        {ep.episode_number}
+                      </span>
+                      <span className="text-[14px] font-medium text-white/90 truncate flex-1">
+                        {epLabel}
+                      </span>
+                      {ep.filler && (
+                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300 shrink-0">
+                          Filler
+                        </span>
+                      )}
+                      <div className="w-[68px] h-[2px] bg-white/25 overflow-hidden shrink-0">
+                        <div
+                          className="h-full bg-[#e50914]"
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         )}
 

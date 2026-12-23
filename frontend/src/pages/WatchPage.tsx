@@ -820,6 +820,26 @@ export function WatchPage() {
     currentEpisode.title.trim().toLowerCase() !== `episode ${episodeNum}`
       ? currentEpisode.title.trim()
       : null;
+  const playerEpisodes = useMemo(() => {
+    const sorted = [...episodes].sort((a, b) => a.episode_number - b.episode_number);
+    return sorted.map((ep) => {
+      const { isWatched, progressPercent } = getEpisodeWatchStatus(
+        animeId,
+        ep.episode_number,
+        history
+      );
+      return {
+        episode_number: ep.episode_number,
+        title: ep.title,
+        title_japanese: ep.title_japanese,
+        aired: ep.aired,
+        filler: ep.filler,
+        recap: ep.recap,
+        isWatched,
+        progressPercent,
+      };
+    });
+  }, [episodes, animeId, history]);
   const isMovieRelease = (anime?.type || "").toUpperCase() === "MOVIE";
 
   const firstSubIndex = multiStream?.servers.findIndex((s) => (s.category || "SUB") === "SUB") ?? -1;
@@ -933,6 +953,9 @@ export function WatchPage() {
               onEnded={handleVideoEnded}
               onPrevEpisode={episodeNum > 1 ? handlePrevEpisode : undefined}
               onNextEpisode={hasNext ? handleNextEpisode : undefined}
+              episodes={playerEpisodes}
+              onSelectEpisode={(num) => navigate(`/watch/${animeId}/${num}`)}
+              animeSynopsis={anime?.synopsis || null}
               serverName={cleanActiveServerName}
               availableServers={multiStream?.servers || []}
               onSelectServer={handleServerChange}
