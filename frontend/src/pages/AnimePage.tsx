@@ -38,6 +38,24 @@ function extractYoutubeId(trailer: Anime["trailer"] | null | undefined): string 
   return match ? match[1] : null;
 }
 
+const TRAILER_MUTED_STORAGE_KEY = "aniverse:trailer-muted";
+
+function getStoredTrailerMuted(): boolean {
+  try {
+    return window.localStorage?.getItem(TRAILER_MUTED_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function setStoredTrailerMuted(muted: boolean): void {
+  try {
+    window.localStorage?.setItem(TRAILER_MUTED_STORAGE_KEY, muted ? "true" : "false");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function AnimePage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -56,6 +74,7 @@ export function AnimePage() {
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [trailerReady, setTrailerReady] = useState(false);
   const [trailerMuted, setTrailerMuted] = useState(true);
+  const userWantsMutedRef = useRef<boolean>(getStoredTrailerMuted());
   const trailerIframeRef = useRef<HTMLIFrameElement | null>(null);
   const trailerPlayingRef = useRef(false);
   const trailerTriedUnmuteRef = useRef(false);
@@ -66,6 +85,7 @@ export function AnimePage() {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     setSynopsisExpanded(false);
     setTrailerReady(false);
+    userWantsMutedRef.current = getStoredTrailerMuted();
     setTrailerMuted(true);
     trailerPlayingRef.current = false;
     trailerTriedUnmuteRef.current = false;
@@ -124,8 +144,13 @@ export function AnimePage() {
         // the state === 2 branch below silently re-mutes and resumes playback before reveal.
         if (!trailerTriedUnmuteRef.current) {
           trailerTriedUnmuteRef.current = true;
-          sendCommand("unMute");
-          setTrailerMuted(false);
+          if (userWantsMutedRef.current) {
+            sendCommand("mute");
+            setTrailerMuted(true);
+          } else {
+            sendCommand("unMute");
+            setTrailerMuted(false);
+          }
         }
         if (!trailerRevealTimerRef.current) {
           trailerRevealTimerRef.current = window.setTimeout(() => {
@@ -143,7 +168,7 @@ export function AnimePage() {
         setTrailerReady(false);
         if (state === 0) {
           sendCommand("playVideo");
-        } else if (state === 2 && trailerTriedUnmuteRef.current) {
+        } else if (state === 2 && !userWantsMutedRef.current && trailerTriedUnmuteRef.current) {
           // Browser blocked unmuted playback — fall back to instant muted playback
           setTrailerMuted(true);
           sendCommand("mute");
@@ -381,6 +406,8 @@ export function AnimePage() {
 
   const toggleTrailerMute = () => {
     const nextMuted = !trailerMuted;
+    userWantsMutedRef.current = nextMuted;
+    setStoredTrailerMuted(nextMuted);
     setTrailerMuted(nextMuted);
     try {
       trailerIframeRef.current?.contentWindow?.postMessage(
