@@ -2503,52 +2503,19 @@ export function VideoPlayer({
 
         {/* In-Player Episode Loading Overlay (renders inside <MediaPlayer> so Fullscreen stays active) */}
         {isLoadingStream && (
-          <div className="absolute inset-0 z-50 bg-black flex flex-col justify-between p-4 sm:p-6 select-none overflow-hidden">
+          <div className="absolute inset-0 z-50 bg-black flex items-center justify-center select-none overflow-hidden">
             {poster && (
               <div
-                className="absolute inset-0 bg-cover bg-center opacity-25 blur-lg scale-105 transition-all duration-500"
+                className="absolute inset-0 bg-cover bg-center opacity-15 blur-xl scale-105"
                 style={{ backgroundImage: `url(${poster})` }}
               />
             )}
-            <div className="absolute inset-0 bg-linear-to-t from-black via-black/40 to-black/60" />
-
-            <div className="relative z-10 flex justify-between items-start w-full opacity-80">
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-bold text-primary tracking-wider uppercase">
-                  Loading Stream
-                </span>
-                <h3 className="text-xs sm:text-sm font-bold text-white line-clamp-1">
-                  {title}
-                </h3>
-              </div>
-              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
-            </div>
-
-            <div className="relative z-10 flex flex-col items-center justify-center space-y-3 my-auto">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shadow-lg relative">
-                <div className="absolute inset-0 rounded-full border border-primary/40 animate-ping opacity-75" />
-                <Play className="w-6 h-6 sm:w-7 sm:h-7 text-white/40 fill-white/25 ml-1" />
-              </div>
-            </div>
-
-            <div className="relative z-10 w-full space-y-3 opacity-60">
-              <div className="h-1 bg-white/10 rounded-full w-full relative overflow-hidden">
-                <div className="absolute left-0 top-0 bottom-0 bg-primary/40 w-1/4 animate-pulse" />
-              </div>
-              <div className="flex justify-between items-center w-full text-white/50">
-                <div className="flex items-center gap-3">
-                  <div className="w-4 h-4 rounded bg-white/20" />
-                  <div className="w-4 h-4 rounded bg-white/20" />
-                  <div className="w-12 h-2.5 rounded bg-white/20" />
-                  <div className="w-16 h-2 rounded bg-white/20" />
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-6 h-4 rounded bg-white/20" />
-                  <div className="w-4 h-4 rounded bg-white/20" />
-                  <div className="w-4 h-4 rounded bg-white/20" />
-                </div>
-              </div>
-            </div>
+            <div className="absolute inset-0 bg-black/70" />
+            <div
+              className="av-nf-spinner relative z-10"
+              role="status"
+              aria-label="Loading stream"
+            />
           </div>
         )}
 

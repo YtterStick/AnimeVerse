@@ -234,6 +234,78 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   --video-slider-track-height: 3px;
   --video-slider-focused-track-height: 6px;
   --video-slider-thumb-size: 14px;
+  --media-buffering-size: 52px;
+  --media-buffering-track-width: 4;
+  --media-buffering-track-fill-width: 4;
+  --media-buffering-track-color: rgba(255, 255, 255, 0.08);
+  --media-buffering-track-opacity: 1;
+  --media-buffering-track-fill-color: #e50914;
+  --media-buffering-track-fill-opacity: 1;
+  --media-buffering-track-fill-offset: 60;
+  --media-buffering-animation: avNfSpin 0.85s linear infinite;
+}
+
+.vds-video-layout[data-sm] .vds-buffering-indicator {
+  --media-buffering-size: 42px;
+}
+
+[data-fullscreen] .vds-video-layout .vds-buffering-indicator {
+  --media-buffering-size: 60px;
+}
+
+/* Netflix-style centered thin crimson loading spinner */
+@keyframes avNfSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.av-nf-spinner {
+  width: 52px;
+  height: 52px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 65deg,
+    rgba(229, 9, 20, 0.35) 160deg,
+    #e50914 352deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2.5px),
+    #000 calc(100% - 2px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2.5px),
+    #000 calc(100% - 2px)
+  );
+  animation: avNfSpin 0.85s linear infinite;
+  pointer-events: none;
+}
+
+[data-fullscreen] .av-nf-spinner {
+  width: 60px;
+  height: 60px;
+}
+
+@media (max-width: 639px) {
+  .av-nf-spinner {
+    width: 42px;
+    height: 42px;
+    -webkit-mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - 2px),
+      #000 calc(100% - 1.5px)
+    );
+    mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - 2px),
+      #000 calc(100% - 1.5px)
+    );
+  }
 }
 
 /* Cinematic gradient scrims behind top & bottom controls */
