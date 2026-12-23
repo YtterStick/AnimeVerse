@@ -1,17 +1,15 @@
 /**
- * AniVerse Standalone Stream Proxy (Deno Deploy)
- * Zero-dependency non-AWS (Google Cloud) edge proxy for HLS playlists (.m3u8),
- * video segments (.ts / .m4s / .mp4), storyboards, and WebVTT/SRT subtitles.
+ * AniVerse Standalone Stream Proxy (Netlify Edge Function)
+ * Zero-dependency edge proxy for HLS playlists (.m3u8), video segments
+ * (.ts / .m4s / .mp4), storyboards, and WebVTT/SRT subtitles.
  */
-
-declare const Deno: {
-  serve: (handler: (req: Request) => Response | Promise<Response>) => unknown;
-};
 
 const CHROME_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
 const FIREFOX_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
+
+const PROXY_SOURCE = "netlify-edge";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -286,7 +284,7 @@ function resolveDefaultReferer(targetUrl: URL, customReferer?: string): string {
   return `${targetUrl.origin}/`;
 }
 
-Deno.serve(async (req: Request): Promise<Response> => {
+export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
@@ -300,27 +298,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     return new Response("Method Not Allowed", {
       status: 405,
-      headers: { ...CORS_HEADERS, "X-Proxy-Source": "deno-deploy" },
+      headers: { ...CORS_HEADERS, "X-Proxy-Source": PROXY_SOURCE },
     });
   }
 
   try {
     const reqUrl = new URL(req.url);
-    if (reqUrl.pathname !== "/" && reqUrl.pathname !== "/api/stream/proxy") {
-      return new Response("Not Found", {
-        status: 404,
-        headers: { ...CORS_HEADERS, "X-Proxy-Source": "deno-deploy" },
-      });
-    }
-
     const rawUrl = reqUrl.searchParams.get("url");
+
     if (!rawUrl) {
-      return new Response("AniVerse Deno Stream Proxy: Ready", {
+      return new Response("AniVerse Netlify Stream Proxy: Ready", {
         status: 200,
         headers: {
           ...CORS_HEADERS,
           "Content-Type": "text/plain; charset=utf-8",
-          "X-Proxy-Source": "deno-deploy",
+          "X-Proxy-Source": PROXY_SOURCE,
         },
       });
     }
@@ -336,7 +328,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     } catch {
       return new Response("Invalid target URL", {
         status: 400,
-        headers: { ...CORS_HEADERS, "X-Proxy-Source": "deno-deploy" },
+        headers: { ...CORS_HEADERS, "X-Proxy-Source": PROXY_SOURCE },
       });
     }
 
@@ -346,7 +338,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     ) {
       return new Response("Blocked target host", {
         status: 403,
-        headers: { ...CORS_HEADERS, "X-Proxy-Source": "deno-deploy" },
+        headers: { ...CORS_HEADERS, "X-Proxy-Source": PROXY_SOURCE },
       });
     }
 
@@ -380,7 +372,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         if (i < attempts.length - 1) continue;
         return new Response("Upstream fetch failed", {
           status: 502,
-          headers: { ...CORS_HEADERS, "X-Proxy-Source": "deno-deploy" },
+          headers: { ...CORS_HEADERS, "X-Proxy-Source": PROXY_SOURCE },
         });
       }
 
@@ -399,7 +391,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           status: lastStatus,
           headers: {
             ...CORS_HEADERS,
-            "X-Proxy-Source": "deno-deploy",
+            "X-Proxy-Source": PROXY_SOURCE,
           },
         });
       }
@@ -416,7 +408,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
             ...CORS_HEADERS,
             "Content-Type": "text/vtt; charset=utf-8",
             "Cache-Control": "public, max-age=86400",
-            "X-Proxy-Source": "deno-deploy",
+            "X-Proxy-Source": PROXY_SOURCE,
           },
         });
       }
@@ -437,7 +429,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
             ...CORS_HEADERS,
             "Content-Type": "application/vnd.apple.mpegurl",
             "Cache-Control": "no-cache, no-store, must-revalidate",
-            "X-Proxy-Source": "deno-deploy",
+            "X-Proxy-Source": PROXY_SOURCE,
           },
         });
       }
@@ -457,7 +449,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       const resHeaders = new Headers(CORS_HEADERS);
       resHeaders.set("Content-Type", contentType);
-      resHeaders.set("X-Proxy-Source", "deno-deploy");
+      resHeaders.set("X-Proxy-Source", PROXY_SOURCE);
       if (!isMp4) {
         resHeaders.set("Cache-Control", "public, max-age=86400, immutable");
       }
@@ -477,13 +469,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     return new Response("Failed to proxy streaming resource", {
       status: lastStatus,
-      headers: { ...CORS_HEADERS, "X-Proxy-Source": "deno-deploy" },
+      headers: { ...CORS_HEADERS, "X-Proxy-Source": PROXY_SOURCE },
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
-    return new Response(`Deno Streaming Proxy error: ${msg}`, {
+    return new Response(`Netlify Streaming Proxy error: ${msg}`, {
       status: 502,
-      headers: { ...CORS_HEADERS, "X-Proxy-Source": "deno-deploy" },
+      headers: { ...CORS_HEADERS, "X-Proxy-Source": PROXY_SOURCE },
     });
   }
-});
+}
