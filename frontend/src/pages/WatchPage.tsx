@@ -36,6 +36,7 @@ export function WatchPage() {
 
   const [multiStream, setMultiStream] = useState<MultiStreamResult | null>(null);
   const [selectedServer, setSelectedServer] = useState(0);
+  const [detectedQuality, setDetectedQuality] = useState<number | null>(null);
   const [streamLoading, setStreamLoading] = useState(true);
   const [streamError, setStreamError] = useState<string | null>(null);
   const multiStreamRef = useRef<MultiStreamResult | null>(null);
@@ -127,6 +128,10 @@ export function WatchPage() {
     setSynopsisExpanded(false);
     setTvCommentsOpen(false);
   }, [animeId, episodeNum]);
+
+  useEffect(() => {
+    setDetectedQuality(null);
+  }, [animeId, episodeNum, selectedServer]);
 
   useEffect(() => {
     const docTitle = anime ? formatTitle(anime) : `Anime #${animeId}`;
@@ -899,6 +904,10 @@ export function WatchPage() {
               skips={mergedSkips}
               autoSkip={autoSkip}
               episodeNumber={episodeNum}
+              onQualitiesDetected={(heights) => {
+                const max = Math.max(...heights);
+                if (Number.isFinite(max) && max > 0) setDetectedQuality(max);
+              }}
               onError={handleStreamError}
               onRetry={handleRetry}
               onEnded={handleVideoEnded}
@@ -990,6 +999,25 @@ export function WatchPage() {
                       </button>
                     )}
                   </div>
+                )}
+
+                {detectedQuality && (
+                  <span
+                    title={
+                      activeServer?.type === "mp4"
+                        ? "Playing native direct MP4 stream at full resolution"
+                        : "Adaptive HLS stream (change quality in player settings)"
+                    }
+                    className="inline-flex items-center h-8 px-2.5 rounded-md border border-white/12 bg-white/[0.05] text-[11px] font-bold tracking-wide text-white/90 tabular-nums select-none"
+                  >
+                    {detectedQuality >= 2160
+                      ? "4K"
+                      : detectedQuality >= 1080
+                        ? "1080p HD"
+                        : detectedQuality >= 720
+                          ? "720p HD"
+                          : `${detectedQuality}p`}
+                  </span>
                 )}
               </div>
 

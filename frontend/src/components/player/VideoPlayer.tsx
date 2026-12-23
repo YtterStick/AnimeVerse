@@ -409,6 +409,8 @@ export function VideoPlayer({
   const [activeSkip, setActiveSkip] = useState<SkipInterval | null>(null);
   const [autoSkipToast, setAutoSkipToast] = useState<string | null>(null);
   const [duration, setDuration] = useState<number>(0);
+  const [detectedHeight, setDetectedHeight] = useState<number | null>(null);
+  const [hlsLevelCount, setHlsLevelCount] = useState<number>(0);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [refinedSkips, setRefinedSkips] = useState<SkipInterval[]>(() =>
     applySafeSkipBaseline(skips, episodeNumber)
@@ -769,6 +771,8 @@ export function VideoPlayer({
     hasSeekedInitialRef.current = false;
     setActiveSkip(null);
     setDuration(0);
+    setDetectedHeight(null);
+    setHlsLevelCount(0);
     if (src) {
       shouldAutoPlayOnLoadRef.current = true;
     }
@@ -846,7 +850,15 @@ export function VideoPlayer({
           }
 
           if (heights.length > 0) {
+            setHlsLevelCount(heights.length);
+            setDetectedHeight(heights[heights.length - 1]);
             onQualitiesDetectedRef.current?.(heights);
+          }
+        });
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
+          const h = Number(hls.levels?.[data.level]?.height);
+          if (Number.isFinite(h) && h > 0) {
+            setDetectedHeight(h);
           }
         });
       });
@@ -1161,6 +1173,7 @@ export function VideoPlayer({
       const videoEl = playerRef.current?.el?.querySelector?.("video");
       const vh = Number(videoEl?.videoHeight);
       if (Number.isFinite(vh) && vh > 0) {
+        setDetectedHeight(vh);
         onQualitiesDetectedRef.current?.([vh]);
       }
     }
@@ -1249,6 +1262,31 @@ export function VideoPlayer({
       activeSrc.includes("/proxy?"));
 
   const activeErrorMessage = !isLoadingStream ? streamError || playbackError : null;
+
+  const resolutionBadge = detectedHeight
+    ? detectedHeight >= 2160
+      ? "4K"
+      : detectedHeight >= 1080
+        ? "1080p"
+        : detectedHeight >= 720
+          ? "720p"
+          : `${detectedHeight}p`
+    : null;
+  const resolutionBadgeLabel = resolutionBadge
+    ? `${resolutionBadge}${detectedHeight && detectedHeight >= 720 && detectedHeight < 2160 ? " HD" : ""}`
+    : null;
+  const resolutionBadgeNode = resolutionBadgeLabel ? (
+    <span
+      title={
+        hlsLevelCount > 1
+          ? `Currently playing ${resolutionBadgeLabel} — switch quality in Settings`
+          : `Playing native ${resolutionBadgeLabel} stream at full quality`
+      }
+      className="mr-1 inline-flex items-center rounded border border-white/15 bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white/95 backdrop-blur-sm tabular-nums select-none shrink-0"
+    >
+      {resolutionBadgeLabel}
+    </span>
+  ) : null;
 
   return (
     <div
@@ -1390,7 +1428,18 @@ export function VideoPlayer({
                 )}
               </>
             ),
+            beforeSettingsMenu: resolutionBadgeNode,
+            settingsMenuItemsStart:
+              resolutionBadgeLabel && hlsLevelCount <= 1 ? (
+                <div className="flex items-center justify-between gap-4 border-b border-white/10 px-3 py-2 text-xs text-white/90">
+                  <span className="font-medium text-white/65">Quality</span>
+                  <span className="font-semibold text-white tabular-nums">
+                    {resolutionBadgeLabel} (Native)
+                  </span>
+                </div>
+              ) : null,
             smallLayout: {
+              beforeSettingsMenu: resolutionBadgeNode,
               beforePlayButton: (
                 <button
                   type="button"
