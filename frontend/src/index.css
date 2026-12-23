@@ -897,6 +897,12 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   max-width: 44vw;
 }
 
+@media (max-width: 575px) {
+  .av-nf-mobile-title {
+    max-width: 28vw;
+  }
+}
+
 .av-nf-mobile-ep-label {
   flex: 1 1 0%;
   min-width: 0;
@@ -1578,13 +1584,39 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   transform: translateX(-50%) !important;
 }
 
+[data-media-player][data-fullscreen],
+[data-media-player]:fullscreen {
+  aspect-ratio: auto !important;
+}
+
+[data-media-player][data-fullscreen] [data-media-provider],
+[data-media-player]:fullscreen [data-media-provider] {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+}
+
+[data-media-player][data-fullscreen][data-video-fit="contain"] video,
+[data-media-player]:fullscreen[data-video-fit="contain"] video,
 [data-aniverse-player="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] video,
 [data-aniverse-player="true"][data-video-fit="contain"] :fullscreen video {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
   object-fit: contain !important;
 }
 
+[data-media-player][data-fullscreen][data-video-fit="cover"] video,
+[data-media-player]:fullscreen[data-video-fit="cover"] video,
 [data-aniverse-player="true"][data-video-fit="cover"] [data-media-player][data-fullscreen] video,
 [data-aniverse-player="true"][data-video-fit="cover"] :fullscreen video {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
   object-fit: cover !important;
 }
 
@@ -1618,15 +1650,23 @@ html.aniverse-ios-landscape-fs body {
   }
 }
 
+[data-ios-landscape-fs="true"] [data-media-player][data-fullscreen] [data-media-provider] {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+}
+
 [data-ios-landscape-fs="true"][data-video-fit="contain"] [data-media-player][data-fullscreen] video {
   width: 100% !important;
   height: 100% !important;
+  aspect-ratio: auto !important;
   object-fit: contain !important;
 }
 
 [data-ios-landscape-fs="true"][data-video-fit="cover"] [data-media-player][data-fullscreen] video {
   width: 100% !important;
   height: 100% !important;
+  aspect-ratio: auto !important;
   object-fit: cover !important;
 }
 

@@ -913,7 +913,7 @@ export function VideoPlayer({
     const target = e.target as HTMLElement | null;
     if (target?.closest("button, a, input, [role='slider'], .vds-menu")) return;
 
-    if (isNativeApp && e.touches.length === 2) {
+    if ((isNativeApp || isFullscreen) && e.touches.length === 2) {
       const [first, second] = [e.touches[0], e.touches[1]];
       pinchStartDistanceRef.current = Math.hypot(
         first.clientX - second.clientX,
@@ -941,7 +941,7 @@ export function VideoPlayer({
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (isLocked) return;
     if (
-      isNativeApp &&
+      (isNativeApp || isFullscreen) &&
       e.touches.length === 2 &&
       pinchStartDistanceRef.current !== null
     ) {
@@ -1731,6 +1731,27 @@ export function VideoPlayer({
     !activeErrorMessage &&
     !isLocked;
 
+  useEffect(() => {
+    const applyFit = () => {
+      const videoEl = playerRef.current?.el?.querySelector("video") as HTMLVideoElement | null;
+      if (!videoEl) return;
+      if (isFullscreen) {
+        videoEl.style.objectFit = videoFit;
+        videoEl.style.width = "100%";
+        videoEl.style.height = "100%";
+        videoEl.style.aspectRatio = "auto";
+      } else {
+        videoEl.style.objectFit = "";
+        videoEl.style.width = "";
+        videoEl.style.height = "";
+        videoEl.style.aspectRatio = "";
+      }
+    };
+    applyFit();
+    const t = window.setTimeout(applyFit, 120);
+    return () => window.clearTimeout(t);
+  }, [isFullscreen, videoFit, effectiveSrc]);
+
   const resolutionBadge = detectedHeight
     ? detectedHeight >= 2160
       ? "4K"
@@ -2045,6 +2066,7 @@ export function VideoPlayer({
         ref={playerRef}
         title={title}
         style={subtitleCssVars}
+        data-video-fit={videoFit}
         src={mediaSource as any}
         onProviderChange={handleProviderChange}
         onCanPlay={handleCanPlay}
@@ -2153,6 +2175,7 @@ export function VideoPlayer({
                       <button
                         type="button"
                         onPointerDown={(e) => e.stopPropagation()}
+                        onTouchStart={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
                           setVideoFit((fit) => {
