@@ -171,39 +171,47 @@ function isConversationalCue(cue: Cue): boolean {
   );
 }
 
+function isValidSkipPosition(
+  s: SkipInterval,
+  episodeNumber?: number,
+  duration?: number
+): boolean {
+  if (s.type === "recap" && episodeNumber === 1 && s.start < 60) {
+    return false;
+  }
+  const refDur = duration && duration > 0 ? duration : s.episodeLength || 0;
+  if (s.type === "ed") {
+    if (refDur > 300 && s.start < refDur * 0.65) return false;
+    if (refDur === 0 && s.start < 420) return false;
+  }
+  if (s.type === "op" && refDur > 300 && s.start > refDur * 0.60) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Apply baseline safety guards when subtitle cues are absent or before subtitle parsing completes:
  * 1. Discards false Episode 1 prologues marked as recaps (< 60s).
- * 2. Applies a conservative end-cushion on OP skips so distributor bumper offsets in AniSkip
- *    (commonly +4s to +5s) or HLS keyframe rounding never jump past the first lines of the scene.
+ * 2. Discards impossible early Outros (e.g. JJK Ep 1 mixed-ed at 3:44) and late Intros.
+ * Note: the 5-second Intro end safety buffer is applied cleanly at skip time in VideoPlayer.tsx
+ * so the yellow timeline highlight shows the full Intro bar without double-trimming.
  */
 export function applySafeSkipBaseline(
   skips: SkipInterval[],
-  episodeNumber?: number
+  episodeNumber?: number,
+  duration?: number
 ): SkipInterval[] {
-  return skips
-    .filter((s) => !(s.type === "recap" && episodeNumber === 1 && s.start < 60))
-    .map((s) => {
-      if (s.type !== "op" || s.source === "subtitles") return s;
-      const span = s.end - s.start;
-      if (s.source === "stream") {
-        if (span <= 25) return s;
-        return { ...s, end: Math.max(s.start + 15, s.end - 1.5) };
-      }
-      // Community AniSkip timestamps frequently include a +4-5s Crunchyroll/broadcast bumper offset
-      if (span <= 30) return s;
-      return { ...s, end: Math.max(s.start + 15, s.end - 4.5) };
-    });
+  return skips.filter((s) => isValidSkipPosition(s, episodeNumber, duration));
 }
 
 /**
  * Make skip intervals match *this* video file.
  *
- * 1. Filters out bogus recaps on Episode 1 (cold opens / series prologues).
+ * 1. Filters out bogus recaps on Episode 1 and impossible early Outros / late Intros.
  * 2. Validates OP/ED intervals against subtitle dialogue density to discard false intervals.
  * 3. Snaps valid intervals to frame-accurate song boundaries and trims tails that overlap scene dialogue.
- * 4. Applies baseline safety cushions when no subtitle cues confirm the boundary.
- * 5. Automatically detects and synthesizes OP and ED when absent or invalid.
+ * 4. Automatically detects and synthesizes OP and ED when absent or invalid.
  */
 export function refineSkips(
   skips: SkipInterval[],
@@ -211,15 +219,9 @@ export function refineSkips(
   duration: number,
   episodeNumber?: number
 ): SkipInterval[] {
-  // 1. In episode 1, recaps starting under 60 seconds are always series prologues, never recaps
-  const cleanSkips = skips.filter((s) => {
-    if (s.type === "recap" && episodeNumber === 1 && s.start < 60) {
-      return false;
-    }
-    return true;
-  });
+  const cleanSkips = skips.filter((s) => isValidSkipPosition(s, episodeNumber, duration));
 
-  if (!cues.length) return applySafeSkipBaseline(cleanSkips, episodeNumber);
+  if (!cues.length) return applySafeSkipBaseline(cleanSkips, episodeNumber, duration);
 
   const candidates = findSongCandidates(cues, duration);
   const used = new Set<SongCandidate>();

@@ -275,8 +275,10 @@ interface VideoPlayerProps {
   thumbnails?: string;
   /** Intro/outro/recap intervals in seconds */
   skips?: SkipInterval[];
-  /** Automatically jump past intros/outros when playback enters them */
+  /** Automatically jump past intros/outros after a 10s countdown */
   autoSkip?: boolean;
+  /** Automatically advance to the next episode after a 10s countdown during outro */
+  autoNext?: boolean;
   /** Current episode number (used to prevent prologue skipping on episode 1) */
   episodeNumber?: number;
   onQualitiesDetected?: (heights: number[]) => void;
@@ -422,6 +424,7 @@ export function VideoPlayer({
   thumbnails,
   skips = [],
   autoSkip = false,
+  autoNext = true,
   episodeNumber,
   onQualitiesDetected,
   onError,
@@ -449,6 +452,7 @@ export function VideoPlayer({
   const onQualitiesDetectedRef = useRef(onQualitiesDetected);
   onQualitiesDetectedRef.current = onQualitiesDetected;
   const autoSkippedRef = useRef<Set<string>>(new Set());
+  const dismissedSkipRef = useRef<Set<string>>(new Set());
   const hasSeekedInitialRef = useRef(false);
   const hasCanPlayRef = useRef(false);
   const startupWatchdogRef = useRef<number | undefined>(undefined);
@@ -463,6 +467,11 @@ export function VideoPlayer({
   const resumeOverrideRef = useRef<number | null>(null);
   const recoveryTimerRef = useRef<number | null>(null);
   const [activeSkip, setActiveSkip] = useState<SkipInterval | null>(null);
+  const [skipCountdown, setSkipCountdown] = useState<{
+    key: string;
+    action: "skip" | "next";
+    secondsLeft: number;
+  } | null>(null);
   const [autoSkipToast, setAutoSkipToast] = useState<string | null>(null);
   const [duration, setDuration] = useState<number>(0);
   const [detectedHeight, setDetectedHeight] = useState<number | null>(null);
@@ -1084,10 +1093,10 @@ export function VideoPlayer({
     }
   };
 
-  // Keep refinedSkips in sync with props as baseline (applying episode-1 recap & safety bounds)
+  // Keep refinedSkips in sync with props as baseline (applying episode-1 recap & positional safety bounds)
   useEffect(() => {
-    setRefinedSkips(applySafeSkipBaseline(skips, episodeNumber));
-  }, [skips, episodeNumber]);
+    setRefinedSkips(applySafeSkipBaseline(skips, episodeNumber, duration));
+  }, [skips, episodeNumber, duration]);
 
   // Attempt to refine skip times to frame-accurate timestamps using dialogue subtitle cues
   useEffect(() => {
@@ -1102,7 +1111,7 @@ export function VideoPlayer({
       subtitles[0];
 
     if (!engSub?.url) {
-      setRefinedSkips(applySafeSkipBaseline(skips, episodeNumber));
+      setRefinedSkips(applySafeSkipBaseline(skips, episodeNumber, duration));
       return;
     }
 
@@ -1125,6 +1134,14 @@ export function VideoPlayer({
     };
   }, [subtitles, skips, duration, episodeNumber]);
 
+  // Reset skip dismissal & countdown state whenever switching episode or stream
+  useEffect(() => {
+    dismissedSkipRef.current.clear();
+    autoSkippedRef.current.clear();
+    setSkipCountdown(null);
+    setActiveSkip(null);
+  }, [effectiveSrc, episodeNumber]);
+
   // Keep activeSkip synced immediately whenever refinedSkips updates (even while paused inside the OP/ED)
   useEffect(() => {
     const player = playerRef.current;
@@ -1133,7 +1150,13 @@ export function VideoPlayer({
       return;
     }
     const t = Number(player.currentTime) || 0;
-    const current = refinedSkips.find((s) => t >= s.start && t < s.end - 0.5) || null;
+    const current =
+      refinedSkips.find(
+        (s) =>
+          t >= s.start &&
+          t < s.end - 0.5 &&
+          !dismissedSkipRef.current.has(`${s.type}:${s.start}`)
+      ) || null;
     setActiveSkip(current);
   }, [refinedSkips, activeSrc, isLoadingStream]);
 
@@ -1311,15 +1334,90 @@ export function VideoPlayer({
 
   const skipKey = (s: SkipInterval) => `${s.type}:${s.start}`;
 
-  const seekPast = (interval: SkipInterval) => {
-    const player = playerRef.current;
-    if (!player) return;
-    const dur = Number(player.duration) || duration;
-    // Clamp so an outro that runs to the very end doesn't overshoot
-    const target = dur > 0 ? Math.min(interval.end, dur - 0.25) : interval.end;
-    player.currentTime = target;
-    setActiveSkip(null);
-  };
+  const seekPast = useCallback(
+    (interval: SkipInterval) => {
+      const player = playerRef.current;
+      if (!player) return;
+      const key = skipKey(interval);
+      dismissedSkipRef.current.add(key);
+      autoSkippedRef.current.add(key);
+      const dur = Number(player.duration) || duration;
+      // Intro: always leave a 5s safety buffer before the intro finishes so we never cut anime dialogue.
+      // Outro/Recap: clamp so an outro running to the very end doesn't overshoot.
+      const target =
+        interval.type === "op"
+          ? Math.max(interval.start + 15, interval.end - 5)
+          : dur > 0
+            ? Math.min(interval.end, dur - 0.25)
+            : interval.end;
+      player.currentTime = target;
+      setActiveSkip(null);
+      setSkipCountdown(null);
+    },
+    [duration]
+  );
+
+  // Start Netflix-style 10-second countdown when entering a skippable Outro (Next Ep) or Intro/Recap (when autoSkip is on)
+  useEffect(() => {
+    if (!activeSkip || !activeSrc || isLoadingStream) {
+      setSkipCountdown(null);
+      return;
+    }
+    const key = skipKey(activeSkip);
+    if (dismissedSkipRef.current.has(key)) {
+      setSkipCountdown(null);
+      return;
+    }
+    let action: "skip" | "next" | null = null;
+    if (activeSkip.type === "ed" && onNextEpisode && (autoNext || autoSkip)) {
+      action = "next";
+    } else if (
+      autoSkip &&
+      (activeSkip.type === "op" || activeSkip.type === "ed" || activeSkip.type === "recap")
+    ) {
+      action = "skip";
+    }
+    if (!action) {
+      setSkipCountdown(null);
+      return;
+    }
+    setSkipCountdown((prev) =>
+      prev && prev.key === key && prev.action === action ? prev : { key, action, secondsLeft: 10 }
+    );
+  }, [activeSkip, activeSrc, isLoadingStream, autoNext, autoSkip, onNextEpisode]);
+
+  // Tick the 10s countdown once per second while video is actively playing
+  useEffect(() => {
+    if (!skipCountdown || isPaused || isLoadingStream) return;
+    const timer = window.setTimeout(() => {
+      if (skipCountdown.secondsLeft <= 1) {
+        if (skipCountdown.action === "next" && onNextEpisode) {
+          dismissedSkipRef.current.add(skipCountdown.key);
+          setSkipCountdown(null);
+          setActiveSkip(null);
+          onNextEpisode();
+        } else if (skipCountdown.action === "skip" && activeSkip) {
+          seekPast(activeSkip);
+          setAutoSkipToast(
+            activeSkip.type === "ed"
+              ? "Outro skipped"
+              : activeSkip.type === "recap"
+                ? "Recap skipped"
+                : "Intro skipped"
+          );
+        } else {
+          setSkipCountdown(null);
+        }
+        return;
+      }
+      setSkipCountdown((prev) =>
+        prev && prev.key === skipCountdown.key
+          ? { ...prev, secondsLeft: prev.secondsLeft - 1 }
+          : prev
+      );
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [skipCountdown, isPaused, isLoadingStream, activeSkip, onNextEpisode, seekPast]);
 
   const handleTimeUpdate = () => {
     if (!playerRef.current || !activeSrc || isLoadingStream) return;
@@ -1346,22 +1444,23 @@ export function VideoPlayer({
       onProgress(currentTime, currentDuration);
     }
 
-    // Find a skippable interval we're currently inside
-    const current = refinedSkips.find((s) => currentTime >= s.start && currentTime < s.end - 0.5) || null;
-
-    // Only automatically jump past intros and outros. Recaps must be clicked manually to prevent accidental skips.
-    if (
-      current &&
-      autoSkip &&
-      (current.type === "op" || current.type === "ed") &&
-      !autoSkippedRef.current.has(skipKey(current))
-    ) {
-      // Only auto-skip once per interval so users can seek back to rewatch an OP/ED
-      autoSkippedRef.current.add(skipKey(current));
-      seekPast(current);
-      setAutoSkipToast(current.type === "ed" ? "Outro skipped" : "Intro skipped");
-      return;
+    // Allow re-skipping if the user explicitly seeks back before an interval's start
+    for (const s of refinedSkips) {
+      const k = skipKey(s);
+      if (currentTime < s.start - 2 && dismissedSkipRef.current.has(k)) {
+        dismissedSkipRef.current.delete(k);
+        autoSkippedRef.current.delete(k);
+      }
     }
+
+    // Find a skippable interval we're currently inside (skipping dismissed/already-skipped intervals)
+    const current =
+      refinedSkips.find(
+        (s) =>
+          currentTime >= s.start &&
+          currentTime < s.end - 0.5 &&
+          !dismissedSkipRef.current.has(skipKey(s))
+      ) || null;
 
     if (current?.start !== activeSkip?.start || current?.type !== activeSkip?.type) {
       setActiveSkip(current);
@@ -2134,27 +2233,108 @@ export function VideoPlayer({
           sliderEl
         )}
 
-        {/* Skip Intro / Outro button (rendered inside <MediaPlayer> so it shows in fullscreen) */}
-        {activeSrc && !isLoadingStream && activeSkip && (
+        {/* Netflix-Style Skip Intro / Outro / Next Episode Countdown (rendered inside <MediaPlayer> so it shows in fullscreen) */}
+        {activeSrc && !isLoadingStream && activeSkip && !isPauseScreenVisible && (
           <div
             onPointerDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
-            className="absolute bottom-[5.75rem] right-5 z-40 flex items-center gap-2"
+            className="av-nf-skip-wrap"
           >
-            <button
-              type="button"
-              onClick={() => seekPast(activeSkip)}
-              className="rounded-md border border-white/30 bg-black/70 px-4 py-2 text-sm font-bold text-white shadow-lg backdrop-blur-sm transition hover:bg-white hover:text-black cursor-pointer"
-            >
-              {SKIP_LABELS[activeSkip.type] || "Skip"} ⏭
-            </button>
-            {activeSkip.type === "ed" && onNextEpisode && (
+            {activeSkip.type === "ed" && onNextEpisode ? (
+              skipCountdown?.action === "next" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dismissedSkipRef.current.add(skipKey(activeSkip));
+                      setSkipCountdown(null);
+                      setActiveSkip(null);
+                    }}
+                    className="av-nf-skip-btn av-nf-skip-secondary"
+                  >
+                    Watch Credits
+                  </button>
+                  {duration > 0 && duration - activeSkip.end > 25 && (
+                    <button
+                      type="button"
+                      onClick={() => seekPast(activeSkip)}
+                      className="av-nf-skip-btn av-nf-skip-secondary"
+                    >
+                      Skip Outro
+                    </button>
+                  )}
+                  <button
+                    key={skipCountdown.key}
+                    type="button"
+                    onClick={() => {
+                      dismissedSkipRef.current.add(skipKey(activeSkip));
+                      setSkipCountdown(null);
+                      setActiveSkip(null);
+                      onNextEpisode();
+                    }}
+                    data-paused={isPaused ? "true" : undefined}
+                    className="av-nf-skip-btn av-nf-skip-countdown"
+                  >
+                    <span className="av-nf-skip-label inline-flex items-center gap-2">
+                      <NextEpisodeIcon className="h-4 w-4" />
+                      <span>Next Episode in {skipCountdown.secondsLeft}s</span>
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => seekPast(activeSkip)}
+                    className="av-nf-skip-btn av-nf-skip-secondary"
+                  >
+                    Skip Outro
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dismissedSkipRef.current.add(skipKey(activeSkip));
+                      setActiveSkip(null);
+                      onNextEpisode();
+                    }}
+                    className="av-nf-skip-btn av-nf-skip-primary"
+                  >
+                    <NextEpisodeIcon className="h-4 w-4" />
+                    <span>Next Episode</span>
+                  </button>
+                </>
+              )
+            ) : skipCountdown?.action === "skip" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissedSkipRef.current.add(skipKey(activeSkip));
+                    setSkipCountdown(null);
+                  }}
+                  className="av-nf-skip-btn av-nf-skip-secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  key={skipCountdown.key}
+                  type="button"
+                  onClick={() => seekPast(activeSkip)}
+                  data-paused={isPaused ? "true" : undefined}
+                  className="av-nf-skip-btn av-nf-skip-countdown"
+                >
+                  <span className="av-nf-skip-label">
+                    {SKIP_LABELS[activeSkip.type] || "Skip"} in {skipCountdown.secondsLeft}s
+                  </span>
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                onClick={onNextEpisode}
-                className="rounded-md border border-primary/50 bg-primary/85 px-4 py-2 text-sm font-bold text-white shadow-lg backdrop-blur-sm transition hover:bg-primary cursor-pointer"
+                onClick={() => seekPast(activeSkip)}
+                className="av-nf-skip-btn av-nf-skip-primary"
               >
-                Next Ep ⏭
+                {SKIP_LABELS[activeSkip.type] || "Skip"}
               </button>
             )}
           </div>

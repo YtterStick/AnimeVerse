@@ -616,17 +616,20 @@ router.get("/skip-times/:animeId/:episode", async (req: Request, res: Response) 
 
     const rawResults: any[] = response.data?.found ? response.data.results || [] : [];
     
-    // Discard duplicates or bad entries (e.g. Episode 1 OP starting at < 30s is almost always dialogue/prologue)
-    const bestByType = new Map<string, any>();
+    // Discard duplicates or bad entries (e.g. Episode 1 OP starting at < 30s, or bogus early ED like JJK Ep 1 mixed-ed at 3:44)
+    const bestByType = new Map<string, { item: any; isMixed: boolean; span: number }>();
     for (const r of rawResults) {
-      const type = String(r.skipType || "").replace("mixed-", "");
+      const rawType = String(r.skipType || "");
+      const isMixed = rawType.startsWith("mixed-");
+      const type = rawType.replace("mixed-", "");
       const start = Number(r.interval?.startTime) || 0;
       const end = Number(r.interval?.endTime) || 0;
       const span = end - start;
+      const refLen = Number(r.episodeLength) || duration || 0;
 
-      // Theme songs are standard ~90 seconds (80s - 105s)
+      // Theme songs are standard ~90 seconds (45s - 130s)
       if (type === "op" || type === "ed") {
-        if (span < 45 || span > 130) continue; // Not a valid theme song length
+        if (span < 45 || span > 130) continue;
       }
 
       // In Episode 1, openings starting before 30 seconds are universally story prologues, not songs
@@ -634,19 +637,32 @@ router.get("/skip-times/:animeId/:episode", async (req: Request, res: Response) 
         continue;
       }
 
+      // Positional sanity guards: Outros never appear in the first 65% of an episode; Intros never in the last 40%
+      if (type === "ed") {
+        if (refLen > 300 && start < refLen * 0.65) continue;
+        if (refLen === 0 && start < 420) continue;
+      }
+      if (type === "op" && refLen > 300 && start > refLen * 0.60) {
+        continue;
+      }
+
       const current = bestByType.get(type);
       if (!current) {
-        bestByType.set(type, r);
+        bestByType.set(type, { item: r, isMixed, span });
       } else {
-        // Pick the interval closer to standard 90s OP/ED duration
-        const curSpan = (Number(current.interval?.endTime) || 0) - (Number(current.interval?.startTime) || 0);
-        if (Math.abs(span - 89.5) < Math.abs(curSpan - 89.5)) {
-          bestByType.set(type, r);
+        // Always prefer exact op/ed over mixed-op/mixed-ed; break ties by closeness to 90s
+        if (current.isMixed && !isMixed) {
+          bestByType.set(type, { item: r, isMixed, span });
+        } else if (
+          current.isMixed === isMixed &&
+          Math.abs(span - 89.5) < Math.abs(current.span - 89.5)
+        ) {
+          bestByType.set(type, { item: r, isMixed, span });
         }
       }
     }
 
-    const cleanSkips = Array.from(bestByType.values()).map((r) => ({
+    const cleanSkips = Array.from(bestByType.values()).map(({ item: r }) => ({
       type: String(r.skipType).replace("mixed-", ""),
       start: Number(r.interval?.startTime) || 0,
       end: Number(r.interval?.endTime) || 0,

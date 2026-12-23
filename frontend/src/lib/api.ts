@@ -510,30 +510,43 @@ async function fetchAniSkipDirect(
     if (rawResults.length === 0) {
       return { found: false, skips: [] };
     }
-    const bestByType = new Map<string, any>();
+    const bestByType = new Map<string, { item: any; isMixed: boolean; span: number }>();
 
     for (const r of rawResults) {
-      const type = String(r.skipType || "").replace("mixed-", "");
+      const rawType = String(r.skipType || "");
+      const isMixed = rawType.startsWith("mixed-");
+      const type = rawType.replace("mixed-", "");
       const start = Number(r.interval?.startTime) || 0;
       const end = Number(r.interval?.endTime) || 0;
       const span = end - start;
+      const refLen = Number(r.episodeLength) || len || 0;
+
       if ((type === "op" || type === "ed") && (span < 45 || span > 130)) continue;
       if (type === "op" && episode === 1 && start < 30) continue;
 
+      // Positional sanity guards: Outros never appear in the first 65% of an episode; Intros never in the last 40%
+      if (type === "ed") {
+        if (refLen > 300 && start < refLen * 0.65) continue;
+        if (refLen === 0 && start < 420) continue;
+      }
+      if (type === "op" && refLen > 300 && start > refLen * 0.60) continue;
+
       const current = bestByType.get(type);
       if (!current) {
-        bestByType.set(type, r);
+        bestByType.set(type, { item: r, isMixed, span });
       } else {
-        const curSpan =
-          (Number(current.interval?.endTime) || 0) -
-          (Number(current.interval?.startTime) || 0);
-        if (Math.abs(span - 89.5) < Math.abs(curSpan - 89.5)) {
-          bestByType.set(type, r);
+        if (current.isMixed && !isMixed) {
+          bestByType.set(type, { item: r, isMixed, span });
+        } else if (
+          current.isMixed === isMixed &&
+          Math.abs(span - 89.5) < Math.abs(current.span - 89.5)
+        ) {
+          bestByType.set(type, { item: r, isMixed, span });
         }
       }
     }
 
-    const skips: SkipInterval[] = Array.from(bestByType.values()).map((r) => ({
+    const skips: SkipInterval[] = Array.from(bestByType.values()).map(({ item: r }) => ({
       type: String(r.skipType).replace("mixed-", ""),
       start: Number(r.interval?.startTime) || 0,
       end: Number(r.interval?.endTime) || 0,

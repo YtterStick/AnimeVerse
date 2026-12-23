@@ -954,6 +954,7 @@ export function WatchPage() {
               thumbnails={activeServer?.thumbnails}
               skips={mergedSkips}
               autoSkip={autoSkip}
+              autoNext={autoNext}
               episodeNumber={episodeNum}
               onQualitiesDetected={(heights) => {
                 const max = Math.max(...heights);
