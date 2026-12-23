@@ -118,6 +118,11 @@ export interface SkipInterval {
   source?: "stream" | "aniskip" | "subtitles";
 }
 
+export interface StreamQualityOption {
+  label: string;
+  url: string;
+}
+
 export interface StreamServer {
   id: string;
   name: string;
@@ -125,6 +130,7 @@ export interface StreamServer {
   url: string;
   type: "hls" | "mp4";
   quality?: string;
+  qualities?: StreamQualityOption[];
   headers?: Record<string, string>;
   subtitles?: SubtitleTrack[];
   thumbnails?: string;

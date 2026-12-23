@@ -246,6 +246,8 @@ interface VideoPlayerProps {
   onProgress?: (currentTime: number, duration: number) => void;
   initialTime?: number;
   subtitles?: SubtitleTrack[];
+  /** Selectable MP4 quality options (e.g. 1080p, 720p, 480p, 360p) */
+  qualities?: Array<{ label: string; url: string }>;
   /** WebVTT storyboard thumbnail URL for scrubbing/hovering preview */
   thumbnails?: string;
   /** Intro/outro/recap intervals in seconds */
@@ -366,6 +368,7 @@ export function VideoPlayer({
   onProgress,
   initialTime = 0,
   subtitles = [],
+  qualities,
   thumbnails,
   skips = [],
   autoSkip = false,
@@ -411,6 +414,7 @@ export function VideoPlayer({
   const [duration, setDuration] = useState<number>(0);
   const [detectedHeight, setDetectedHeight] = useState<number | null>(null);
   const [hlsLevelCount, setHlsLevelCount] = useState<number>(0);
+  const [selectedQualityUrl, setSelectedQualityUrl] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [refinedSkips, setRefinedSkips] = useState<SkipInterval[]>(() =>
     applySafeSkipBaseline(skips, episodeNumber)
@@ -758,6 +762,7 @@ export function VideoPlayer({
     resumeOverrideRef.current !== null ? resumeOverrideRef.current : initialTime;
 
   const activeSrc = isLoadingStream || !src ? "" : src;
+  const effectiveSrc = selectedQualityUrl || activeSrc;
 
   // Clear error and per-source state whenever the stream URL changes (without unmounting <MediaPlayer>)
   useEffect(() => {
@@ -773,6 +778,7 @@ export function VideoPlayer({
     setDuration(0);
     setDetectedHeight(null);
     setHlsLevelCount(0);
+    setSelectedQualityUrl(null);
     if (src) {
       shouldAutoPlayOnLoadRef.current = true;
     }
@@ -1243,11 +1249,22 @@ export function VideoPlayer({
     onEnded?.();
   };
 
+  const handleSelectMp4Quality = (qUrl: string) => {
+    if (!qUrl || qUrl === effectiveSrc) return;
+    const current = Number(playerRef.current?.currentTime) || lastPlaybackTimeRef.current || 0;
+    if (current > 0) {
+      resumeOverrideRef.current = current;
+    }
+    hasSeekedInitialRef.current = false;
+    shouldAutoPlayOnLoadRef.current = true;
+    setSelectedQualityUrl(qUrl);
+  };
+
   // Explicitly tell Vidstack about the HLS format so it initializes hls.js
   const mimeType = type === "hls" ? "application/x-mpegurl" : "video/mp4";
-  const mediaSource = activeSrc
+  const mediaSource = effectiveSrc
     ? {
-        src: activeSrc,
+        src: effectiveSrc,
         type: mimeType as "application/x-mpegurl" | "video/mp4",
       }
     : "";
@@ -1255,11 +1272,11 @@ export function VideoPlayer({
   // Omit crossOrigin on direct external MP4s without external subtitle/thumbnail tracks
   // so native <video> streams directly from the CDN (0 MB proxy bandwidth) without CORS blocks.
   const needsCors =
-    Boolean(activeSrc) &&
+    Boolean(effectiveSrc) &&
     (type === "hls" ||
       subtitles.length > 0 ||
       Boolean(thumbnails) ||
-      activeSrc.includes("/proxy?"));
+      effectiveSrc.includes("/proxy?"));
 
   const activeErrorMessage = !isLoadingStream ? streamError || playbackError : null;
 
@@ -1329,7 +1346,7 @@ export function VideoPlayer({
           {activeSrc &&
             subtitles.map((subtitle, index) => (
               <Track
-                key={`${activeSrc}-${subtitle.id || `${subtitle.lang}-${index}`}`}
+                key={`${effectiveSrc}-${subtitle.id || `${subtitle.lang}-${index}`}`}
                 src={subtitle.url}
                 kind="subtitles"
                 label={subtitle.label}
@@ -1340,7 +1357,7 @@ export function VideoPlayer({
             ))}
           {activeSrc && chaptersUrl && (
             <Track
-              key={`chapters-${activeSrc}`}
+              key={`chapters-${effectiveSrc}`}
               src={chaptersUrl}
               kind="chapters"
               default
@@ -1430,7 +1447,44 @@ export function VideoPlayer({
             ),
             beforeSettingsMenu: resolutionBadgeNode,
             settingsMenuItemsStart:
-              resolutionBadgeLabel && hlsLevelCount <= 1 ? (
+              qualities && qualities.length > 1 && hlsLevelCount <= 1 ? (
+                <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  className="border-b border-white/10 px-3 py-2.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-white/65">Quality</span>
+                    {resolutionBadgeLabel && (
+                      <span className="font-semibold text-white tabular-nums">
+                        {resolutionBadgeLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {qualities.map((q) => {
+                      const isActive = q.url === effectiveSrc;
+                      return (
+                        <button
+                          key={q.label}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectMp4Quality(q.url);
+                          }}
+                          className={`px-2 py-1 rounded text-[11px] font-bold border transition-colors cursor-pointer tabular-nums ${
+                            isActive
+                              ? "bg-primary border-primary text-white"
+                              : "bg-white/[0.06] border-white/15 text-white/80 hover:bg-white/[0.15] hover:text-white"
+                          }`}
+                        >
+                          {q.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : resolutionBadgeLabel && hlsLevelCount <= 1 ? (
                 <div className="flex items-center justify-between gap-4 border-b border-white/10 px-3 py-2 text-xs text-white/90">
                   <span className="font-medium text-white/65">Quality</span>
                   <span className="font-semibold text-white tabular-nums">

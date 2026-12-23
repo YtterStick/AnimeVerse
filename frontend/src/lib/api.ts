@@ -649,6 +649,10 @@ export const streamApi = {
       (raw?.servers || []).map((s) => ({
         ...s,
         url: rewriteStreamUrlToEdgeProxy(s.url),
+        qualities: s.qualities?.map((q) => ({
+          ...q,
+          url: rewriteStreamUrlToEdgeProxy(q.url),
+        })),
         thumbnails: s.thumbnails ? rewriteStreamUrlToEdgeProxy(s.thumbnails) : s.thumbnails,
         subtitles: s.subtitles?.map((sub) => ({
           ...sub,
@@ -742,7 +746,9 @@ export const streamApi = {
     const hasEnglishSubSupport = res.servers.some(
       (s) =>
         (s.category || "SUB") === "SUB" &&
-        (s.id.startsWith("animeheaven-") || hasEnglishSubtitles(s))
+        (s.id.startsWith("animeheaven-") ||
+          s.id.startsWith("animegg-") ||
+          hasEnglishSubtitles(s))
     );
 
     if (!hasEnglishSubSupport) {
@@ -754,6 +760,7 @@ export const streamApi = {
         res.servers = res.servers.map((server) =>
           (server.category || "SUB") === "SUB" &&
           !server.id.startsWith("animeheaven-") &&
+          !server.id.startsWith("animegg-") &&
           (!server.subtitles || server.subtitles.length === 0)
             ? { ...server, subtitles: fallbackSubs }
             : server

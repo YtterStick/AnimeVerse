@@ -576,6 +576,7 @@ export class ConsumetStreamProvider implements StreamProvider {
     if (lower.includes("vidstreaming")) return "Nova HD";
     if (lower.includes("birdstream")) return "Zenith HD";
     if (lower.includes("duckstream")) return "Eclipse HD";
+    if (lower.includes("animegg")) return "Nova HD";
     if (lower.includes("animeheaven")) return "Aether HD";
     if (lower.includes("gogoanime")) return "Orion HD";
     if (lower.includes("streamsb")) return "Vortex HD";
@@ -1013,6 +1014,174 @@ export class ConsumetStreamProvider implements StreamProvider {
     return scored.map((item) => item.track);
   }
 
+  // ─── AnimeGG (www.animegg.org) Multi-Quality MP4 (SUB + DUB) ─
+
+  private async fetchAnimeGGServers(meta: AnimeMetadata, episode: number): Promise<StreamServer[]> {
+    const servers: StreamServer[] = [];
+
+    try {
+      const queries = this.buildAnimeHeavenQueries(meta);
+      const candidates = new Map<
+        string,
+        { slug: string; title: string; altTitles: string[]; epCount: number; score: number }
+      >();
+
+      for (const q of queries) {
+        try {
+          const searchRes = await this.fetchAnimeHeavenGet(
+            `https://www.animegg.org/search/?q=${encodeURIComponent(q)}`,
+            { "User-Agent": USER_AGENT, Referer: "https://www.animegg.org/" },
+            5500
+          );
+          const html = String(searchRes.data || "");
+          const cardRegex = /<a\s+href="\/series\/([^"]+)"\s+class="mse">([\s\S]*?)<\/a>/gi;
+          let foundStrong = false;
+          for (const m of html.matchAll(cardRegex)) {
+            const slug = m[1].trim();
+            if (!slug || candidates.has(slug)) continue;
+            const body = m[2];
+            const title = body.match(/<h2>([^<]+)<\/h2>/i)?.[1]?.trim() || "";
+            const altRaw = body.match(/Alt Titles\s*:\s*([^<]+)/i)?.[1]?.trim() || "";
+            const altTitles = altRaw
+              ? altRaw
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : [];
+            const epMatch = body.match(/Episodes:\s*(\d+)/i)?.[1];
+            const epCount = epMatch ? parseInt(epMatch, 10) : 0;
+
+            let score = this.scoreCandidate(meta, [title, ...altTitles], null, "TV");
+            if (epCount === 0) score -= 60;
+            else if (epCount >= episode) score += 10;
+
+            candidates.set(slug, { slug, title, altTitles, epCount, score });
+            if (score >= 70) foundStrong = true;
+          }
+          if (foundStrong) break;
+        } catch {
+          // Try next query variant
+        }
+      }
+
+      const best = [...candidates.values()].sort((a, b) => b.score - a.score)[0];
+      if (!best || best.score < 50) return servers;
+
+      // Try direct episode URL first; fallback to series page lookup if slug format differs
+      let epHtml = "";
+      try {
+        const directRes = await this.fetchAnimeHeavenGet(
+          `https://www.animegg.org/${best.slug}-episode-${episode}`,
+          { "User-Agent": USER_AGENT, Referer: `https://www.animegg.org/series/${best.slug}` },
+          5500
+        );
+        const body = String(directRes.data || "");
+        if (/\/embed\/\d+/i.test(body)) {
+          epHtml = body;
+        }
+      } catch {
+        // Fallback to series page below
+      }
+
+      if (!epHtml) {
+        try {
+          const seriesRes = await this.fetchAnimeHeavenGet(
+            `https://www.animegg.org/series/${best.slug}`,
+            { "User-Agent": USER_AGENT, Referer: "https://www.animegg.org/" },
+            6000
+          );
+          const seriesHtml = String(seriesRes.data || "");
+          const epLinkRegex = new RegExp(
+            `href="(/[^"]*-episode-${episode}(?:[^0-9"][^"]*)?)"`,
+            "i"
+          );
+          const matchedHref = seriesHtml.match(epLinkRegex)?.[1]?.split("#")[0];
+          if (matchedHref) {
+            const epRes = await this.fetchAnimeHeavenGet(
+              `https://www.animegg.org${matchedHref}`,
+              { "User-Agent": USER_AGENT, Referer: `https://www.animegg.org/series/${best.slug}` },
+              6000
+            );
+            epHtml = String(epRes.data || "");
+          }
+        } catch {
+          return servers;
+        }
+      }
+
+      if (!epHtml) return servers;
+
+      const embedRegex =
+        /id="(subbed|dubbed)-[^"]*"[\s\S]{0,300}?<iframe[^>]+src="(\/embed\/\d+)"/gi;
+      const embeds: Array<{ category: "SUB" | "DUB"; path: string }> = [];
+      const seenPaths = new Set<string>();
+      for (const m of epHtml.matchAll(embedRegex)) {
+        const category = m[1].toLowerCase() === "dubbed" ? "DUB" : "SUB";
+        const path = m[2];
+        if (!path || seenPaths.has(path)) continue;
+        seenPaths.add(path);
+        embeds.push({ category, path });
+      }
+
+      const resolved = await Promise.all(
+        embeds.map(async ({ category, path }): Promise<StreamServer | null> => {
+          try {
+            const embedRes = await this.fetchAnimeHeavenGet(
+              `https://www.animegg.org${path}`,
+              { "User-Agent": USER_AGENT, Referer: "https://www.animegg.org/" },
+              6000
+            );
+            const embedHtml = String(embedRes.data || "");
+            const vsMatch = embedHtml.match(/videoSources\s*=\s*\[([^\]]+)\]/i);
+            if (!vsMatch) return null;
+
+            const byLabel = new Map<string, { label: string; url: string; num: number }>();
+            const srcRegex = /file:\s*["']([^"']+)["'][\s\S]{0,120}?label:\s*["']([^"']+)["']/gi;
+            for (const s of vsMatch[1].matchAll(srcRegex)) {
+              const file = s[1].trim();
+              const label = s[2].trim();
+              if (!file || !label || byLabel.has(label)) continue;
+              const absUrl = file.startsWith("http") ? file : `https://www.animegg.org${file}`;
+              const num = parseInt(label.replace(/[^0-9]/g, ""), 10) || 0;
+              byLabel.set(label, {
+                label,
+                url: this.proxyUrl(absUrl, undefined, `https://www.animegg.org${path}`),
+                num,
+              });
+            }
+
+            const sorted = [...byLabel.values()]
+              .sort((a, b) => b.num - a.num)
+              .map(({ label, url }) => ({ label, url }));
+
+            if (sorted.length === 0) return null;
+
+            return {
+              id: `animegg-${category.toLowerCase()}-0`,
+              name: "Nova HD",
+              category,
+              url: sorted[0].url,
+              type: "mp4",
+              quality: sorted[0].label,
+              qualities: sorted,
+              subtitles: [],
+            };
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      for (const s of resolved) {
+        if (s) servers.push(s);
+      }
+    } catch (err) {
+      console.warn(`[AnimeGG] Failed:`, (err as Error).message);
+    }
+
+    return servers;
+  }
+
   // ─── AnimeHeaven (animeheaven.me) English Hard-Sub Resolver ─
 
   private async fetchAnimeHeavenGet(
@@ -1432,8 +1601,9 @@ export class ConsumetStreamProvider implements StreamProvider {
       `[StreamProvider] Resolved Metadata: "${meta.title}" | EN: "${meta.titleEnglish}" (${meta.year})`
     );
 
-    const [kaaServers, ahServers, zokoServers, auServers] = await Promise.all([
+    const [kaaServers, aggServers, ahServers, zokoServers, auServers] = await Promise.all([
       this.withProviderTimeout("KAA", this.fetchKAAServers(meta, episode)),
+      this.withProviderTimeout("AnimeGG", this.fetchAnimeGGServers(meta, episode)),
       this.withProviderTimeout("AnimeHeaven", this.fetchAnimeHeavenServers(meta, episode)),
       this.withProviderTimeout("ZokoAnime", this.fetchZokoServers(animeId, episode)),
       this.withProviderTimeout("AnimeUnity", this.fetchAnimeUnityServers(meta, episode)),
@@ -1442,6 +1612,7 @@ export class ConsumetStreamProvider implements StreamProvider {
     const zokoSkips = (zokoServers || []).find((s) => s.skips && s.skips.length > 0)?.skips;
     const rawSubServers = [
       ...(kaaServers || []).filter((s) => s.category === "SUB"),
+      ...(aggServers || []).filter((s) => s.category === "SUB"),
       ...(ahServers || []).filter((s) => s.category === "SUB"),
       ...(zokoServers || []).filter((s) => s.category === "SUB"),
       ...(auServers || []).filter((s) => s.category === "SUB"),
@@ -1453,6 +1624,7 @@ export class ConsumetStreamProvider implements StreamProvider {
       : rawSubServers;
     const dubServers = [
       ...(kaaServers || []).filter((s) => s.category === "DUB"),
+      ...(aggServers || []).filter((s) => s.category === "DUB"),
       ...(zokoServers || []).filter((s) => s.category === "DUB"),
     ];
 

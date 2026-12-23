@@ -900,6 +900,7 @@ export function WatchPage() {
               onProgress={handleProgress}
               initialTime={initialTime}
               subtitles={activeServer?.subtitles}
+              qualities={activeServer?.qualities}
               thumbnails={activeServer?.thumbnails}
               skips={mergedSkips}
               autoSkip={autoSkip}
