@@ -204,6 +204,14 @@ export function HomePage() {
                   mal_id: item.anime_id,
                   title: item.anime_title,
                 });
+                const rawEpTitle = (item.episode_title || "").trim();
+                const isGenericEpTitle =
+                  !rawEpTitle ||
+                  new RegExp(`^(episode|ep\\.?)\\s*0*${item.episode_number}$`, "i").test(rawEpTitle) ||
+                  rawEpTitle === String(item.episode_number);
+                const episodeLabel = isGenericEpTitle
+                  ? formatEpisodeNumber(item.episode_number)
+                  : `${formatEpisodeNumber(item.episode_number)} — ${rawEpTitle}`;
 
                 return (
                   <Link
@@ -217,25 +225,26 @@ export function HomePage() {
                         alt={displayTitle}
                         loading="lazy"
                         decoding="async"
+                        style={{ imageOrientation: "from-image" }}
                         className="w-full h-full object-cover object-[center_20%] transition-transform duration-300 group-hover:scale-105"
                       />
                       {/* Play overlay on hover */}
                       <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                         <Play className="w-8 h-8 text-white fill-white" />
                       </div>
-                      {/* Dismiss / remove button (hidden unless hovered/focused in TV Mode) */}
+                      {/* Subtle dismiss button tucked in the corner with safe spacing */}
                       <button
                         type="button"
                         onClick={(e) => handleDismissContinueItem(e, item)}
                         aria-label={`Remove ${displayTitle} from Continue Watching`}
                         title="Remove from Continue Watching"
-                        className={`absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-black/75 hover:bg-red-500/90 text-white/90 hover:text-white border border-white/15 flex items-center justify-center transition-all cursor-pointer shadow-md ${
+                        className={`absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-black/55 hover:bg-red-500/90 text-white/75 hover:text-white border border-white/10 flex items-center justify-center transition-all cursor-pointer ${
                           tvMode
                             ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-                            : "opacity-85 sm:opacity-0 sm:group-hover:opacity-100"
+                            : "opacity-60 sm:opacity-0 sm:group-hover:opacity-100"
                         }`}
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3 h-3" />
                       </button>
                     </div>
 
@@ -250,9 +259,9 @@ export function HomePage() {
                       <p
                         className={`${
                           tvMode ? "text-xs" : "text-[10px]"
-                        } font-medium tabular-nums text-muted-foreground mt-1`}
+                        } font-medium tabular-nums text-muted-foreground mt-1 truncate`}
                       >
-                        {formatEpisodeNumber(item.episode_number)} — {item.episode_title}
+                        {episodeLabel}
                       </p>
                     </div>
 
