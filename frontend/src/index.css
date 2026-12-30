@@ -922,7 +922,36 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   z-index: 80;
 }
 
-/* Netflix-style full-screen Audio & Subtitles + Subtitle Style overlay */
+/* Netflix-style Desktop Web side popup for Audio & Subtitles / Subtitle Style */
+.av-nf-audiosub-desktop-drawer {
+  position: absolute;
+  right: 24px;
+  bottom: 84px;
+  z-index: 82;
+  pointer-events: auto;
+  width: min(580px, calc(100% - 40px));
+  max-height: min(76%, 560px);
+  background: rgba(24, 24, 26, 0.97);
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  border-radius: 6px;
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 18px 18px;
+  animation: avDrawerIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-fullscreen] .av-nf-audiosub-desktop-drawer {
+  right: 32px;
+  bottom: 98px;
+  width: min(620px, calc(100% - 56px));
+  max-height: min(76%, 640px);
+}
+
+/* Netflix-style full-screen Audio & Subtitles + Subtitle Style overlay (Mobile) */
 .av-nf-audiosub-overlay {
   position: fixed;
   inset: 0;

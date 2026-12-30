@@ -656,6 +656,7 @@ export function VideoPlayer({
     return window.matchMedia("(min-width: 768px) and (min-height: 521px) and (pointer: fine)").matches;
   });
   const episodesDrawerRef = useRef<HTMLDivElement | null>(null);
+  const audioSubDrawerRef = useRef<HTMLDivElement | null>(null);
   const episodesRowRef = useRef<HTMLDivElement | null>(null);
   const activeDrawerEpRef = useRef<HTMLElement | null>(null);
 
@@ -757,9 +758,21 @@ export function VideoPlayer({
         e.stopPropagation();
       }
     };
+    const onPointerDown = (e: PointerEvent) => {
+      if (!isDesktopEpisodesMode) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (audioSubDrawerRef.current?.contains(target)) return;
+      if (target.closest('[data-av-audiosub-toggle="true"]')) return;
+      setAudioSubView(null);
+    };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [audioSubView, syncActiveSubTrackIndex]);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [audioSubView, syncActiveSubTrackIndex, isDesktopEpisodesMode]);
 
   const audioOptions = useMemo(() => {
     const curCat = (category || "SUB").toUpperCase();
@@ -2672,6 +2685,7 @@ export function VideoPlayer({
                 <button
                   type="button"
                   title="Audio & Subtitles"
+                  data-av-audiosub-toggle="true"
                   onPointerDown={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}
                   onClick={(e) => {
@@ -2702,6 +2716,7 @@ export function VideoPlayer({
                 <button
                   type="button"
                   title="Audio & Subtitles"
+                  data-av-audiosub-toggle="true"
                   onPointerDown={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}
                   onClick={(e) => {
@@ -3654,7 +3669,12 @@ export function VideoPlayer({
 
           return (
             <div
-              className="av-nf-audiosub-overlay"
+              ref={audioSubDrawerRef}
+              className={
+                isDesktopEpisodesMode
+                  ? "av-nf-audiosub-desktop-drawer"
+                  : "av-nf-audiosub-overlay"
+              }
               onPointerDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
               onTouchMove={(e) => e.stopPropagation()}
