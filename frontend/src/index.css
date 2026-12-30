@@ -658,7 +658,8 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   position: absolute;
   bottom: 6.75rem;
   right: 1.5rem;
-  z-index: 40;
+  z-index: 70;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1667,9 +1668,74 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   padding-right: env(safe-area-inset-right);
 }
 
-[data-native-app="true"][data-locked="true"] .vds-controls {
+[data-locked="true"] .vds-controls,
+[data-locked="true"] .vds-gestures {
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/* Netflix-style two-step Screen Lock shield & unlock controls */
+.av-lock-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
+}
+
+.av-lock-prompt-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: avDrawerIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-lock-circle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #111114;
+  border: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  transition: transform 0.15s ease, width 0.2s ease, padding 0.2s ease;
+}
+
+.av-lock-circle-btn:active {
+  transform: scale(0.94);
+}
+
+.av-lock-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #111114;
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  animation: avDrawerIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.15s ease;
+}
+
+.av-lock-pill-btn:active {
+  transform: scale(0.96);
 }
 
 [data-native-app="true"] [data-media-player][data-fullscreen] {

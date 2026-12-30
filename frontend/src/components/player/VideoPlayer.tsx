@@ -858,7 +858,7 @@ export function VideoPlayer({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [iosLandscapeFs, setIosLandscapeFs] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
-  const [showUnlockBtn, setShowUnlockBtn] = useState(false);
+  const [unlockStep, setUnlockStep] = useState<"hidden" | "prompt" | "confirm">("hidden");
   const [videoFit, setVideoFit] = useState<"contain" | "cover">("contain");
   const [brightness, setBrightness] = useState(1);
   const [gestureHud, setGestureHud] = useState<{
@@ -906,14 +906,31 @@ export function VideoPlayer({
       }
     ).AniVerseNative;
 
-  const flashUnlockHint = useCallback(() => {
-    setShowUnlockBtn(true);
+  const scheduleUnlockAutoHide = useCallback(() => {
     if (unlockTimerRef.current) window.clearTimeout(unlockTimerRef.current);
     unlockTimerRef.current = window.setTimeout(() => {
-      setShowUnlockBtn(false);
+      setUnlockStep("hidden");
       unlockTimerRef.current = null;
     }, 3000);
   }, []);
+
+  const showUnlockPrompt = useCallback(() => {
+    setUnlockStep("prompt");
+    scheduleUnlockAutoHide();
+  }, [scheduleUnlockAutoHide]);
+
+  const showUnlockConfirm = useCallback(() => {
+    setUnlockStep("confirm");
+    scheduleUnlockAutoHide();
+  }, [scheduleUnlockAutoHide]);
+
+  const lockScreen = useCallback(() => {
+    setIsEpisodesOpen(false);
+    setAudioSubView(null);
+    setIsLocked(true);
+    setUnlockStep("prompt");
+    scheduleUnlockAutoHide();
+  }, [scheduleUnlockAutoHide]);
 
   const showHud = useCallback(
     (text: string, kind: "seek" | "brightness" | "volume" | "fit", value?: number) => {
@@ -972,7 +989,7 @@ export function VideoPlayer({
   useEffect(() => {
     getNativeBridge()?.setPlayerLocked?.(isLocked);
     if (!isLocked) {
-      setShowUnlockBtn(false);
+      setUnlockStep("hidden");
       if (unlockTimerRef.current) {
         window.clearTimeout(unlockTimerRef.current);
         unlockTimerRef.current = null;
@@ -2404,7 +2421,7 @@ export function VideoPlayer({
               ) : null,
               topControlsGroupEnd: (
                 <div className="flex items-center gap-1.5">
-                  {isNativeApp && isFullscreen && (
+                  {isFullscreen && (
                     <button
                       type="button"
                       title="Lock controls"
@@ -2412,7 +2429,7 @@ export function VideoPlayer({
                       onTouchStart={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setIsLocked(true);
+                        lockScreen();
                       }}
                       className="av-nf-pill-btn"
                       aria-label="Lock playback controls"
@@ -2647,21 +2664,19 @@ export function VideoPlayer({
                     )}
                     <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
                   </button>
-                  {isNativeApp && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onTouchStart={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsLocked(true);
-                      }}
-                      className="av-nf-pill-btn av-nf-pill-btn-sm shrink-0"
-                      aria-label="Lock playback controls"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      lockScreen();
+                    }}
+                    className="av-nf-pill-btn av-nf-pill-btn-sm shrink-0"
+                    aria-label="Lock playback controls"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               ) : null,
               topControlsGroupEnd: (
@@ -2864,26 +2879,76 @@ export function VideoPlayer({
           </div>
         )}
 
-        {/* Bilibili-style Screen Lock Shield & Floating Unlock Pill */}
-        {isNativeApp && isLocked && (
+        {/* Netflix-Style Two-Step Screen Lock Shield & Unlock Prompt */}
+        {isLocked && (
           <div
-            className="absolute inset-0 z-40"
-            onClick={flashUnlockHint}
-            onTouchStart={flashUnlockHint}
+            className="av-lock-shield"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+            }}
+            onTouchStart={(e) => {
+              e.stopPropagation();
+            }}
+            onTouchMove={(e) => {
+              e.stopPropagation();
+              if (e.cancelable) e.preventDefault();
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (unlockStep === "hidden") {
+                showUnlockPrompt();
+              } else {
+                setUnlockStep("hidden");
+                if (unlockTimerRef.current) {
+                  window.clearTimeout(unlockTimerRef.current);
+                  unlockTimerRef.current = null;
+                }
+              }
+            }}
           >
-            {showUnlockBtn && (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setIsLocked(false);
-                }}
-                aria-label="Unlock Screen"
-                title="Unlock playback controls"
-                className="av-native-unlock-button absolute inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/80 text-white shadow-xl"
+            {unlockStep !== "hidden" && (
+              <div
+                className="av-lock-prompt-wrap"
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
               >
-                <Unlock className="h-5 w-5 text-primary" />
-              </button>
+                {unlockStep === "prompt" ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      showUnlockConfirm();
+                    }}
+                    aria-label="Tap to confirm unlock"
+                    className="av-lock-circle-btn"
+                  >
+                    <Lock className="h-6 w-6 stroke-[2]" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsLocked(false);
+                    }}
+                    aria-label="Unlock playback controls"
+                    className="av-lock-pill-btn"
+                  >
+                    <Unlock className="h-5 w-5 stroke-[2] shrink-0" />
+                    <span>Unlock controls?</span>
+                  </button>
+                )}
+
+                <div className="text-center select-none pointer-events-none">
+                  <p className="text-[15px] font-bold text-white leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                    Screen Locked
+                  </p>
+                  <p className="text-[12px] font-medium text-white/90 mt-0.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                    Tap to Unlock
+                  </p>
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -2910,11 +2975,12 @@ export function VideoPlayer({
           sliderEl
         )}
 
-        {/* Netflix-Style Skip Intro / Outro / Next Episode Countdown (rendered inside <MediaPlayer> so it shows in fullscreen) */}
+        {/* Netflix-Style Skip Intro / Outro / Next Episode Countdown (stays interactive even while Screen Locked) */}
         {activeSrc && !isLoadingStream && activeSkip && !isPauseScreenVisible && (
           <div
             onPointerDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
             className="av-nf-skip-wrap"
           >
             {activeSkip.type === "ed" && onNextEpisode ? (
