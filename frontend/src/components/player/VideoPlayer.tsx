@@ -2336,16 +2336,12 @@ export function VideoPlayer({
     subtitleStyle.edge === defaultSubtitleStyle.edge &&
     subtitleStyle.color === defaultSubtitleStyle.color;
 
-  const subtitleStyleHint = `${subtitleStyle.size}% · ${
-    subtitleStyle.background === "none" ? "No BG" : activeSubBg.label
-  }`;
-
   const previewFontSize = Math.min(26, Math.max(13, Math.round(18 * (subtitleStyle.size / 100))));
 
   const subtitleStyleSubmenuNode = (
     <button
       type="button"
-      className="vds-menu-button vds-button w-full"
+      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-left text-[14px] font-medium text-white/95 hover:bg-white/[0.09] transition-colors cursor-pointer"
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onClick={(e) => {
@@ -2354,9 +2350,10 @@ export function VideoPlayer({
         setAudioSubView("style");
       }}
     >
-      <SlidersHorizontal className="vds-menu-button-icon h-4 w-4" />
-      <span className="vds-menu-button-label">Subtitle Style</span>
-      <span className="vds-menu-button-hint">{subtitleStyleHint}</span>
+      <SlidersHorizontal className="h-[18px] w-[18px] shrink-0 text-white/90" />
+      <span className="flex-1 truncate font-semibold">Subtitle Style</span>
+      <span className="text-[13px] text-white/55 shrink-0 tabular-nums">{subtitleStyle.size}%</span>
+      <ChevronRight className="h-4 w-4 text-white/50 shrink-0" />
     </button>
   );
 
