@@ -1017,7 +1017,7 @@ function formatAndSortSeasons(rawItems: any[], currentId: number): any[] {
 }
 
 export const jikanService = {
-  // Search for anime (supports text query and multi-genre filtering)
+  // Search for anime (supports text query, shorthand aliases, fuzzy fallback, and multi-genre filtering)
   searchAnime: async (
     query: string,
     page = 1,
@@ -1027,7 +1027,68 @@ export const jikanService = {
     type = "",
     adult = ""
   ) => {
-    const trimmed = query.trim();
+    const SEARCH_ALIASES: Record<string, string> = {
+      aot: "Attack on Titan",
+      snk: "Shingeki no Kyojin",
+      jjk: "Jujutsu Kaisen",
+      mha: "My Hero Academia",
+      bnha: "My Hero Academia",
+      kny: "Demon Slayer",
+      ds: "Demon Slayer",
+      csm: "Chainsaw Man",
+      fmab: "Fullmetal Alchemist: Brotherhood",
+      fma: "Fullmetal Alchemist",
+      hxh: "Hunter x Hunter",
+      opm: "One Punch Man",
+      sao: "Sword Art Online",
+      rezero: "Re:Zero",
+      "re zero": "Re:Zero",
+      tbate: "The Beginning After the End",
+      danmachi: "Dungeon ni Deai",
+      konosuba: "KonoSuba",
+      oregairu: "Yahari Ore no Seishun",
+      tensura: "Tensei shitara Slime Datta Ken",
+      slime: "Tensei shitara Slime Datta Ken",
+      mushoku: "Mushoku Tensei",
+      onepiece: "One Piece",
+      sololeveling: "Solo Leveling",
+      demonslayer: "Demon Slayer",
+      dragonball: "Dragon Ball",
+      dbz: "Dragon Ball Z",
+      dbs: "Dragon Ball Super",
+      deathnote: "Death Note",
+      blackclover: "Black Clover",
+      tokyoghoul: "Tokyo Ghoul",
+      tokyorevengers: "Tokyo Revengers",
+      bluelock: "Blue Lock",
+      oshinoko: "Oshi no Ko",
+      dandadan: "Dandadan",
+      spyxfamily: "Spy x Family",
+      spyfamily: "Spy x Family",
+      kaiju8: "Kaiju No. 8",
+      kaijuno8: "Kaiju No. 8",
+      shangrila: "Shangri-La Frontier",
+      slf: "Shangri-La Frontier",
+      apothecary: "The Apothecary Diaries",
+      vinland: "Vinland Saga",
+      steinsgate: "Steins;Gate",
+      codegeass: "Code Geass",
+      mobpsycho: "Mob Psycho 100",
+      jojo: "JoJo no Kimyou na Bouken",
+      jjba: "JoJo no Kimyou na Bouken",
+      ngnl: "No Game No Life",
+      highschooldxd: "High School DxD",
+      dxd: "High School DxD",
+      lotm: "Lord of Mysteries",
+    };
+
+    const rawTrimmed = query.trim().replace(/\s+/g, " ");
+    const compactKey = rawTrimmed.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
+    const spacelessKey = compactKey.replace(/\s+/g, "");
+    const trimmed =
+      SEARCH_ALIASES[compactKey] ||
+      SEARCH_ALIASES[spacelessKey] ||
+      rawTrimmed;
     const tokens = genres
       ? genres
           .split(",")
@@ -1163,9 +1224,11 @@ export const jikanService = {
         ? ["TRENDING_DESC", "POPULARITY_DESC"]
         : isNewlyReleased
         ? ["START_DATE_DESC", "POPULARITY_DESC"]
+        : trimmed
+        ? ["SEARCH_MATCH", "POPULARITY_DESC"]
         : ["POPULARITY_DESC", "SCORE_DESC"];
 
-    return executeJikanRequest<any>(
+    const primary = await executeJikanRequest<any>(
       "/anime",
       jikanParams,
       () =>
@@ -1176,6 +1239,57 @@ export const jikanService = {
           extraVars
         )
     );
+
+    // Fuzzy fallback when a text search returns 0 results on page 1
+    if (trimmed && page === 1 && (!primary?.data || primary.data.length === 0)) {
+      const stopWords = new Set([
+        "the", "a", "an", "of", "in", "on", "to", "no", "and", "with", "for",
+        "at", "by", "is", "it", "anime", "season", "part", "ep", "episode", "movie", "series",
+      ]);
+      const words = trimmed
+        .replace(/[:\-_/.!?'"()]+/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+      const meaningful = words.filter((w) => !stopWords.has(w.toLowerCase()));
+      const candidates: string[] = [];
+      const seen = new Set<string>([trimmed.toLowerCase()]);
+      const addCandidate = (c: string) => {
+        const t = c.trim();
+        if (t.length >= 3 && !seen.has(t.toLowerCase())) {
+          seen.add(t.toLowerCase());
+          candidates.push(t);
+        }
+      };
+
+      if (meaningful.length > 0 && meaningful.length < words.length) {
+        addCandidate(meaningful.join(" "));
+      }
+      if (meaningful.length >= 2) {
+        addCandidate(meaningful.slice(0, 2).join(" "));
+        const longest = [...meaningful].sort((a, b) => b.length - a.length)[0];
+        if (longest && longest.length >= 4) addCandidate(longest);
+      } else if (words.length === 1 && words[0].length >= 5) {
+        addCandidate(words[0].slice(0, Math.max(4, words[0].length - 2)));
+      }
+
+      for (const candidate of candidates) {
+        try {
+          const fallbackRes = await fetchAniListMediaList(
+            ["SEARCH_MATCH", "POPULARITY_DESC"],
+            1,
+            25,
+            { ...extraVars, search: candidate }
+          );
+          if (fallbackRes?.data?.length > 0) {
+            return fallbackRes;
+          }
+        } catch {
+          // continue trying next candidate
+        }
+      }
+    }
+
+    return primary;
   },
 
   // Get top rated anime

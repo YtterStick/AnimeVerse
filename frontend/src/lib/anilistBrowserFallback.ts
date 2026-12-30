@@ -348,6 +348,162 @@ export async function fetchMediaListFallback(
   };
 }
 
+const ANIME_SEARCH_ALIASES: Record<string, string> = {
+  aot: "Attack on Titan",
+  snk: "Shingeki no Kyojin",
+  jjk: "Jujutsu Kaisen",
+  mha: "My Hero Academia",
+  bnha: "My Hero Academia",
+  kny: "Demon Slayer",
+  ds: "Demon Slayer",
+  csm: "Chainsaw Man",
+  fmab: "Fullmetal Alchemist: Brotherhood",
+  fma: "Fullmetal Alchemist",
+  hxh: "Hunter x Hunter",
+  opm: "One Punch Man",
+  sao: "Sword Art Online",
+  rezero: "Re:Zero",
+  "re zero": "Re:Zero",
+  tbate: "The Beginning After the End",
+  danmachi: "Dungeon ni Deai",
+  konosuba: "KonoSuba",
+  oregairu: "Yahari Ore no Seishun",
+  tensura: "Tensei shitara Slime Datta Ken",
+  slime: "Tensei shitara Slime Datta Ken",
+  mushoku: "Mushoku Tensei",
+  onepiece: "One Piece",
+  sololeveling: "Solo Leveling",
+  demonslayer: "Demon Slayer",
+  dragonball: "Dragon Ball",
+  dbz: "Dragon Ball Z",
+  dbs: "Dragon Ball Super",
+  deathnote: "Death Note",
+  blackclover: "Black Clover",
+  tokyoghoul: "Tokyo Ghoul",
+  tokyorevengers: "Tokyo Revengers",
+  bluelock: "Blue Lock",
+  oshinoko: "Oshi no Ko",
+  dandadan: "Dandadan",
+  spyxfamily: "Spy x Family",
+  spyfamily: "Spy x Family",
+  kaiju8: "Kaiju No. 8",
+  kaijuno8: "Kaiju No. 8",
+  shangrila: "Shangri-La Frontier",
+  slf: "Shangri-La Frontier",
+  apothecary: "The Apothecary Diaries",
+  vinland: "Vinland Saga",
+  steinsgate: "Steins;Gate",
+  codegeass: "Code Geass",
+  mobpsycho: "Mob Psycho 100",
+  jojo: "JoJo no Kimyou na Bouken",
+  jjba: "JoJo no Kimyou na Bouken",
+  ngnl: "No Game No Life",
+  highschooldxd: "High School DxD",
+  dxd: "High School DxD",
+  lotm: "Lord of Mysteries",
+  "solo leveling": "Solo Leveling",
+};
+
+const SEARCH_STOP_WORDS = new Set([
+  "the",
+  "a",
+  "an",
+  "of",
+  "in",
+  "on",
+  "to",
+  "no",
+  "and",
+  "with",
+  "for",
+  "at",
+  "by",
+  "is",
+  "it",
+  "anime",
+  "season",
+  "part",
+  "ep",
+  "episode",
+  "movie",
+  "series",
+]);
+
+function normalizeSearchQuery(raw: string): string {
+  const cleaned = raw.trim().replace(/\s+/g, " ");
+  if (!cleaned) return "";
+  const compact = cleaned.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
+  if (ANIME_SEARCH_ALIASES[compact]) return ANIME_SEARCH_ALIASES[compact];
+  const spaceless = compact.replace(/\s+/g, "");
+  if (ANIME_SEARCH_ALIASES[spaceless]) return ANIME_SEARCH_ALIASES[spaceless];
+  return cleaned;
+}
+
+function buildRelaxedSearchQueries(normalized: string): string[] {
+  const candidates: string[] = [];
+  const seen = new Set<string>([normalized.toLowerCase()]);
+  const add = (q: string) => {
+    const t = q.trim();
+    if (t.length >= 3 && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      candidates.push(t);
+    }
+  };
+
+  // 1. Strip punctuation & stop words
+  const words = normalized
+    .replace(/[:\-_/.!?'"()]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const meaningful = words.filter((w) => !SEARCH_STOP_WORDS.has(w.toLowerCase()));
+  if (meaningful.length > 0 && meaningful.length < words.length) {
+    add(meaningful.join(" "));
+  }
+
+  // 2. If multi-word, try the longest 2 words or first 2 meaningful words (helps when user adds extra words or a typo at the end)
+  if (meaningful.length >= 2) {
+    add(meaningful.slice(0, 2).join(" "));
+    const longest = [...meaningful].sort((a, b) => b.length - a.length)[0];
+    if (longest && longest.length >= 4) add(longest);
+  } else if (words.length === 1 && words[0].length >= 5) {
+    // 3. Single-word typo fallback: trim last 2 chars (e.g., "frieran" -> "frier", "naroto" -> "naro")
+    add(words[0].slice(0, Math.max(4, words[0].length - 2)));
+  }
+
+  return candidates;
+}
+
+async function searchJikanFallback(
+  q: string,
+  page = 1,
+  adult = ""
+): Promise<ApiResponse<Anime[]> | null> {
+  try {
+    const params = new URLSearchParams({ q, page: String(page), limit: "15" });
+    if (adult !== "only" && adult !== "include" && adult !== "true") {
+      params.set("sfw", "true");
+    }
+    const res = await fetch(`https://api.jikan.moe/v4/anime?${params.toString()}`, {
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const list = Array.isArray(json?.data) ? (json.data as Anime[]) : [];
+    if (list.length === 0) return null;
+    return {
+      data: list,
+      pagination: json.pagination || {
+        last_visible_page: page,
+        has_next_page: false,
+        current_page: page,
+        items: { count: list.length, total: list.length, per_page: 15 },
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const anilistBrowserFallback = {
   trending: (page = 1) =>
     fetchMediaListFallback(["TRENDING_DESC", "POPULARITY_DESC"], page, 25, {
@@ -391,7 +547,7 @@ export const anilistBrowserFallback = {
   topRated: (page = 1) =>
     fetchMediaListFallback(["SCORE_DESC", "POPULARITY_DESC"], page, 25),
 
-  search: (
+  search: async (
     query: string,
     page = 1,
     genres = "",
@@ -400,11 +556,12 @@ export const anilistBrowserFallback = {
     type = "",
     adult = ""
   ) => {
+    const normalizedQuery = normalizeSearchQuery(query);
     const extraVars: Record<string, unknown> = {};
     if (adult === "only") extraVars.isAdult = true;
     else if (adult === "include" || adult === "true") extraVars.isAdult = undefined;
     else extraVars.isAdult = false;
-    if (query.trim()) extraVars.search = query.trim();
+    if (normalizedQuery) extraVars.search = normalizedQuery;
     const normStatus = status.toLowerCase();
     if (normStatus === "airing") extraVars.status = "RELEASING";
     else if (normStatus === "upcoming") extraVars.status = "NOT_YET_RELEASED";
@@ -416,7 +573,7 @@ export const anilistBrowserFallback = {
     else if (normType === "ova") extraVars.format = "OVA";
     else if (normType === "special") extraVars.format = "SPECIAL";
 
-    if (normType === "movie" && !extraVars.status && !query.trim()) {
+    if (normType === "movie" && !extraVars.status && !normalizedQuery) {
       extraVars.status_in = ["RELEASING", "FINISHED"];
       extraVars.startDate_lesser = getStreamableMovieMaxDate();
     }
@@ -432,7 +589,7 @@ export const anilistBrowserFallback = {
       if (!extraVars.status) extraVars.status_in = ["RELEASING", "FINISHED"];
       if (!extraVars.format) extraVars.format_in = ["TV", "ONA"];
       Object.assign(extraVars, getNewlyReleasedDateBounds());
-      if (!query.trim() && !genres) extraVars.popularity_greater = 2000;
+      if (!normalizedQuery && !genres) extraVars.popularity_greater = 2000;
     }
 
     if (genres) {
@@ -456,9 +613,42 @@ export const anilistBrowserFallback = {
         ? ["TRENDING_DESC", "POPULARITY_DESC"]
         : isNewlyReleased
         ? ["START_DATE_DESC", "POPULARITY_DESC"]
+        : normalizedQuery
+        ? ["SEARCH_MATCH", "POPULARITY_DESC"]
         : ["POPULARITY_DESC", "SCORE_DESC"];
 
-    return fetchMediaListFallback(sort, page, 25, extraVars);
+    const primary = await fetchMediaListFallback(sort, page, 25, extraVars);
+    if (primary.data.length > 0 || !normalizedQuery || page > 1) {
+      return primary;
+    }
+
+    // Fuzzy fallback 1: relaxed keywords / typo prefix on AniList
+    const relaxedQueries = buildRelaxedSearchQueries(normalizedQuery);
+    for (const candidate of relaxedQueries) {
+      try {
+        const res = await fetchMediaListFallback(
+          ["SEARCH_MATCH", "POPULARITY_DESC"],
+          1,
+          25,
+          { ...extraVars, search: candidate }
+        );
+        if (res.data.length > 0) return res;
+      } catch {
+        // continue to next fallback
+      }
+    }
+
+    // Fuzzy fallback 2: Jikan MAL partial-substring search (only when no AniList-only filters block it)
+    if (!genres && !status && !type) {
+      const jikanPrimary = await searchJikanFallback(normalizedQuery, 1, adult);
+      if (jikanPrimary && jikanPrimary.data.length > 0) return jikanPrimary;
+      for (const candidate of relaxedQueries) {
+        const jikanRelaxed = await searchJikanFallback(candidate, 1, adult);
+        if (jikanRelaxed && jikanRelaxed.data.length > 0) return jikanRelaxed;
+      }
+    }
+
+    return primary;
   },
 
   schedule: async (day = "monday"): Promise<ApiResponse<Anime[]>> => {
