@@ -3616,7 +3616,9 @@ export function VideoPlayer({
                       {/* Episode Number & Bold Title */}
                       <div className="mt-2.5 flex items-start justify-between gap-2">
                         <h4 className="text-[14px] sm:text-[15px] font-bold text-white leading-snug line-clamp-2">
-                          {ep.episode_number}. {epLabel}
+                          {epLabel.toLowerCase() === `episode ${ep.episode_number}`
+                            ? epLabel
+                            : `${ep.episode_number}. ${epLabel}`}
                         </h4>
                         {ep.filler && (
                           <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300 shrink-0 mt-0.5">

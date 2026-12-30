@@ -455,11 +455,14 @@ export function EpisodeList({
             const { isWatched, progressPercent } = getStatus(ep.episode_number);
             const meta = metadata[ep.episode_number];
 
-            const resolvedTitle =
+            const customTitle =
               meta?.title ||
               (!isGenericEpisodeTitle(ep.title, ep.episode_number)
                 ? ep.title!.trim()
-                : `Episode ${ep.episode_number}`);
+                : null);
+            const resolvedTitle = customTitle
+              ? `${ep.episode_number}. ${customTitle}`
+              : `Episode ${ep.episode_number}`;
             const resolvedDuration = meta?.duration || defaultDurationLabel;
             const resolvedSynopsis = meta?.synopsis;
 
@@ -484,7 +487,7 @@ export function EpisodeList({
                   <EpisodeThumbnail
                     src={meta?.thumbnail}
                     fallbackSrc={animeImage}
-                    alt={`${ep.episode_number}. ${resolvedTitle}`}
+                    alt={resolvedTitle}
                     isWatched={isWatched}
                     isCurrent={isCurrent}
                     progressPercent={progressPercent}
@@ -492,7 +495,7 @@ export function EpisodeList({
 
                   <div className="flex-1 min-w-0 space-y-1">
                     <h3 className="text-[14px] sm:text-[15px] font-bold text-white leading-snug line-clamp-2 group-hover:text-white/95">
-                      {ep.episode_number}. {resolvedTitle}
+                      {resolvedTitle}
                     </h3>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">

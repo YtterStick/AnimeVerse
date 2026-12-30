@@ -1612,11 +1612,14 @@ export function WatchPage() {
                     history
                   );
                   const meta = episodeMetadata[ep.episode_number];
-                  const resolvedTitle =
+                  const customTitle =
                     meta?.title ||
                     (ep.title && ep.title.trim().toLowerCase() !== `episode ${ep.episode_number}`
                       ? ep.title.trim()
-                      : `Episode ${ep.episode_number}`);
+                      : null);
+                  const resolvedTitle = customTitle
+                    ? `${ep.episode_number}. ${customTitle}`
+                    : `Episode ${ep.episode_number}`;
                   const resolvedDuration = meta?.duration || defaultEpisodeDuration;
                   const resolvedSynopsis = meta?.synopsis;
                   const thumbSrc = meta?.thumbnail || coverImage;
@@ -1647,7 +1650,7 @@ export function WatchPage() {
                           {thumbSrc && (
                             <img
                               src={thumbSrc}
-                              alt={`${ep.episode_number}. ${resolvedTitle}`}
+                              alt={resolvedTitle}
                               loading="lazy"
                               onError={(e) => {
                                 const img = e.currentTarget;
@@ -1677,7 +1680,7 @@ export function WatchPage() {
 
                         <div className="flex-1 min-w-0 space-y-1">
                           <p className="text-[13px] font-bold text-white leading-snug line-clamp-2">
-                            {ep.episode_number}. {resolvedTitle}
+                            {resolvedTitle}
                           </p>
                           <div className="flex items-center gap-2 text-[11px] text-neutral-400">
                             {resolvedDuration && (

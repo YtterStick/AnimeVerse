@@ -53,6 +53,7 @@ async function fetchAniZipMetadata(animeId: number): Promise<Record<number, Epis
         episodes?: Record<
           string,
           {
+            seasonNumber?: number;
             episodeNumber?: number;
             absoluteEpisodeNumber?: number;
             episode?: string;
@@ -72,17 +73,11 @@ async function fetchAniZipMetadata(animeId: number): Promise<Record<number, Epis
       if (json.episodes && typeof json.episodes === "object") {
         for (const [key, ep] of Object.entries(json.episodes)) {
           if (!ep || typeof ep !== "object") continue;
-          // Always prefer the AniZip/MAL episode key (`ep.episode` or object key) first,
-          // because multi-season TVDB shows (e.g. One Piece Elbaph = Season 22 Ep 1..5)
-          // reuse small `episodeNumber` values that would otherwise overwrite Ep 1..5!
-          const keyStr = typeof ep.episode === "string" && ep.episode.trim() ? ep.episode.trim() : key;
-          const epNum = /^\d+$/.test(keyStr)
-            ? parseInt(keyStr, 10)
-            : typeof ep.absoluteEpisodeNumber === "number" && ep.absoluteEpisodeNumber > 0
-              ? ep.absoluteEpisodeNumber
-              : typeof ep.episodeNumber === "number" && ep.episodeNumber > 0
-                ? ep.episodeNumber
-                : 0;
+          // Skip specials/recaps/credits/trailers (e.g. "S1", "C1", "T1", or TVDB seasonNumber === 0)
+          // so bonus shorts like "Chimi Chara Theater" never overwrite Episode 1, 2, 3...
+          if (!/^\d+$/.test(key) || ep.seasonNumber === 0) continue;
+          const keyStr = typeof ep.episode === "string" && /^\d+$/.test(ep.episode.trim()) ? ep.episode.trim() : key;
+          const epNum = parseInt(keyStr, 10);
           if (!epNum || epNum <= 0) continue;
 
           const titleObj = ep.title || {};
