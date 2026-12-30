@@ -433,6 +433,7 @@ function mapAniListMediaToJikan(media: any): any {
         large_image_url: largeImg,
       },
     },
+    banner_image: media.bannerImage || null,
     trailer:
       media.trailer?.site === "youtube" && media.trailer?.id
         ? {

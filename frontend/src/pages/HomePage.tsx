@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Play, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useTrending, useTopAiring, useNetflixSeries, usePopular } from "@/hooks/useAnime";
+import { useTrending, useTopAiring, useNetflixSeries, usePopular, useTopRated } from "@/hooks/useAnime";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
 import {
   getRecentLocalHistory,
@@ -11,6 +11,7 @@ import {
 import { useToast } from "@/contexts/ToastContext";
 import { HeroBanner } from "@/components/anime/HeroBanner";
 import { AnimeCarousel } from "@/components/anime/AnimeCarousel";
+import { FeaturedCollectionBand } from "@/components/anime/FeaturedCollectionBand";
 import { EstimatedSchedule } from "@/components/anime/EstimatedSchedule";
 import { formatEpisodeNumber } from "@/lib/utils";
 import { useLayout } from "@/contexts/LayoutContext";
@@ -164,6 +165,7 @@ export function HomePage() {
   const { tvMode } = useLayout();
   const { formatTitle } = useTitleLanguage();
   const { data: trending, loading: trendingLoading } = useTrending();
+  const { data: topRated, loading: topRatedLoading } = useTopRated();
   const { data: netflixSeries, loading: netflixLoading } = useNetflixSeries();
   const { data: topAiring, loading: topAiringLoading } = useTopAiring();
   const { data: popular, loading: popularLoading } = usePopular();
@@ -329,16 +331,16 @@ export function HomePage() {
       {/* Featured Anime Slideshow */}
       <HeroBanner trendingList={trending} loading={trendingLoading} />
 
-      <div
-        className={`mx-auto w-full space-y-4 mt-6 ${
-          tvMode
-            ? "max-w-[1640px] px-5 sm:px-8 lg:px-10"
-            : "max-w-[1640px] px-4 sm:px-6 lg:px-8"
-        }`}
-      >
-        {/* Continue Watching Section (Horizontal Swipeable Carousel) */}
-        {continueWatchingItems.length > 0 && (
-          <div className="relative group/cw my-8 animate-fade-in">
+      {/* Continue Watching Section (Horizontal Swipeable Carousel) */}
+      {continueWatchingItems.length > 0 && (
+        <div
+          className={`mx-auto w-full mt-6 ${
+            tvMode
+              ? "max-w-[1640px] px-5 sm:px-8 lg:px-10"
+              : "max-w-[1640px] px-4 sm:px-6 lg:px-8"
+          }`}
+        >
+          <div className="relative group/cw mt-4 mb-2 animate-fade-in">
             <div className="flex items-end justify-between gap-3 mb-4">
               <div className="min-w-0 space-y-0.5">
                 <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">
@@ -405,8 +407,28 @@ export function HomePage() {
               </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
+      {/* Full-Bleed ANIVERSE PICKS Editorial Showcase Band */}
+      <FeaturedCollectionBand
+        kicker="FEATURED LINEUP · 今夜のおすすめ"
+        title="ANIVERSE PICKS"
+        description="Handpicked favorites, standout sleepers, and fan classics in one place."
+        ctaLabel="Explore all"
+        ctaHref="/search?category=top-rated"
+        items={topRated}
+        loading={topRatedLoading}
+        watermarkText="厳選"
+      />
+
+      <div
+        className={`mx-auto w-full space-y-4 ${
+          tvMode
+            ? "max-w-[1640px] px-5 sm:px-8 lg:px-10"
+            : "max-w-[1640px] px-4 sm:px-6 lg:px-8"
+        }`}
+      >
         {/* Anime Rows */}
         <AnimeCarousel
           title="Trending Now"

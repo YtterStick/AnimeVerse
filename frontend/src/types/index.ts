@@ -35,6 +35,7 @@ export interface Anime {
       large_image_url: string;
     };
   };
+  banner_image?: string | null;
   trailer: {
     youtube_id: string | null;
     url: string | null;

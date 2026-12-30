@@ -126,6 +126,7 @@ export function mapAniListToAnime(m: any): Anime {
       jpg: { image_url: med, small_image_url: small, large_image_url: large },
       webp: { image_url: med, small_image_url: small, large_image_url: large },
     },
+    banner_image: m.bannerImage || null,
     trailer:
       m.trailer?.site === "youtube" && m.trailer?.id
         ? {
