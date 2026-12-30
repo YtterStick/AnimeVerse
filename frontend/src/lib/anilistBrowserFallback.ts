@@ -613,6 +613,8 @@ export const anilistBrowserFallback = {
         ? ["TRENDING_DESC", "POPULARITY_DESC"]
         : isNewlyReleased
         ? ["START_DATE_DESC", "POPULARITY_DESC"]
+        : normalizedQuery.length === 1
+        ? ["POPULARITY_DESC", "SEARCH_MATCH"]
         : normalizedQuery
         ? ["SEARCH_MATCH", "POPULARITY_DESC"]
         : ["POPULARITY_DESC", "SCORE_DESC"];

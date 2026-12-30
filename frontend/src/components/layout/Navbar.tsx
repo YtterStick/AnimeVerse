@@ -167,10 +167,10 @@ export function Navbar() {
     }
   }, [location]);
 
-  // Debounced search query suggestions fetcher
+  // Debounced live search suggestions fetcher (triggers from the very first letter)
   useEffect(() => {
     const trimmed = searchQuery.trim();
-    if (trimmed.length < 2) {
+    if (trimmed.length < 1) {
       setSuggestions([]);
       setIsSearching(false);
       return;
@@ -184,7 +184,20 @@ export function Navbar() {
         .search(trimmed, 1)
         .then((res) => {
           if (!cancelled) {
-            setSuggestions(res.data || []);
+            const list = res.data || [];
+            const qLower = trimmed.toLowerCase();
+            // Boost titles that start with the typed prefix so typing "a" shows "Attack on Titan", etc. first
+            const ranked = [...list].sort((a, b) => {
+              const aPrimary = formatTitle(a).toLowerCase();
+              const bPrimary = formatTitle(b).toLowerCase();
+              const aRaw = (a.title || "").toLowerCase();
+              const bRaw = (b.title || "").toLowerCase();
+              const aStarts = aPrimary.startsWith(qLower) || aRaw.startsWith(qLower) ? 1 : 0;
+              const bStarts = bPrimary.startsWith(qLower) || bRaw.startsWith(qLower) ? 1 : 0;
+              if (aStarts !== bStarts) return bStarts - aStarts;
+              return 0;
+            });
+            setSuggestions(ranked);
             setIsSearching(false);
           }
         })
@@ -194,13 +207,13 @@ export function Navbar() {
             setIsSearching(false);
           }
         });
-    }, 280);
+    }, 200);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery]);
+  }, [searchQuery, formatTitle]);
 
   // Dismiss suggestions dropdown / overlays when clicking outside or pressing Escape
   useEffect(() => {
@@ -274,7 +287,7 @@ export function Navbar() {
 
   // Render desktop suggestion popup overlay
   const renderSuggestionsDropdown = () => {
-    if (!showDropdown || searchQuery.trim().length < 2) return null;
+    if (!showDropdown || searchQuery.trim().length < 1) return null;
 
     return (
       <div className="absolute top-full left-0 right-0 mt-2 bg-card/95 backdrop-blur-xl border border-border/80 rounded-xl shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
@@ -289,8 +302,8 @@ export function Navbar() {
           </div>
         ) : (
           <div className="divide-y divide-border/20">
-            <div className="max-h-72 overflow-y-auto custom-scrollbar">
-              {suggestions.slice(0, 5).map((anime) => {
+            <div className="max-h-80 overflow-y-auto custom-scrollbar">
+              {suggestions.slice(0, 8).map((anime) => {
                 const image =
                   anime.images?.webp?.small_image_url ||
                   anime.images?.jpg?.small_image_url ||
@@ -471,7 +484,7 @@ export function Navbar() {
                     setShowDropdown(true);
                   }}
                   onFocus={() => {
-                    if (searchQuery.trim().length >= 2) setShowDropdown(true);
+                    if (searchQuery.trim().length >= 1) setShowDropdown(true);
                   }}
                   className={`w-full bg-white/[0.06] border border-white/10 rounded-lg px-4 pl-10 text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors text-foreground placeholder:text-muted-foreground/75 ${
                     tvMode ? "h-10 pr-10" : "h-9 pr-16"
@@ -634,7 +647,7 @@ export function Navbar() {
 
           {/* Scrollable Search Results / Recent Searches Body */}
           <div className="flex-1 overflow-y-auto px-4 py-3">
-            {searchQuery.trim().length >= 2 ? (
+            {searchQuery.trim().length >= 1 ? (
               isSearching && suggestions.length === 0 ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm text-white/60">
                   <Loader2 className="w-6 h-6 animate-spin text-primary" />

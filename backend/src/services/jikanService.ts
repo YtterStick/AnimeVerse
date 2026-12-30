@@ -1224,6 +1224,8 @@ export const jikanService = {
         ? ["TRENDING_DESC", "POPULARITY_DESC"]
         : isNewlyReleased
         ? ["START_DATE_DESC", "POPULARITY_DESC"]
+        : trimmed.length === 1
+        ? ["POPULARITY_DESC", "SEARCH_MATCH"]
         : trimmed
         ? ["SEARCH_MATCH", "POPULARITY_DESC"]
         : ["POPULARITY_DESC", "SCORE_DESC"];
