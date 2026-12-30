@@ -717,6 +717,29 @@ export const anilistBrowserFallback = {
     data: STATIC_GENRES,
   }),
 
+  byIds: async (ids: number[]): Promise<ApiResponse<Anime[]>> => {
+    const cleanIds = ids.filter((id) => Number.isFinite(id) && id > 0);
+    if (cleanIds.length === 0) return { data: [] };
+    const data = await queryAniListBrowser(
+      `query ($ids: [Int], $perPage: Int) {
+        Page(page: 1, perPage: $perPage) {
+          media(idMal_in: $ids, type: ANIME) {
+            ${MEDIA_FIELDS}
+          }
+        }
+      }`,
+      { ids: cleanIds, perPage: Math.min(50, cleanIds.length) }
+    );
+    const rawList: Anime[] = (data?.Page?.media || [])
+      .filter((m: any) => m && (m.idMal || m.id))
+      .map(mapAniListToAnime);
+    const byIdMap = new Map<number, Anime>(rawList.map((a) => [a.mal_id, a]));
+    const ordered = cleanIds
+      .map((id) => byIdMap.get(id))
+      .filter((a): a is Anime => Boolean(a));
+    return { data: ordered };
+  },
+
   byId: async (id: number): Promise<{ data: Anime }> => {
     try {
       const jikanRes = await fetch(`https://api.jikan.moe/v4/anime/${id}`, {
