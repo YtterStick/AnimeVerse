@@ -867,7 +867,40 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   }
 }
 
-/* Netflix-style full-screen dark Episodes overlay */
+/* Netflix-style Desktop Web bottom-right Episodes popup drawer */
+.av-nf-episodes-desktop-drawer {
+  position: absolute;
+  right: 22px;
+  bottom: 84px;
+  z-index: 80;
+  pointer-events: auto;
+  width: min(490px, calc(100% - 36px));
+  max-height: min(72%, 470px);
+  background: rgba(24, 24, 24, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: avDrawerIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-fullscreen] .av-nf-episodes-desktop-drawer {
+  right: 28px;
+  bottom: 96px;
+  width: min(520px, calc(100% - 48px));
+  max-height: min(72%, 540px);
+}
+
+.av-nf-episodes-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+/* Netflix-style full-screen dark Episodes overlay (Mobile) */
 .av-nf-episodes-overlay {
   position: fixed;
   inset: 0;
