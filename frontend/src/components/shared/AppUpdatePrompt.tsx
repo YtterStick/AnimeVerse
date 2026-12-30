@@ -15,6 +15,7 @@ interface PlatformReleaseInfo {
 
 interface AppVersionManifest {
   android?: PlatformReleaseInfo;
+  androidTv?: PlatformReleaseInfo;
   ios?: PlatformReleaseInfo;
   webBuild?: string;
 }
@@ -165,7 +166,13 @@ export function AppUpdatePrompt() {
 
       const rawPlatform = Capacitor.getPlatform();
       if (rawPlatform !== "android" && rawPlatform !== "ios") return;
-      const cfg = manifest[rawPlatform];
+      const isAndroidTv =
+        rawPlatform === "android" &&
+        Boolean(
+          (window as Window & { AniVerseNative?: { isAndroidTv?: () => boolean } })
+            .AniVerseNative?.isAndroidTv?.()
+        );
+      const cfg = isAndroidTv ? manifest.androidTv || manifest.android : manifest[rawPlatform];
       if (!cfg?.latestVersion || !cfg.downloadUrl) return;
 
       try {

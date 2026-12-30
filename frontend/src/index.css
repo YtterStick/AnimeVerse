@@ -372,7 +372,19 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 
 .vds-video-layout[data-lg] .vds-time-slider {
   flex: 1 1 auto !important;
-  --media-slider-height: 28px;
+  --media-slider-height: 16px;
+  padding-block: 0 !important;
+}
+
+.vds-video-layout[data-sm] .vds-time-slider {
+  --media-slider-height: 20px;
+  padding-block: 0 !important;
+}
+
+.vds-video-layout .vds-slider-preview,
+.vds-video-layout .vds-slider-thumbnail,
+.vds-video-layout .vds-slider-value {
+  pointer-events: none !important;
 }
 
 .vds-video-layout[data-lg] .vds-time-group {
@@ -858,7 +870,8 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   position: absolute;
   right: 20px;
   bottom: 84px;
-  z-index: 50;
+  z-index: 75;
+  pointer-events: auto;
   width: min(460px, calc(100% - 24px));
   max-height: min(74%, 440px);
   background: rgba(26, 26, 26, 0.97);
@@ -1154,13 +1167,24 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 .av-sub-style-panel {
   min-width: 248px;
   max-width: 280px;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.vds-sub-style-menu .vds-menu-button:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .av-sub-style-body {
-  padding: 6px 8px 8px;
+  padding: 8px 10px 10px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-height: min(58dvh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .av-sub-preview {
@@ -1342,19 +1366,14 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 @media (max-height: 520px) {
-  .av-sub-style-panel {
-    max-height: 220px;
-    overflow-y: auto;
-  }
-
   .av-sub-style-body {
+    max-height: min(56dvh, 215px);
     gap: 7px;
-    padding: 5px 7px 7px;
+    padding: 6px 8px 10px;
   }
 
   .av-sub-preview {
-    min-height: 36px;
-    padding: 5px 8px;
+    display: none;
   }
 }
 

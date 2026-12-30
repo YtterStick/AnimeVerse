@@ -26,6 +26,7 @@ const PrivacyPage = lazy(() => import("@/pages/PrivacyPage"));
 const ProfilePage = lazy(() => import("@/pages/ProfilePage"));
 const AdminPage = lazy(() => import("@/pages/AdminPage"));
 const AuthCallbackPage = lazy(() => import("@/pages/AuthCallbackPage"));
+const DownloadsPage = lazy(() => import("@/pages/DownloadsPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
 // Dedicated 10-foot AniVerse TV Shell (Google TV / Android TV / Fire TV)
@@ -118,6 +119,7 @@ export function App() {
           <Route path="profile" element={<Suspense fallback={<PageLoader />}><ProfilePage /></Suspense>} />
           <Route path="admin" element={<Suspense fallback={<PageLoader />}><AdminPage /></Suspense>} />
           <Route path="auth/callback" element={<Suspense fallback={<PageLoader />}><AuthCallbackPage /></Suspense>} />
+          <Route path="downloads" element={<Suspense fallback={<PageLoader />}><DownloadsPage /></Suspense>} />
           <Route path="*" element={<Suspense fallback={<PageLoader />}><NotFoundPage /></Suspense>} />
         </Route>
       </Routes>

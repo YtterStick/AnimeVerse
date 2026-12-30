@@ -110,6 +110,15 @@ export function Footer() {
                     <span>Watchlist</span>
                   </Link>
                 </li>
+                <li>
+                  <Link
+                    to="/downloads"
+                    className="hover:text-foreground transition-colors hover:translate-x-0.5 inline-flex items-center gap-2"
+                  >
+                    <Download className="w-3.5 h-3.5 text-primary" />
+                    <span>Download Apps</span>
+                  </Link>
+                </li>
               </ul>
             </div>
 

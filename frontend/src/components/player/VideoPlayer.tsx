@@ -1386,6 +1386,103 @@ export function VideoPlayer({
     return () => clearInterval(timer);
   }, [sliderEl]);
 
+  // Strictly restrict seekbar clicks, taps, and drags to the visible timeline track itself.
+  // Prevents empty space above/below the bar or hovering/sliding from outside from seeking.
+  useEffect(() => {
+    if (!sliderEl) return;
+
+    let isTrackDragActive = false;
+
+    const isPointOnTrack = (
+      clientX: number,
+      clientY: number,
+      target: EventTarget | null,
+      isTouch: boolean
+    ): boolean => {
+      const targetEl = target instanceof HTMLElement ? target : null;
+      if (targetEl?.closest(".vds-slider-preview, .vds-slider-thumbnail, .vds-slider-value")) {
+        return false;
+      }
+      const trackEl =
+        (sliderEl.querySelector(".vds-slider-chapters") as HTMLElement | null) ||
+        (sliderEl.querySelector(".vds-slider-track") as HTMLElement | null) ||
+        sliderEl;
+      const rect = trackEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      const verticalPad = isTouch ? 11 : 8;
+      const horizontalPad = 8;
+      return (
+        clientX >= rect.left - horizontalPad &&
+        clientX <= rect.right + horizontalPad &&
+        clientY >= rect.top - verticalPad &&
+        clientY <= rect.bottom + verticalPad
+      );
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const isTouch = e.pointerType === "touch";
+      if (!isPointOnTrack(e.clientX, e.clientY, e.target, isTouch)) {
+        isTrackDragActive = false;
+        e.stopImmediatePropagation();
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+      isTrackDragActive = true;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      // Allow desktop hover preview when no mouse button is pressed; block off-track drags/slides.
+      if (e.pointerType === "mouse" && e.buttons === 0) return;
+      if (!isTrackDragActive) {
+        e.stopImmediatePropagation();
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (!isPointOnTrack(t.clientX, t.clientY, e.target, true)) {
+        isTrackDragActive = false;
+        e.stopImmediatePropagation();
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+      isTrackDragActive = true;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isTrackDragActive) {
+        e.stopImmediatePropagation();
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+
+    const endDrag = () => {
+      isTrackDragActive = false;
+    };
+
+    sliderEl.addEventListener("pointerdown", onPointerDown, true);
+    sliderEl.addEventListener("pointermove", onPointerMove, true);
+    sliderEl.addEventListener("touchstart", onTouchStart, { capture: true, passive: false });
+    sliderEl.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
+    window.addEventListener("pointerup", endDrag, true);
+    window.addEventListener("pointercancel", endDrag, true);
+    window.addEventListener("touchend", endDrag, true);
+    window.addEventListener("touchcancel", endDrag, true);
+
+    return () => {
+      sliderEl.removeEventListener("pointerdown", onPointerDown, true);
+      sliderEl.removeEventListener("pointermove", onPointerMove, true);
+      sliderEl.removeEventListener("touchstart", onTouchStart, true);
+      sliderEl.removeEventListener("touchmove", onTouchMove, true);
+      window.removeEventListener("pointerup", endDrag, true);
+      window.removeEventListener("pointercancel", endDrag, true);
+      window.removeEventListener("touchend", endDrag, true);
+      window.removeEventListener("touchcancel", endDrag, true);
+    };
+  }, [sliderEl]);
+
   // Generate WebVTT chapters so Vidstack renders chapter divisions & tooltips
   const chaptersUrl = useMemo(() => {
     if (!duration || refinedSkips.length === 0) return null;
@@ -1997,10 +2094,18 @@ export function VideoPlayer({
         hint={subtitleStyleHint}
         Icon={defaultLayoutIcons.Menu.Captions}
       />
-      <Menu.Content className="vds-menu-items av-sub-style-panel">
+      <Menu.Content
+        className="vds-menu-items av-sub-style-panel"
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
+      >
         <div
           className="av-sub-style-body"
           onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          onWheel={(e) => e.stopPropagation()}
         >
           {/* Live Preview */}
           <div className="av-sub-preview" aria-label="Subtitle style preview">
@@ -2276,6 +2381,7 @@ export function VideoPlayer({
           icons={defaultLayoutIcons}
           thumbnails={activeSrc ? thumbnails : undefined}
           seekStep={10}
+          noScrubGesture
           slots={{
             beforeSettingsMenu: resolutionBadgeNode,
             settingsMenuItemsStart: qualitySubmenuNode,
@@ -2421,34 +2527,38 @@ export function VideoPlayer({
               beforeCaptionButton: (
                 <>
                   {onNextEpisode && (
-                    <DefaultTooltip content="Next Episode" placement="top">
-                      <button
-                        type="button"
-                        onClick={onNextEpisode}
-                        className="vds-button"
-                        aria-label="Next Episode"
-                      >
-                        <NextEpisodeIcon className="av-nf-footer-icon" />
-                      </button>
-                    </DefaultTooltip>
+                    <button
+                      type="button"
+                      title="Next Episode"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNextEpisode();
+                      }}
+                      className="vds-button"
+                      aria-label="Next Episode"
+                    >
+                      <NextEpisodeIcon className="av-nf-footer-icon" />
+                    </button>
                   )}
                   {episodes && episodes.length > 0 && onSelectEpisode && (
-                    <DefaultTooltip content="Episodes" placement="top">
-                      <button
-                        type="button"
-                        data-av-episodes-toggle="true"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsEpisodesOpen((prev) => !prev);
-                        }}
-                        className={`vds-button ${isEpisodesOpen ? "text-white scale-110" : ""}`}
-                        aria-label="Episodes"
-                        aria-expanded={isEpisodesOpen}
-                      >
-                        <NetflixEpisodesIcon className="av-nf-footer-icon" />
-                      </button>
-                    </DefaultTooltip>
+                    <button
+                      type="button"
+                      title="Episodes"
+                      data-av-episodes-toggle="true"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsEpisodesOpen((prev) => !prev);
+                      }}
+                      className={`vds-button ${isEpisodesOpen ? "text-white scale-110" : ""}`}
+                      aria-label="Episodes"
+                      aria-expanded={isEpisodesOpen}
+                    >
+                      <NetflixEpisodesIcon className="av-nf-footer-icon" />
+                    </button>
                   )}
                 </>
               ),

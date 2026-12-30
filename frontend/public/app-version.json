@@ -1,26 +1,27 @@
 {
   "android": {
-    "latestVersion": "1.24",
-    "latestBuild": 25,
+    "latestVersion": "1.25",
+    "latestBuild": 26,
     "minVersion": "1.0",
     "forceUpdate": false,
-    "downloadUrl": "https://github.com/YtterStick/AnimeVerse/releases/latest",
+    "downloadUrl": "https://anime-verse-ytter.pages.dev/downloads/AniVerse.apk",
     "notes": [
-      "Added AniVerse TV support for Google TV, Android TV, and Fire TV",
-      "Improved remote/D-pad navigation and 10-foot fullscreen playback",
-      "Includes all latest player, server, and subtitle updates"
+      "Fixed Episodes button in mobile fullscreen player",
+      "Fixed Subtitle Style menu layout and touch scrolling",
+      "Tightened seek bar hitbox so tapping or sliding above the timeline never seeks",
+      "Direct in-app APK downloads and new /downloads page for all devices"
     ]
   },
   "androidTv": {
-    "latestVersion": "1.24",
-    "latestBuild": 25,
+    "latestVersion": "1.25",
+    "latestBuild": 26,
     "minVersion": "1.0",
     "forceUpdate": false,
     "downloadUrl": "https://anime-verse-ytter.pages.dev/downloads/AniVerse-TV.apk",
     "notes": [
       "Dedicated 10-foot TV layout for 40\"-80\" screens",
-      "Full D-pad and media remote control support",
-      "Automatic live updates from anime-verse-ytter.pages.dev/tv"
+      "Fixed Subtitle Style layout and tightened seek bar hitbox",
+      "Direct in-app TV APK updates from anime-verse-ytter.pages.dev/downloads"
     ]
   },
   "ios": {
@@ -28,12 +29,12 @@
     "latestBuild": 24,
     "minVersion": "1.0",
     "forceUpdate": false,
-    "downloadUrl": "https://github.com/YtterStick/AnimeVerse/releases/latest",
+    "downloadUrl": "https://anime-verse-ytter.pages.dev/downloads",
     "notes": [
       "Added Zenith HD (1080p HLS + soft English subtitles + hover preview thumbnails)",
       "Redesigned video player with Netflix-style controls and in-player Episodes drawer",
-      "Added Settings → Quality submenu and automatic live app updates"
+      "Fixed mobile Episodes drawer, Subtitle Style menu, and seek bar hitbox"
     ]
   },
-  "webBuild": "2026.12.24-1"
+  "webBuild": "2026.12.30-1"
 }
