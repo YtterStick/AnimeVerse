@@ -16,9 +16,12 @@ import {
   Play,
   RefreshCw,
   Shrink,
+  SlidersHorizontal,
+  Subtitles,
   Sun,
   Unlock,
   Volume2,
+  X,
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
@@ -606,6 +609,8 @@ export function VideoPlayer({
   const [hlsLevelCount, setHlsLevelCount] = useState<number>(0);
   const [selectedQualityUrl, setSelectedQualityUrl] = useState<string | null>(null);
   const [isEpisodesOpen, setIsEpisodesOpen] = useState(false);
+  const [audioSubView, setAudioSubView] = useState<null | "tracks" | "style">(null);
+  const [activeSubTrackIdx, setActiveSubTrackIdx] = useState<number>(-1);
   const defaultSubtitleStyle = useMemo(() => getDefaultSubtitleStyle(), []);
   const [subtitleStyle, setSubtitleStyle] = useState<SubtitleStylePrefs>(() => loadSubtitleStyle());
 
@@ -674,7 +679,96 @@ export function VideoPlayer({
   useEffect(() => {
     setIsEpisodesOpen(false);
     setIsSeasonMenuOpen(false);
+    setAudioSubView(null);
   }, [episodeNumber]);
+
+  const getPlayerSubtitleTracks = useCallback(() => {
+    const player = playerRef.current;
+    if (!player?.textTracks) return [] as Array<{ track: any; label: string; lang: string }>;
+    try {
+      return Array.from(player.textTracks as Iterable<any>)
+        .filter((t) => t && t.kind !== "chapters" && t.kind !== "metadata")
+        .map((t, idx) => ({
+          track: t,
+          label: (t.label || t.language || `Subtitle ${idx + 1}`).trim(),
+          lang: (t.language || "").trim(),
+        }));
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const syncActiveSubTrackIndex = useCallback(() => {
+    const list = getPlayerSubtitleTracks();
+    const showingIdx = list.findIndex((item) => item.track.mode === "showing");
+    setActiveSubTrackIdx(showingIdx);
+  }, [getPlayerSubtitleTracks]);
+
+  const handleSelectSubtitleTrack = useCallback(
+    (targetIdx: number) => {
+      const list = getPlayerSubtitleTracks();
+      list.forEach((item, idx) => {
+        try {
+          item.track.mode = idx === targetIdx ? "showing" : "hidden";
+        } catch {
+          // Ignore readonly track errors
+        }
+      });
+      setActiveSubTrackIdx(targetIdx);
+    },
+    [getPlayerSubtitleTracks]
+  );
+
+  useEffect(() => {
+    if (!audioSubView) return;
+    syncActiveSubTrackIndex();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (audioSubView === "style") {
+          setAudioSubView("tracks");
+        } else {
+          setAudioSubView(null);
+        }
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [audioSubView, syncActiveSubTrackIndex]);
+
+  const audioOptions = useMemo(() => {
+    const curCat = (category || "SUB").toUpperCase();
+    const servers = availableServers || [];
+    const subIdx = servers.findIndex((s) => (s.category || "SUB").toUpperCase() !== "DUB");
+    const dubIdx = servers.findIndex((s) => (s.category || "SUB").toUpperCase() === "DUB");
+    const opts: Array<{ key: string; label: string; active: boolean; onSelect: () => void }> = [];
+
+    if (subIdx !== -1 || curCat !== "DUB") {
+      opts.push({
+        key: "sub",
+        label: "Japanese [Original]",
+        active: curCat !== "DUB",
+        onSelect: () => {
+          if (curCat === "DUB" && subIdx !== -1 && onSelectServer) {
+            onSelectServer(subIdx);
+          }
+        },
+      });
+    }
+    if (dubIdx !== -1 || curCat === "DUB") {
+      opts.push({
+        key: "dub",
+        label: "English",
+        active: curCat === "DUB",
+        onSelect: () => {
+          if (curCat !== "DUB" && dubIdx !== -1 && onSelectServer) {
+            onSelectServer(dubIdx);
+          }
+        },
+      });
+    }
+    return opts;
+  }, [category, availableServers, onSelectServer]);
 
   const episodeChunks = useMemo(() => {
     if (!episodes || episodes.length <= 50) return null;
@@ -2146,181 +2240,24 @@ export function VideoPlayer({
     subtitleStyle.background === "none" ? "No BG" : activeSubBg.label
   }`;
 
-  const previewFontSize = Math.min(21, Math.max(10, Math.round(13 * (subtitleStyle.size / 100))));
+  const previewFontSize = Math.min(26, Math.max(13, Math.round(18 * (subtitleStyle.size / 100))));
 
   const subtitleStyleSubmenuNode = (
-    <Menu.Root className="vds-sub-style-menu vds-menu">
-      <DefaultMenuButton
-        label="Subtitle Style"
-        hint={subtitleStyleHint}
-        Icon={defaultLayoutIcons.Menu.Captions}
-      />
-      <Menu.Content
-        className="vds-menu-items av-sub-style-panel"
-        onTouchStart={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
-        onWheel={(e) => e.stopPropagation()}
-      >
-        <div
-          className="av-sub-style-body"
-          onPointerDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onTouchMove={(e) => e.stopPropagation()}
-          onWheel={(e) => e.stopPropagation()}
-        >
-          {/* Live Preview */}
-          <div className="av-sub-preview" aria-label="Subtitle style preview">
-            <span
-              className="av-sub-preview-text"
-              style={{
-                color: subtitleStyle.color,
-                backgroundColor: activeSubBg.bg,
-                backdropFilter: activeSubBg.backdrop,
-                WebkitBackdropFilter: activeSubBg.backdrop,
-                textShadow: activeSubEdge.shadow,
-                padding: `${activeSubBg.padY} ${activeSubBg.padX}`,
-                fontSize: `${previewFontSize}px`,
-              }}
-            >
-              Sample subtitle text
-            </span>
-          </div>
-
-          {/* Text Size */}
-          <div className="av-sub-section">
-            <div className="av-sub-section-head">
-              <span className="av-sub-label">Text Size</span>
-              <span className="av-sub-value">{subtitleStyle.size}%</span>
-            </div>
-            <div className="av-sub-stepper">
-              <button
-                type="button"
-                className="av-sub-step-btn"
-                disabled={subtitleStyle.size <= 60}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  updateSubtitleStyle((s) => ({ ...s, size: Math.max(60, s.size - 15) }));
-                }}
-                aria-label="Decrease subtitle size"
-              >
-                −
-              </button>
-              <span className="av-sub-step-readout">{subtitleStyle.size}%</span>
-              <button
-                type="button"
-                className="av-sub-step-btn"
-                disabled={subtitleStyle.size >= 200}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  updateSubtitleStyle((s) => ({ ...s, size: Math.min(200, s.size + 15) }));
-                }}
-                aria-label="Increase subtitle size"
-              >
-                +
-              </button>
-            </div>
-            <div className="av-sub-pills">
-              {SUBTITLE_SIZE_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className={`av-sub-pill ${subtitleStyle.size === preset ? "av-sub-pill-active" : ""}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    updateSubtitleStyle((s) => ({ ...s, size: preset }));
-                  }}
-                >
-                  {preset}%
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Background */}
-          <div className="av-sub-section">
-            <span className="av-sub-label">Background</span>
-            <div className="av-sub-pills">
-              {SUBTITLE_BG_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`av-sub-pill ${subtitleStyle.background === opt.value ? "av-sub-pill-active" : ""}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    updateSubtitleStyle((s) => ({ ...s, background: opt.value }));
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Text Edge */}
-          <div className="av-sub-section">
-            <span className="av-sub-label">Text Edge</span>
-            <div className="av-sub-pills av-sub-pills-3">
-              {SUBTITLE_EDGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`av-sub-pill ${subtitleStyle.edge === opt.value ? "av-sub-pill-active" : ""}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    updateSubtitleStyle((s) => ({ ...s, edge: opt.value }));
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Text Color */}
-          <div className="av-sub-section">
-            <span className="av-sub-label">Text Color</span>
-            <div className="av-sub-swatches">
-              {SUBTITLE_COLOR_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  title={opt.label}
-                  aria-label={`${opt.label} subtitle color`}
-                  aria-pressed={subtitleStyle.color === opt.value}
-                  className={`av-sub-swatch ${subtitleStyle.color === opt.value ? "av-sub-swatch-active" : ""}`}
-                  style={{ backgroundColor: opt.value }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    updateSubtitleStyle((s) => ({ ...s, color: opt.value }));
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Reset */}
-          <button
-            type="button"
-            disabled={isDefaultSubtitleStyle}
-            className="av-sub-reset"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              resetSubtitleStyle();
-            }}
-          >
-            <RefreshCw className="h-3 w-3" />
-            <span>Reset to default</span>
-          </button>
-        </div>
-      </Menu.Content>
-    </Menu.Root>
+    <button
+      type="button"
+      className="vds-menu-button vds-button w-full"
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        setIsEpisodesOpen(false);
+        setAudioSubView("style");
+      }}
+    >
+      <SlidersHorizontal className="vds-menu-button-icon h-4 w-4" />
+      <span className="vds-menu-button-label">Subtitle Style</span>
+      <span className="vds-menu-button-hint">{subtitleStyleHint}</span>
+    </button>
   );
 
   const resolutionBadgeNode = resolutionBadgeLabel ? (
@@ -2623,6 +2560,24 @@ export function VideoPlayer({
                   )}
                 </>
               ),
+              captionButton: (
+                <button
+                  type="button"
+                  title="Audio & Subtitles"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsEpisodesOpen(false);
+                    setAudioSubView((prev) => (prev ? null : "tracks"));
+                  }}
+                  className={`vds-button ${audioSubView ? "text-white scale-110" : ""}`}
+                  aria-label="Audio and Subtitles"
+                  aria-expanded={Boolean(audioSubView)}
+                >
+                  <Subtitles className="av-nf-footer-icon" />
+                </button>
+              ),
               pipButton: null,
               airPlayButton: null,
               googleCastButton: null,
@@ -2635,6 +2590,24 @@ export function VideoPlayer({
               downloadButton: null,
               chaptersMenu: null,
               pipButton: null,
+              captionButton: (
+                <button
+                  type="button"
+                  title="Audio & Subtitles"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsEpisodesOpen(false);
+                    setAudioSubView((prev) => (prev ? null : "tracks"));
+                  }}
+                  className="vds-button"
+                  aria-label="Audio and Subtitles"
+                  aria-expanded={Boolean(audioSubView)}
+                >
+                  <Subtitles className="h-5 w-5" />
+                </button>
+              ),
               settingsMenuItemsStart: qualitySubmenuNode,
               settingsMenuItemsEnd: subtitleStyleSubmenuNode,
               topControlsGroupStart: isFullscreen ? (
@@ -3286,6 +3259,305 @@ export function VideoPlayer({
             </div>
           </div>
         )}
+
+        {/* Netflix-Style Full-Screen Audio & Subtitles / Subtitle Style Overlay */}
+        {audioSubView && (() => {
+          const playerTracks = getPlayerSubtitleTracks();
+          const displayedSubTracks =
+            playerTracks.length > 0
+              ? playerTracks.map((t, idx) => ({ idx, label: t.label }))
+              : subtitles.map((s, idx) => ({
+                  idx,
+                  label: (s.label || s.lang || `Subtitle ${idx + 1}`).trim(),
+                }));
+
+          return (
+            <div
+              className="av-nf-audiosub-overlay"
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              onWheel={(e) => e.stopPropagation()}
+            >
+              {/* Top Header */}
+              <div className="av-nf-audiosub-header">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (audioSubView === "style") {
+                      setAudioSubView("tracks");
+                    } else {
+                      setAudioSubView(null);
+                    }
+                  }}
+                  aria-label={audioSubView === "style" ? "Back to Audio and Subtitles" : "Close Audio and Subtitles"}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                >
+                  {audioSubView === "style" ? (
+                    <ArrowLeft className="h-6 w-6" />
+                  ) : (
+                    <X className="h-6 w-6" />
+                  )}
+                </button>
+
+                <div className="flex items-center gap-2.5">
+                  {audioSubView === "tracks" ? (
+                    <button
+                      type="button"
+                      onClick={() => setAudioSubView("style")}
+                      className="inline-flex items-center gap-2 rounded-md border border-white/20 bg-white/[0.08] hover:bg-white/[0.15] px-4 py-2 text-sm font-semibold text-white transition-colors cursor-pointer"
+                    >
+                      <SlidersHorizontal className="h-4 w-4" />
+                      <span>Subtitle Style</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isDefaultSubtitleStyle}
+                        onClick={resetSubtitleStyle}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.06] hover:bg-white/[0.14] disabled:opacity-35 disabled:cursor-not-allowed px-3.5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        <span>Reset</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAudioSubView(null)}
+                        aria-label="Close Subtitle Style"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer"
+                      >
+                        <X className="h-6 w-6" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {audioSubView === "tracks" ? (
+                /* Two-Column Audio & Subtitles Layout */
+                <div className="flex-1 min-h-0 max-w-3xl w-full mx-auto grid grid-cols-2 gap-6 sm:gap-14 px-2 sm:px-6 pt-2 pb-4 overflow-hidden">
+                  {/* Left Column: Audio */}
+                  <div className="flex flex-col min-h-0">
+                    <h3 className="text-base sm:text-xl font-bold text-white mb-3 sm:mb-4 px-2 shrink-0">
+                      Audio
+                    </h3>
+                    <div className="flex-1 overflow-y-auto overscroll-contain pr-2 space-y-1">
+                      {audioOptions.map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => {
+                            opt.onSelect();
+                            setAudioSubView(null);
+                          }}
+                          className={`w-full flex items-center gap-3 px-2.5 py-2.5 sm:py-3 rounded-lg text-left transition-colors cursor-pointer ${
+                            opt.active
+                              ? "text-white font-bold bg-white/[0.08]"
+                              : "text-white/65 hover:text-white hover:bg-white/[0.05] font-medium"
+                          }`}
+                        >
+                          <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                            {opt.active && <Check className="h-5 w-5 text-white" />}
+                          </span>
+                          <span className="text-sm sm:text-base truncate">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Right Column: Subtitles */}
+                  <div className="flex flex-col min-h-0">
+                    <h3 className="text-base sm:text-xl font-bold text-white mb-3 sm:mb-4 px-2 shrink-0">
+                      Subtitles
+                    </h3>
+                    <div className="flex-1 overflow-y-auto overscroll-contain pr-2 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSubtitleTrack(-1)}
+                        className={`w-full flex items-center gap-3 px-2.5 py-2.5 sm:py-3 rounded-lg text-left transition-colors cursor-pointer ${
+                          activeSubTrackIdx === -1
+                            ? "text-white font-bold bg-white/[0.08]"
+                            : "text-white/65 hover:text-white hover:bg-white/[0.05] font-medium"
+                        }`}
+                      >
+                        <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                          {activeSubTrackIdx === -1 && <Check className="h-5 w-5 text-white" />}
+                        </span>
+                        <span className="text-sm sm:text-base">Off</span>
+                      </button>
+
+                      {displayedSubTracks.map((sub) => {
+                        const isActive = activeSubTrackIdx === sub.idx;
+                        return (
+                          <button
+                            key={`${sub.idx}-${sub.label}`}
+                            type="button"
+                            onClick={() => handleSelectSubtitleTrack(sub.idx)}
+                            className={`w-full flex items-center gap-3 px-2.5 py-2.5 sm:py-3 rounded-lg text-left transition-colors cursor-pointer ${
+                              isActive
+                                ? "text-white font-bold bg-white/[0.08]"
+                                : "text-white/65 hover:text-white hover:bg-white/[0.05] font-medium"
+                            }`}
+                          >
+                            <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                              {isActive && <Check className="h-5 w-5 text-white" />}
+                            </span>
+                            <span className="text-sm sm:text-base truncate">{sub.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* Clean Full-Screen Subtitle Style View */
+                <div className="flex-1 min-h-0 max-w-3xl w-full mx-auto px-3 sm:px-6 pb-4 overflow-y-auto overscroll-contain flex flex-col justify-center gap-5 sm:gap-7">
+                  {/* Live Preview */}
+                  <div className="w-full rounded-xl bg-white/[0.05] py-4 sm:py-6 px-4 flex items-center justify-center text-center min-h-[68px] sm:min-h-[84px]">
+                    <span
+                      style={{
+                        color: subtitleStyle.color,
+                        backgroundColor: activeSubBg.bg,
+                        backdropFilter: activeSubBg.backdrop,
+                        WebkitBackdropFilter: activeSubBg.backdrop,
+                        textShadow: activeSubEdge.shadow,
+                        padding: `${activeSubBg.padY} ${activeSubBg.padX}`,
+                        fontSize: `${previewFontSize}px`,
+                        borderRadius: "6px",
+                        fontWeight: 600,
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      Sample subtitle text
+                    </span>
+                  </div>
+
+                  {/* Clean 2x2 Controls Grid (visible at a glance without cramped scrolling) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-5">
+                    {/* Text Size (single clean segmented row, no duplicate % readouts) */}
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-white/60">
+                        Text Size
+                      </p>
+                      <div className="grid grid-cols-4 gap-2">
+                        {SUBTITLE_SIZE_PRESETS.map((preset) => {
+                          const active = subtitleStyle.size === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => updateSubtitleStyle((s) => ({ ...s, size: preset }))}
+                              className={`h-10 rounded-lg border text-sm transition-colors cursor-pointer ${
+                                active
+                                  ? "border-white bg-white/15 text-white font-bold"
+                                  : "border-white/15 bg-transparent text-white/70 hover:text-white hover:border-white/35 font-medium"
+                              }`}
+                            >
+                              {preset}%
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Background */}
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-white/60">
+                        Background
+                      </p>
+                      <div className="grid grid-cols-4 gap-2">
+                        {SUBTITLE_BG_OPTIONS.map((opt) => {
+                          const active = subtitleStyle.background === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() =>
+                                updateSubtitleStyle((s) => ({ ...s, background: opt.value }))
+                              }
+                              className={`h-10 rounded-lg border text-sm transition-colors cursor-pointer ${
+                                active
+                                  ? "border-white bg-white/15 text-white font-bold"
+                                  : "border-white/15 bg-transparent text-white/70 hover:text-white hover:border-white/35 font-medium"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Text Edge */}
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-white/60">
+                        Text Edge
+                      </p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {SUBTITLE_EDGE_OPTIONS.map((opt) => {
+                          const active = subtitleStyle.edge === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() =>
+                                updateSubtitleStyle((s) => ({ ...s, edge: opt.value }))
+                              }
+                              className={`h-10 rounded-lg border text-sm transition-colors cursor-pointer ${
+                                active
+                                  ? "border-white bg-white/15 text-white font-bold"
+                                  : "border-white/15 bg-transparent text-white/70 hover:text-white hover:border-white/35 font-medium"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Text Color */}
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-white/60">
+                        Text Color
+                      </p>
+                      <div className="flex items-center gap-3">
+                        {SUBTITLE_COLOR_OPTIONS.map((opt) => {
+                          const active = subtitleStyle.color === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              title={opt.label}
+                              aria-label={`${opt.label} subtitle color`}
+                              aria-pressed={active}
+                              onClick={() =>
+                                updateSubtitleStyle((s) => ({ ...s, color: opt.value }))
+                              }
+                              className={`inline-flex items-center gap-2 h-10 px-3 rounded-lg border text-xs sm:text-sm transition-colors cursor-pointer ${
+                                active
+                                  ? "border-white bg-white/15 text-white font-bold"
+                                  : "border-white/15 bg-transparent text-white/70 hover:text-white hover:border-white/35 font-medium"
+                              }`}
+                            >
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-black/40 shrink-0"
+                                style={{ backgroundColor: opt.value }}
+                              />
+                              <span className="hidden sm:inline">{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* In-Player Episode Loading Overlay (renders inside <MediaPlayer> so Fullscreen stays active) */}
         {isLoadingStream && (

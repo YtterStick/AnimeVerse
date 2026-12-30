@@ -888,6 +888,37 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   z-index: 80;
 }
 
+/* Netflix-style full-screen Audio & Subtitles + Subtitle Style overlay */
+.av-nf-audiosub-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: auto;
+  background: rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  animation: avDrawerIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-fullscreen] .av-nf-audiosub-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 82;
+}
+
+.av-nf-audiosub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px 12px;
+  flex-shrink: 0;
+}
+
 .av-nf-episodes-header {
   display: flex;
   align-items: center;
