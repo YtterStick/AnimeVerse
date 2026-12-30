@@ -870,12 +870,12 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 /* Netflix-style Desktop Web bottom-right Episodes popup drawer */
 .av-nf-episodes-desktop-drawer {
   position: absolute;
-  right: 22px;
+  right: 24px;
   bottom: 84px;
   z-index: 80;
   pointer-events: auto;
-  width: min(490px, calc(100% - 36px));
-  max-height: min(72%, 470px);
+  width: min(600px, calc(100% - 40px));
+  max-height: min(78%, 580px);
   background: rgba(24, 24, 24, 0.97);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
@@ -889,10 +889,10 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 [data-fullscreen] .av-nf-episodes-desktop-drawer {
-  right: 28px;
-  bottom: 96px;
-  width: min(520px, calc(100% - 48px));
-  max-height: min(72%, 540px);
+  right: 32px;
+  bottom: 98px;
+  width: min(660px, calc(100% - 56px));
+  max-height: min(78%, 680px);
 }
 
 .av-nf-episodes-list {

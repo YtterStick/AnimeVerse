@@ -650,6 +650,7 @@ export function VideoPlayer({
   }, [defaultSubtitleStyle]);
   const [isSeasonMenuOpen, setIsSeasonMenuOpen] = useState(false);
   const [activeEpChunkIdx, setActiveEpChunkIdx] = useState(0);
+  const [expandedDrawerEp, setExpandedDrawerEp] = useState<number | null>(episodeNumber ?? null);
   const [isDesktopEpisodesMode, setIsDesktopEpisodesMode] = useState<boolean>(() => {
     if (typeof window === "undefined" || Capacitor.isNativePlatform()) return false;
     return window.matchMedia("(min-width: 768px) and (min-height: 521px) and (pointer: fine)").matches;
@@ -863,6 +864,7 @@ export function VideoPlayer({
       setIsSeasonMenuOpen(false);
       return;
     }
+    setExpandedDrawerEp(episodeNumber ?? null);
     const raf = window.requestAnimationFrame(() => {
       activeDrawerEpRef.current?.scrollIntoView({
         inline: "center",
@@ -3192,7 +3194,7 @@ export function VideoPlayer({
               onWheel={(e) => e.stopPropagation()}
             >
               {/* Desktop Header: ← Season / Series Title */}
-              <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-white/10 shrink-0">
+              <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/10 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -3202,10 +3204,10 @@ export function VideoPlayer({
                       setIsEpisodesOpen(false);
                     }
                   }}
-                  className="flex items-center gap-2.5 text-left text-white hover:text-white/85 transition-colors cursor-pointer min-w-0"
+                  className="flex items-center gap-3 text-left text-white hover:text-white/85 transition-colors cursor-pointer min-w-0"
                 >
                   <ArrowLeft className="h-5 w-5 shrink-0" />
-                  <span className="text-[17px] font-bold truncate leading-snug">
+                  <span className="text-[19px] font-bold truncate leading-snug">
                     {isSeasonMenuOpen
                       ? useArcSwitcher
                         ? "Select Arc"
@@ -3217,9 +3219,9 @@ export function VideoPlayer({
                   type="button"
                   onClick={() => setIsEpisodesOpen(false)}
                   aria-label="Close episodes"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
 
@@ -3269,7 +3271,11 @@ export function VideoPlayer({
               ) : (
                 <div className="av-nf-episodes-list flex-1 overflow-y-auto">
                   {visibleOverlayEpisodes.map((ep) => {
-                    const isActive = ep.episode_number === episodeNumber;
+                    const isPlaying = ep.episode_number === episodeNumber;
+                    const isExpanded =
+                      expandedDrawerEp !== null
+                        ? ep.episode_number === expandedDrawerEp
+                        : isPlaying;
                     const epLabel = ep.title?.trim() || `Episode ${ep.episode_number}`;
                     const barPct = ep.isWatched
                       ? 100
@@ -3279,55 +3285,89 @@ export function VideoPlayer({
                       ep.synopsis?.trim() ||
                       animeSynopsis?.trim() ||
                       ep.title_japanese?.trim() ||
-                      `Currently playing Episode ${ep.episode_number}.`;
+                      (isPlaying
+                        ? `Currently playing Episode ${ep.episode_number}.`
+                        : `Episode ${ep.episode_number} of ${displaySeriesTitle}.`);
 
-                    if (isActive) {
+                    if (isExpanded) {
                       return (
                         <div
                           key={ep.episode_number}
                           ref={(el) => {
-                            activeDrawerEpRef.current = el;
+                            if (isPlaying) activeDrawerEpRef.current = el;
                           }}
-                          className="border-2 border-white bg-[#141414] px-4 py-3.5"
+                          className="border-2 border-white bg-[#141414] px-5 py-4"
                         >
-                          <div className="flex items-center gap-3 mb-3">
-                            <span className="text-[14px] font-bold text-white min-w-[22px] tabular-nums shrink-0">
+                          <div className="flex items-center gap-3.5 mb-3.5">
+                            <span className="text-[15.5px] font-bold text-white min-w-[26px] tabular-nums shrink-0">
                               {ep.episode_number}
                             </span>
-                            <span className="text-[14px] font-bold text-white truncate flex-1">
+                            <span className="text-[15.5px] font-bold text-white truncate flex-1">
                               {epLabel}
                             </span>
-                            <div className="w-[72px] h-[2px] bg-white/25 overflow-hidden shrink-0">
-                              <div
-                                className="h-full bg-[#e50914]"
-                                style={{ width: `${Math.max(barPct, 8)}%` }}
-                              />
+                            {ep.duration && (
+                              <span className="text-xs font-medium text-white/50 tabular-nums shrink-0">
+                                {ep.duration}
+                              </span>
+                            )}
+                            <div className="w-[82px] h-[2.5px] bg-white/25 overflow-hidden shrink-0">
+                              {(barPct > 0 || isPlaying) && (
+                                <div
+                                  className="h-full bg-[#e50914]"
+                                  style={{ width: `${isPlaying ? Math.max(barPct, 8) : barPct}%` }}
+                                />
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex gap-3.5 items-start">
-                            <div className="relative w-[156px] aspect-video rounded-sm overflow-hidden bg-black shrink-0 border border-white/10">
-                              {thumbSrc && (
-                                <img
-                                  src={thumbSrc}
-                                  alt={epLabel}
-                                  className="w-full h-full object-cover opacity-55"
-                                />
-                              )}
-                              <div className="absolute inset-0 bg-black/35 flex items-center justify-center gap-2 px-2">
-                                <div className="av-nf-eq-bars" aria-hidden="true">
-                                  <span className="av-nf-eq-bar" />
-                                  <span className="av-nf-eq-bar" />
-                                  <span className="av-nf-eq-bar" />
-                                  <span className="av-nf-eq-bar" />
+                          <div className="flex gap-4 items-start">
+                            {isPlaying ? (
+                              <div className="relative w-[205px] aspect-video rounded-sm overflow-hidden bg-black shrink-0 border border-white/10">
+                                {thumbSrc && (
+                                  <img
+                                    src={thumbSrc}
+                                    alt={epLabel}
+                                    className="w-full h-full object-cover opacity-55"
+                                  />
+                                )}
+                                <div className="absolute inset-0 bg-black/35 flex items-center justify-center gap-2 px-2">
+                                  <div className="av-nf-eq-bars" aria-hidden="true">
+                                    <span className="av-nf-eq-bar" />
+                                    <span className="av-nf-eq-bar" />
+                                    <span className="av-nf-eq-bar" />
+                                    <span className="av-nf-eq-bar" />
+                                  </div>
+                                  <span className="text-[13px] font-bold text-white tracking-tight whitespace-nowrap drop-shadow">
+                                    Now Playing
+                                  </span>
                                 </div>
-                                <span className="text-[12px] font-bold text-white tracking-tight whitespace-nowrap drop-shadow">
-                                  Now Playing
-                                </span>
                               </div>
-                            </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onSelectEpisode(ep.episode_number);
+                                  setIsEpisodesOpen(false);
+                                }}
+                                aria-label={`Play Episode ${ep.episode_number}`}
+                                className="group/playthumb relative w-[205px] aspect-video rounded-sm overflow-hidden bg-black shrink-0 border border-white/15 hover:border-white/70 transition-colors cursor-pointer"
+                              >
+                                {thumbSrc && (
+                                  <img
+                                    src={thumbSrc}
+                                    alt={epLabel}
+                                    className="w-full h-full object-cover group-hover/playthumb:scale-105 transition-transform duration-200"
+                                  />
+                                )}
+                                <div className="absolute inset-0 bg-black/30 group-hover/playthumb:bg-black/15 transition-colors flex items-center justify-center">
+                                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-black/60 border-2 border-white text-white shadow-lg group-hover/playthumb:scale-110 transition-transform">
+                                    <Play className="h-5 w-5 fill-white ml-0.5" />
+                                  </span>
+                                </div>
+                              </button>
+                            )}
 
-                            <p className="min-w-0 flex-1 text-[13px] leading-snug text-white/85 line-clamp-4">
+                            <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-white/85 line-clamp-5">
                               {epDesc}
                             </p>
                           </div>
@@ -3339,19 +3379,16 @@ export function VideoPlayer({
                       <button
                         key={ep.episode_number}
                         type="button"
-                        onClick={() => {
-                          onSelectEpisode(ep.episode_number);
-                          setIsEpisodesOpen(false);
-                        }}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 text-left border-b border-white/[0.08] bg-transparent hover:bg-white/[0.08] transition-colors cursor-pointer"
+                        onClick={() => setExpandedDrawerEp(ep.episode_number)}
+                        className="w-full flex items-center gap-3.5 px-5 py-4 text-left border-b border-white/[0.08] bg-transparent hover:bg-white/[0.08] transition-colors cursor-pointer"
                       >
-                        <span className="text-[14px] font-bold text-white/90 min-w-[22px] tabular-nums shrink-0">
+                        <span className="text-[15.5px] font-bold text-white/90 min-w-[26px] tabular-nums shrink-0">
                           {ep.episode_number}
                         </span>
-                        <span className="text-[14px] font-semibold text-white/90 truncate flex-1">
+                        <span className="text-[15.5px] font-semibold text-white/90 truncate flex-1">
                           {epLabel}
                         </span>
-                        <div className="w-[72px] h-[2px] bg-white/25 overflow-hidden shrink-0">
+                        <div className="w-[82px] h-[2.5px] bg-white/25 overflow-hidden shrink-0">
                           {barPct > 0 && (
                             <div
                               className="h-full bg-[#e50914]"
