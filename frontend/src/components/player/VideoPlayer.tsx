@@ -859,7 +859,8 @@ export function VideoPlayer({
   const [iosLandscapeFs, setIosLandscapeFs] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [unlockStep, setUnlockStep] = useState<"hidden" | "prompt" | "confirm">("hidden");
-  const [videoFit, setVideoFit] = useState<"contain" | "cover">("contain");
+  const [videoFit, setVideoFit] = useState<"contain" | "widescreen" | "cover">("contain");
+  const [isClassic43, setIsClassic43] = useState(false);
   const [brightness, setBrightness] = useState(1);
   const [gestureHud, setGestureHud] = useState<{
     text: string;
@@ -1034,7 +1035,7 @@ export function VideoPlayer({
   const handleFullscreenChange = useCallback((fs: boolean) => {
     setIsFullscreen(fs);
     if (fs && isNativeApp) {
-      setVideoFit("cover");
+      setVideoFit((prev) => (isClassic43 ? "widescreen" : prev === "contain" ? "cover" : prev));
       if (isIosApp) {
         void ScreenOrientation.lock({ orientation: "landscape" }).catch((error: unknown) => {
           console.error("Could not lock iOS orientation for fullscreen playback.", error);
@@ -2071,11 +2072,30 @@ export function VideoPlayer({
 
   const toggleVideoFit = useCallback(() => {
     setVideoFit((fit) => {
+      if (isClassic43) {
+        const next =
+          fit === "contain" ? "widescreen" : fit === "widescreen" ? "cover" : "contain";
+        showHud(
+          next === "widescreen" ? "16:9 Zoom" : next === "cover" ? "Fill screen" : "Fit video",
+          "fit"
+        );
+        return next;
+      }
       const next = fit === "contain" ? "cover" : "contain";
       showHud(next === "cover" ? "Fill screen" : "Fit video", "fit");
       return next;
     });
-  }, [showHud]);
+  }, [isClassic43, showHud]);
+
+  const fitBtnNextLabel = isClassic43
+    ? videoFit === "contain"
+      ? "16:9"
+      : videoFit === "widescreen"
+        ? "Fill"
+        : "Fit"
+    : videoFit === "cover"
+      ? "Fit"
+      : "Fill";
 
   useEffect(() => {
     const applyFit = () => {
@@ -2109,25 +2129,36 @@ export function VideoPlayer({
       const measureEl = providerEl || playerEl;
       const containerW = measureEl?.clientWidth || window.innerWidth || 0;
       const containerH = measureEl?.clientHeight || window.innerHeight || 0;
+      const hasDims = videoEl.videoWidth > 0 && videoEl.videoHeight > 0;
+      const videoRatio = hasDims ? videoEl.videoWidth / videoEl.videoHeight : 16 / 9;
+      const detected43 = hasDims && videoRatio < 1.52;
+      setIsClassic43((prev) => (prev === detected43 ? prev : detected43));
 
       videoEl.style.objectFit = "contain";
       videoEl.style.width = "100%";
       videoEl.style.height = "100%";
       videoEl.style.aspectRatio = "auto";
-      videoEl.style.transformOrigin = "center center";
 
-      if (videoFit === "cover" && containerW > 0 && containerH > 0) {
-        const videoRatio =
-          videoEl.videoWidth > 0 && videoEl.videoHeight > 0
-            ? videoEl.videoWidth / videoEl.videoHeight
-            : 16 / 9;
+      if (videoFit === "widescreen" && containerW > 0 && containerH > 0) {
+        const containerRatio = containerW / containerH;
+        const targetRatio = Math.min(16 / 9, containerRatio);
+        const zoomScale = targetRatio / videoRatio;
+        // Bias framing slightly upward so characters' heads stay in frame on 4:3 anime
+        videoEl.style.transformOrigin = "center 32%";
+        videoEl.style.transform =
+          Number.isFinite(zoomScale) && zoomScale > 1.005
+            ? `scale(${zoomScale.toFixed(4)})`
+            : "";
+      } else if (videoFit === "cover" && containerW > 0 && containerH > 0) {
         const containerRatio = containerW / containerH;
         const fillScale = Math.max(containerRatio / videoRatio, videoRatio / containerRatio);
+        videoEl.style.transformOrigin = detected43 ? "center 32%" : "center center";
         videoEl.style.transform =
           Number.isFinite(fillScale) && fillScale > 1.005
             ? `scale(${fillScale.toFixed(4)})`
             : "";
       } else {
+        videoEl.style.transformOrigin = "center center";
         videoEl.style.transform = "";
       }
     };
@@ -2442,7 +2473,13 @@ export function VideoPlayer({
                   {isFullscreen && (
                     <button
                       type="button"
-                      title={videoFit === "cover" ? "Fit video" : "Fill screen"}
+                      title={
+                        fitBtnNextLabel === "Fit"
+                          ? "Fit full video"
+                          : fitBtnNextLabel === "16:9"
+                            ? "16:9 Smart Zoom"
+                            : "Fill screen"
+                      }
                       onPointerDown={(e) => e.stopPropagation()}
                       onTouchStart={(e) => e.stopPropagation()}
                       onClick={(e) => {
@@ -2451,17 +2488,19 @@ export function VideoPlayer({
                       }}
                       className="av-nf-pill-btn"
                       aria-label={
-                        videoFit === "cover"
+                        fitBtnNextLabel === "Fit"
                           ? "Fit full video on screen"
-                          : "Fill screen and crop edges"
+                          : fitBtnNextLabel === "16:9"
+                            ? "Zoom 4:3 video to 16:9"
+                            : "Fill screen and crop edges"
                       }
                     >
-                      {videoFit === "cover" ? (
+                      {fitBtnNextLabel === "Fit" ? (
                         <Shrink className="h-4 w-4" />
                       ) : (
                         <Expand className="h-4 w-4" />
                       )}
-                      <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
+                      <span>{fitBtnNextLabel}</span>
                     </button>
                   )}
                   {onReport && (
@@ -2653,17 +2692,19 @@ export function VideoPlayer({
                     }}
                     className="av-nf-pill-btn av-nf-pill-btn-sm shrink-0"
                     aria-label={
-                      videoFit === "cover"
+                      fitBtnNextLabel === "Fit"
                         ? "Fit full video on screen"
-                        : "Fill screen and crop edges"
+                        : fitBtnNextLabel === "16:9"
+                          ? "Zoom 4:3 video to 16:9"
+                          : "Fill screen and crop edges"
                     }
                   >
-                    {videoFit === "cover" ? (
+                    {fitBtnNextLabel === "Fit" ? (
                       <Shrink className="h-3.5 w-3.5" />
                     ) : (
                       <Expand className="h-3.5 w-3.5" />
                     )}
-                    <span>{videoFit === "cover" ? "Fit" : "Fill"}</span>
+                    <span>{fitBtnNextLabel}</span>
                   </button>
                   <button
                     type="button"
