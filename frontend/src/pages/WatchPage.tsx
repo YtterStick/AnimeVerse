@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, AlertCircle, ArrowLeft, Play, List, Compass, Check, X, Search, LayoutGrid, Flag, Heart, Coffee, Tv, MessageSquare, Lightbulb } from "lucide-react";
 import { useAnimeDetail, useAnimeEpisodes, useAnimeRecommendations, useAnimeSeasons } from "@/hooks/useAnime";
+import { useEpisodeMetadata, formatAnimeDuration } from "@/hooks/useEpisodeMetadata";
 import { useSaveProgress, useWatchHistory } from "@/hooks/useWatchHistory";
 import { streamApi, type SkipInterval } from "@/lib/api";
 import { getLocalEpisodeProgress, saveLocalEpisodeProgress, isEpisodeFinished, getEpisodeWatchStatus } from "@/lib/watchProgress";
@@ -29,6 +30,8 @@ export function WatchPage() {
   const { anime, loading: animeLoading } = useAnimeDetail(animeId);
   const { episodes, loading: episodesLoading } = useAnimeEpisodes(animeId);
   const { data: seasonsData } = useAnimeSeasons(animeId);
+  const { metadata: episodeMetadata } = useEpisodeMetadata(animeId, true);
+  const defaultEpisodeDuration = useMemo(() => formatAnimeDuration(anime?.duration), [anime?.duration]);
   const { saveProgress, isAuthenticated } = useSaveProgress();
   const { history } = useWatchHistory();
   const { formatTitle, language } = useTitleLanguage();
@@ -193,9 +196,37 @@ export function WatchPage() {
     }
   };
 
-  // Compute episode ranges (25 episodes per tab for long series like Black Clover, 50 for shorter ones)
+  const [episodeSearch, setEpisodeSearch] = useState("");
+  const [highlightedEp, setHighlightedEp] = useState<number | null>(null);
+  const [userPickedViewMode, setUserPickedViewMode] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "grid">(() =>
+    episodes.length > 50 ? "grid" : "list"
+  );
+  const activeEpisodeRef = useRef<HTMLButtonElement | null>(null);
+  const episodeItemRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+
+  // Reset user view override & jump highlight when switching anime
+  useEffect(() => {
+    setUserPickedViewMode(false);
+    setEpisodeSearch("");
+    setHighlightedEp(null);
+  }, [animeId]);
+
+  // Smart default: <= 50 episodes -> Detailed List View; > 50 -> Compact Grid View
+  useEffect(() => {
+    if (!userPickedViewMode && episodes.length > 0) {
+      setViewMode(episodes.length > 50 ? "grid" : "list");
+    }
+  }, [episodes.length, userPickedViewMode]);
+
+  // Compute episode ranges (25 per batch in Detailed List View; 100/50 in Compact Grid View)
   const ranges = useMemo(() => {
-    const CHUNK_SIZE = episodes.length > 50 ? 25 : 50;
+    const CHUNK_SIZE =
+      viewMode === "list"
+        ? 25
+        : episodes.length > 200
+          ? 100
+          : 50;
     const list: [number, number][] = [];
     const sorted = [...episodes].sort((a, b) => a.episode_number - b.episode_number);
     for (let i = 0; i < sorted.length; i += CHUNK_SIZE) {
@@ -204,11 +235,7 @@ export function WatchPage() {
       list.push([start, end]);
     }
     return list;
-  }, [episodes]);
-
-  const [episodeSearch, setEpisodeSearch] = useState("");
-  const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
-  const activeEpisodeRef = useRef<HTMLButtonElement | null>(null);
+  }, [episodes, viewMode]);
 
   // Auto-select range index containing the current episode
   useEffect(() => {
@@ -220,19 +247,50 @@ export function WatchPage() {
     }
   }, [episodeNum, ranges]);
 
-  // Filter episodes based on active search or active range
+  const trimmedEpSearch = episodeSearch.trim();
+  const numericEpSearch = /^\d+$/.test(trimmedEpSearch) ? parseInt(trimmedEpSearch, 10) : null;
+
+  // Jump to Episode: auto-switch range and scroll/highlight the matching episode
+  useEffect(() => {
+    if (numericEpSearch === null) {
+      setHighlightedEp(null);
+      return;
+    }
+    const exists = episodes.some((ep) => ep.episode_number === numericEpSearch);
+    if (!exists) {
+      setHighlightedEp(null);
+      return;
+    }
+    const idx = ranges.findIndex(([s, e]) => numericEpSearch >= s && numericEpSearch <= e);
+    if (idx !== -1 && idx !== activeRangeIndex) {
+      setActiveRangeIndex(idx);
+    }
+    setHighlightedEp(numericEpSearch);
+    const t = window.setTimeout(() => {
+      episodeItemRefs.current.get(numericEpSearch)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [numericEpSearch, episodes, ranges, activeRangeIndex]);
+
+  // Filter episodes based on text search or active range
   const displayedEpisodes = useMemo(() => {
     const sorted = [...episodes].sort((a, b) => a.episode_number - b.episode_number);
 
-    // If searching (e.g. typing "81" or "dragon"), search across all episodes
-    if (episodeSearch.trim()) {
-      const q = episodeSearch.trim().toLowerCase();
-      return sorted.filter(
-        (ep) =>
-          String(ep.episode_number) === q ||
+    // Non-numeric text search filters across all episodes by title/synopsis
+    if (trimmedEpSearch && numericEpSearch === null) {
+      const q = trimmedEpSearch.toLowerCase();
+      return sorted.filter((ep) => {
+        const meta = episodeMetadata[ep.episode_number];
+        return (
           String(ep.episode_number).includes(q) ||
-          (ep.title && ep.title.toLowerCase().includes(q))
-      );
+          (ep.title && ep.title.toLowerCase().includes(q)) ||
+          (meta?.title && meta.title.toLowerCase().includes(q)) ||
+          (meta?.synopsis && meta.synopsis.toLowerCase().includes(q))
+        );
+      });
     }
 
     const activeRange = ranges[activeRangeIndex];
@@ -240,7 +298,7 @@ export function WatchPage() {
       ? sorted.filter((ep) => ep.episode_number >= activeRange[0] && ep.episode_number <= activeRange[1])
       : sorted;
     return filtered;
-  }, [episodes, ranges, activeRangeIndex, episodeSearch]);
+  }, [episodes, ranges, activeRangeIndex, trimmedEpSearch, numericEpSearch, episodeMetadata]);
 
   const scrollTvCarousel = useCallback((direction: "left" | "right") => {
     if (tvCarouselRef.current) {
@@ -852,18 +910,22 @@ export function WatchPage() {
         ep.episode_number,
         history
       );
+      const meta = episodeMetadata[ep.episode_number];
       return {
         episode_number: ep.episode_number,
-        title: ep.title,
+        title: meta?.title || ep.title,
         title_japanese: ep.title_japanese,
-        aired: ep.aired,
+        aired: meta?.aired || ep.aired,
         filler: ep.filler,
         recap: ep.recap,
         isWatched,
         progressPercent,
+        thumbnail: meta?.thumbnail || null,
+        synopsis: meta?.synopsis || null,
+        duration: meta?.duration || defaultEpisodeDuration || null,
       };
     });
-  }, [episodes, animeId, history]);
+  }, [episodes, animeId, history, episodeMetadata, defaultEpisodeDuration]);
   const isMovieRelease = (anime?.type || "").toUpperCase() === "MOVIE";
 
   const firstSubIndex = multiStream?.servers.findIndex((s) => (s.category || "SUB") === "SUB") ?? -1;
@@ -1359,50 +1421,67 @@ export function WatchPage() {
             {/* Right Header: Search & View Toggle */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Quick Ep jump search input */}
-              <div className="relative">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (numericEpSearch !== null && episodes.some((ep) => ep.episode_number === numericEpSearch)) {
+                    navigate(`/watch/${animeId}/${numericEpSearch}`);
+                  }
+                }}
+                className="relative"
+              >
                 <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={episodeSearch}
                   onChange={(e) => setEpisodeSearch(e.target.value)}
-                  placeholder="Ep. #"
-                  className="w-20 sm:w-24 pl-6 pr-5 py-1 text-xs rounded-md bg-white/[0.05] border border-white/10 focus:outline-none focus:border-primary text-white placeholder:text-muted-foreground/60 transition-colors"
+                  placeholder="Jump to ep..."
+                  className="w-28 sm:w-32 pl-6 pr-5 py-1 text-xs rounded-md bg-white/[0.05] border border-white/10 focus:outline-none focus:border-primary text-white placeholder:text-muted-foreground/60 transition-colors tabular-nums"
                 />
                 {episodeSearch && (
                   <button
                     type="button"
-                    onClick={() => setEpisodeSearch("")}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white"
+                    onClick={() => {
+                      setEpisodeSearch("");
+                      setHighlightedEp(null);
+                    }}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white cursor-pointer"
                     title="Clear search"
                   >
                     <X className="w-3 h-3" />
                   </button>
                 )}
-              </div>
+              </form>
 
-              {/* View Toggle (List vs Grid) */}
+              {/* View Toggle (Detailed List vs Compact Grid) */}
               <div className="flex items-center rounded-md bg-white/[0.04] p-0.5 border border-white/10">
                 <button
                   type="button"
-                  onClick={() => setViewMode("list")}
+                  onClick={() => {
+                    setUserPickedViewMode(true);
+                    setViewMode("list");
+                  }}
                   className={`p-1 rounded transition-colors cursor-pointer ${
                     viewMode === "list"
                       ? "bg-white text-black"
                       : "text-muted-foreground hover:text-white"
                   }`}
-                  title="List View"
+                  title="Detailed List View"
                 >
                   <List className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setViewMode("grid")}
+                  onClick={() => {
+                    setUserPickedViewMode(true);
+                    setViewMode("grid");
+                  }}
                   className={`p-1 rounded transition-colors cursor-pointer ${
                     viewMode === "grid"
                       ? "bg-white text-black"
                       : "text-muted-foreground hover:text-white"
                   }`}
-                  title="Grid View"
+                  title="Compact Grid View"
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
                 </button>
@@ -1489,20 +1568,29 @@ export function WatchPage() {
               <div className="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5 lg:gap-2 pb-2 lg:pb-4">
                 {displayedEpisodes.map((ep) => {
                   const isActive = ep.episode_number === episodeNum;
+                  const isHighlighted = highlightedEp === ep.episode_number;
                   const { isWatched } = getEpisodeWatchStatus(animeId, ep.episode_number, history);
+                  const meta = episodeMetadata[ep.episode_number];
+                  const epTitle = meta?.title || ep.title;
                   return (
                     <button
                       key={ep.episode_number}
-                      ref={isActive ? activeEpisodeRef : null}
+                      ref={(el) => {
+                        if (el) episodeItemRefs.current.set(ep.episode_number, el);
+                        else episodeItemRefs.current.delete(ep.episode_number);
+                        if (isActive) activeEpisodeRef.current = el;
+                      }}
                       onClick={() => navigate(`/watch/${animeId}/${ep.episode_number}`)}
-                      className={`relative h-9 lg:h-auto lg:aspect-square rounded-md border flex items-center justify-center font-bold text-xs tabular-nums transition-colors cursor-pointer ${
+                      className={`relative h-9 lg:h-auto lg:aspect-square rounded-md border flex items-center justify-center font-bold text-xs tabular-nums transition-all cursor-pointer ${
                         isActive
                           ? "bg-white text-black border-white"
+                          : isHighlighted
+                          ? "bg-primary text-white border-primary ring-2 ring-primary/60 scale-105"
                           : isWatched
                           ? "bg-white/[0.02] border-white/[0.06] text-muted-foreground/45 hover:bg-white/[0.07] hover:text-white"
                           : "bg-white/[0.05] border-white/10 text-foreground hover:bg-white/[0.1] hover:text-white"
                       }`}
-                      title={`Episode ${ep.episode_number}${ep.title ? `: ${ep.title}` : ""}`}
+                      title={`Episode ${ep.episode_number}${epTitle ? `: ${epTitle}` : ""}`}
                     >
                       <span>{ep.episode_number}</span>
                     </button>
@@ -1510,51 +1598,108 @@ export function WatchPage() {
                 })}
               </div>
             ) : (
-              /* LIST VIEW (Detailed with title & progress) */
-              <div className="space-y-2 pb-4">
+              /* DETAILED LIST VIEW (Netflix-style vertical borderless layout, no download button) */
+              <div className="divide-y divide-white/[0.07] pb-4">
                 {displayedEpisodes.map((ep) => {
                   const isActive = ep.episode_number === episodeNum;
+                  const isHighlighted = highlightedEp === ep.episode_number;
                   const { isWatched, progressPercent } = getEpisodeWatchStatus(
                     animeId,
                     ep.episode_number,
                     history
                   );
+                  const meta = episodeMetadata[ep.episode_number];
+                  const resolvedTitle =
+                    meta?.title ||
+                    (ep.title && ep.title.trim().toLowerCase() !== `episode ${ep.episode_number}`
+                      ? ep.title.trim()
+                      : `Episode ${ep.episode_number}`);
+                  const resolvedDuration = meta?.duration || defaultEpisodeDuration;
+                  const resolvedSynopsis = meta?.synopsis;
+                  const thumbSrc = meta?.thumbnail || coverImage;
+                  const barPct = isWatched
+                    ? 100
+                    : Math.min(100, Math.max(0, Math.round(progressPercent * 100)));
 
                   return (
                     <button
                       key={ep.episode_number}
-                      ref={isActive ? activeEpisodeRef : null}
+                      ref={(el) => {
+                        if (el) episodeItemRefs.current.set(ep.episode_number, el);
+                        else episodeItemRefs.current.delete(ep.episode_number);
+                        if (isActive) activeEpisodeRef.current = el;
+                      }}
                       onClick={() => navigate(`/watch/${animeId}/${ep.episode_number}`)}
-                      className={`relative w-full flex items-center justify-between p-3 rounded-xl border text-left text-xs font-medium tabular-nums cursor-pointer transition-colors overflow-hidden ${
-                        isActive
-                          ? "bg-primary text-white border-primary shadow-md opacity-100"
-                          : isWatched
-                          ? "bg-card/25 hover:bg-secondary/40 border-border/20 text-muted-foreground/45 opacity-50 hover:opacity-85"
-                          : "bg-card hover:bg-secondary/40 border-border/40 text-muted-foreground hover:text-foreground"
+                      className={`group w-full text-left py-3 px-2 -mx-2 rounded-xl transition-colors cursor-pointer ${
+                        isHighlighted
+                          ? "bg-primary/15 ring-1 ring-primary/60"
+                          : isActive
+                          ? "bg-white/[0.08]"
+                          : "hover:bg-white/[0.04]"
                       }`}
                     >
-                      <span className={`truncate pr-2 ${isWatched && !isActive ? "line-through decoration-muted-foreground/30" : ""}`}>
-                        EP {ep.episode_number} — {ep.title || `Episode ${ep.episode_number}`}
-                      </span>
-
-                      {isActive ? (
-                        <Play className="w-3.5 h-3.5 shrink-0 text-white fill-white" />
-                      ) : isWatched ? (
-                        <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-semibold shrink-0">
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        </span>
-                      ) : (
-                        <Play className="w-3.5 h-3.5 shrink-0 opacity-0 group-hover:opacity-100" />
-                      )}
-
-                      {/* Progress indicator for partially watched episodes */}
-                      {!isActive && !isWatched && progressPercent > 0 && (
-                        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-secondary/80 overflow-hidden">
-                          <div
-                            className="h-full bg-primary"
-                            style={{ width: `${progressPercent * 100}%` }}
-                          />
+                      {/* Top Row: 16:9 Thumbnail + Bold Number/Title & Muted Duration */}
+                      <div className="flex items-center gap-3">
+                        <div className="relative w-28 sm:w-32 aspect-video rounded-md overflow-hidden bg-white/[0.06] shrink-0">
+                          {thumbSrc && (
+                            <img
+                              src={thumbSrc}
+                              alt={`${ep.episode_number}. ${resolvedTitle}`}
+                              loading="lazy"
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                if (coverImage && img.src !== coverImage) {
+                                  img.src = coverImage;
+                                }
+                              }}
+                              className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${
+                                isWatched && !isActive ? "opacity-75" : ""
+                              }`}
+                            />
+                          )}
+                          <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition-colors flex items-center justify-center">
+                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/55 border border-white/85 text-white shadow">
+                              <Play className="w-3.5 h-3.5 fill-white ml-0.5" />
+                            </span>
+                          </div>
+                          {barPct > 0 && (
+                            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/25">
+                              <div
+                                className="h-full bg-[#e50914]"
+                                style={{ width: `${barPct}%` }}
+                              />
+                            </div>
+                          )}
                         </div>
+
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <p className="text-[13px] font-bold text-white leading-snug line-clamp-2">
+                            {ep.episode_number}. {resolvedTitle}
+                          </p>
+                          <div className="flex items-center gap-2 text-[11px] text-neutral-400">
+                            {resolvedDuration && (
+                              <span className="tabular-nums font-medium">{resolvedDuration}</span>
+                            )}
+                            {isActive && (
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                                Playing
+                              </span>
+                            )}
+                            {isWatched && !isActive && (
+                              <span className="inline-flex items-center gap-0.5 text-emerald-400/90 font-medium">
+                                <Check className="w-3 h-3" />
+                                Watched
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom Row: Full-width 2–3 line synopsis */}
+                      {resolvedSynopsis && (
+                        <p className="mt-2 text-xs text-neutral-400 leading-relaxed line-clamp-3">
+                          {resolvedSynopsis}
+                        </p>
                       )}
                     </button>
                   );

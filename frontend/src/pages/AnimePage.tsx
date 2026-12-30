@@ -806,6 +806,7 @@ export function AnimePage() {
                   episodes={episodes}
                   loading={episodesLoading}
                   animeImage={image}
+                  animeDuration={anime.duration}
                 />
               )}
             </section>
