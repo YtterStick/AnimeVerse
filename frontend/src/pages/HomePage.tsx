@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Play, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useTrending, useTopAiring, useNetflixSeries, usePopular, useTopRated } from "@/hooks/useAnime";
-import { useWatchHistory } from "@/hooks/useWatchHistory";
+import { useWatchHistory, useWatchlist } from "@/hooks/useWatchHistory";
+import { usePersonalizedRecommendations } from "@/hooks/usePersonalizedRecommendations";
 import {
   getRecentLocalHistory,
   isEpisodeFinished,
@@ -170,12 +171,39 @@ export function HomePage() {
   const { data: topAiring, loading: topAiringLoading } = useTopAiring();
   const { data: popular, loading: popularLoading } = usePopular();
   const { history, deleteEntry } = useWatchHistory();
+  const { watchlist } = useWatchlist();
   const toast = useToast();
   const [localHistory, setLocalHistory] = useState(() => getRecentLocalHistory());
   const [dismissedAnimeIds, setDismissedAnimeIds] = useState<Set<number>>(() => new Set());
   const continueScrollRef = useRef<HTMLDivElement>(null);
   const [showContinueLeft, setShowContinueLeft] = useState(false);
   const [showContinueRight, setShowContinueRight] = useState(false);
+
+  const {
+    personalizedPicks,
+    becauseYouWatched,
+    loading: recsLoading,
+  } = usePersonalizedRecommendations(history, localHistory, watchlist);
+
+  // Blend personalized picks (when user has watch history/watchlist) with curated topRated fallback
+  const isPersonalizedPicks = personalizedPicks.length >= 4;
+  const aniversePicksItems = useMemo(() => {
+    const base = isPersonalizedPicks ? personalizedPicks : topRated || [];
+    if (!isPersonalizedPicks) return base;
+    if (base.length >= 12 || !topRated?.length) return base;
+    const seen = new Set(base.map((a) => a.mal_id));
+    const padded = [...base];
+    for (const item of topRated) {
+      if (!seen.has(item.mal_id)) {
+        seen.add(item.mal_id);
+        padded.push(item);
+        if (padded.length >= 12) break;
+      }
+    }
+    return padded;
+  }, [isPersonalizedPicks, personalizedPicks, topRated]);
+
+  const aniversePicksLoading = aniversePicksItems.length === 0 && (recsLoading || topRatedLoading);
 
   useEffect(() => {
     document.title = "AniVerse";
@@ -410,15 +438,23 @@ export function HomePage() {
         </div>
       )}
 
-      {/* Full-Bleed ANIVERSE PICKS Editorial Showcase Band */}
+      {/* Full-Bleed ANIVERSE PICKS Editorial Showcase Band (Personalized when history exists) */}
       <FeaturedCollectionBand
-        kicker="FEATURED LINEUP · 今夜のおすすめ"
+        kicker={
+          isPersonalizedPicks
+            ? "FOR YOU · あなたへのおすすめ"
+            : "FEATURED LINEUP · 今夜のおすすめ"
+        }
         title="ANIVERSE PICKS"
-        description="Handpicked favorites, standout sleepers, and fan classics in one place."
+        description={
+          isPersonalizedPicks
+            ? "Tailored from your watch history and watchlist — standout matches picked for your taste."
+            : "Handpicked favorites, standout sleepers, and fan classics in one place."
+        }
         ctaLabel="Explore all"
         ctaHref="/search?category=top-rated"
-        items={topRated}
-        loading={topRatedLoading}
+        items={aniversePicksItems}
+        loading={aniversePicksLoading}
         watermarkText="厳選"
       />
 
@@ -429,6 +465,27 @@ export function HomePage() {
             : "max-w-[1640px] px-4 sm:px-6 lg:px-8"
         }`}
       >
+        {/* Personalized "Because you watched ..." Row */}
+        {becauseYouWatched && becauseYouWatched.items.length > 0 && (
+          <AnimeCarousel
+            title={
+              becauseYouWatched.seed.source === "history"
+                ? `Because you watched ${formatTitle({
+                    mal_id: becauseYouWatched.seed.mal_id,
+                    title: becauseYouWatched.seed.title,
+                  })}`
+                : `More like ${formatTitle({
+                    mal_id: becauseYouWatched.seed.mal_id,
+                    title: becauseYouWatched.seed.title,
+                  })}`
+            }
+            subtitle="視聴履歴からのおすすめ"
+            animeList={becauseYouWatched.items}
+            loading={false}
+            viewMoreLink={`/anime/${becauseYouWatched.seed.mal_id}`}
+          />
+        )}
+
         {/* Anime Rows */}
         <AnimeCarousel
           title="Trending Now"

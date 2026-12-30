@@ -843,8 +843,16 @@ export const anilistBrowserFallback = {
               rating
               mediaRecommendation {
                 idMal
+                format
+                status
+                episodes
+                averageScore
+                seasonYear
+                genres
+                isAdult
                 title { romaji english native }
                 synonyms
+                bannerImage
                 coverImage { extraLarge large medium }
               }
             }
@@ -855,7 +863,7 @@ export const anilistBrowserFallback = {
     );
     const nodes = data?.Media?.recommendations?.nodes || [];
     const mapped = nodes
-      .filter((n: any) => n?.mediaRecommendation?.idMal)
+      .filter((n: any) => n?.mediaRecommendation?.idMal && !n?.mediaRecommendation?.isAdult)
       .map((n: any) => {
         const rec = n.mediaRecommendation;
         const recRomaji = rec.title?.romaji || rec.title?.english || "Anime";
@@ -863,8 +871,10 @@ export const anilistBrowserFallback = {
           (rec.title?.english || "").trim() ||
           extractEnglishTitleFromSynonyms(rec.synonyms, recRomaji) ||
           null;
-        const img =
+        const largeImg =
           rec.coverImage?.extraLarge || rec.coverImage?.large || rec.coverImage?.medium || "";
+        const medImg = rec.coverImage?.large || rec.coverImage?.medium || largeImg;
+        const smallImg = rec.coverImage?.medium || medImg;
         return {
           entry: {
             mal_id: rec.idMal,
@@ -872,9 +882,20 @@ export const anilistBrowserFallback = {
             title_english: recEnglish,
             title_japanese: rec.title?.native || null,
             title_synonyms: Array.isArray(rec.synonyms) ? rec.synonyms : [],
+            type: rec.format || "TV",
+            status: mapStatus(rec.status),
+            episodes: rec.episodes || null,
+            score: rec.averageScore ? Number((rec.averageScore / 10).toFixed(2)) : null,
+            year: rec.seasonYear || null,
+            genres: (rec.genres || []).map((g: string, idx: number) => ({
+              mal_id: idx + 1,
+              type: "anime",
+              name: g,
+            })),
+            banner_image: rec.bannerImage || null,
             images: {
-              jpg: { image_url: img, small_image_url: img, large_image_url: img },
-              webp: { image_url: img, small_image_url: img, large_image_url: img },
+              jpg: { image_url: medImg, small_image_url: smallImg, large_image_url: largeImg },
+              webp: { image_url: medImg, small_image_url: smallImg, large_image_url: largeImg },
             },
           },
           votes: n.rating || 1,
