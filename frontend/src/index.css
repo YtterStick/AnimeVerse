@@ -1669,9 +1669,17 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
 }
 
 [data-locked="true"] .vds-controls,
-[data-locked="true"] .vds-gestures {
+[data-locked="true"] .vds-controls-group,
+[data-locked="true"] .vds-gestures,
+[data-locked="true"] .vds-time-slider,
+[data-locked="true"] .vds-video-layout .vds-controls {
   opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
+}
+
+[data-locked="true"] .vds-video-layout .vds-captions {
+  bottom: 1.75rem !important;
 }
 
 /* Netflix-style two-step Screen Lock shield & unlock controls */

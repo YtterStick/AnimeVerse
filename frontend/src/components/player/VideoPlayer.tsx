@@ -2312,7 +2312,7 @@ export function VideoPlayer({
       data-ios-landscape-fs={iosLandscapeFs ? "true" : undefined}
       data-video-fit={videoFit}
       data-aniverse-player="true"
-      data-locked={isNativeApp && isLocked ? "true" : undefined}
+      data-locked={isLocked ? "true" : undefined}
       data-pause-screen={isPauseScreenVisible ? "true" : undefined}
       style={subtitleCssVars}
       onClickCapture={(e) => {
@@ -2365,6 +2365,7 @@ export function VideoPlayer({
           handleEnded();
         }}
         className="w-full h-full relative"
+        data-locked={isLocked ? "true" : undefined}
         autoPlay={Boolean(activeSrc)}
         preload={activeSrc ? "auto" : "none"}
         load={activeSrc ? "eager" : "idle"}
