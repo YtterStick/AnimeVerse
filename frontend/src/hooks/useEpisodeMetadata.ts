@@ -139,6 +139,7 @@ export function useEpisodeMetadata(animeId: number, enabled = true) {
     }
 
     let cancelled = false;
+    setMetadata({});
     setLoading(true);
     fetchAniZipMetadata(animeId).then((data) => {
       if (!cancelled) {

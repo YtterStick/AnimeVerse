@@ -56,13 +56,27 @@ function EpisodeThumbnail({
   isCurrent: boolean;
   progressPercent: number;
 }) {
-  const [imgSrc, setImgSrc] = useState(src || fallbackSrc || "");
+  const nextSrc = src || fallbackSrc || "";
+  const [imgSrc, setImgSrc] = useState(nextSrc);
   const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    setImgSrc(src || fallbackSrc || "");
-    setLoaded(false);
-  }, [src, fallbackSrc]);
+    setImgSrc((prev) => {
+      if (prev !== nextSrc) {
+        setLoaded(false);
+        return nextSrc;
+      }
+      return prev;
+    });
+  }, [nextSrc]);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [imgSrc]);
 
   const barPct = isWatched
     ? 100
@@ -75,6 +89,7 @@ function EpisodeThumbnail({
       )}
       {imgSrc && (
         <img
+          ref={imgRef}
           src={imgSrc}
           alt={alt}
           loading="lazy"
