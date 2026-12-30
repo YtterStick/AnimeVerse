@@ -124,10 +124,7 @@ export function EpisodeList({
   const [activeRangeIndex, setActiveRangeIndex] = useState(0);
   const [epSearch, setEpSearch] = useState("");
   const [highlightedEp, setHighlightedEp] = useState<number | null>(null);
-  const [userPickedView, setUserPickedView] = useState(false);
-  const [viewMode, setViewMode] = useState<"list" | "grid">(() =>
-    episodes.length > 50 ? "grid" : "list"
-  );
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
   const itemRefs = useRef<Map<number, HTMLElement>>(new Map());
 
@@ -136,19 +133,12 @@ export function EpisodeList({
     [episodes]
   );
 
-  // Smart default: <= 50 episodes -> Detailed List View; > 50 -> Compact Grid View
+  // Reset range & search when switching anime (always keep Detailed List View by default)
   useEffect(() => {
     setActiveRangeIndex(0);
     setEpSearch("");
     setHighlightedEp(null);
-    setUserPickedView(false);
   }, [animeId]);
-
-  useEffect(() => {
-    if (!userPickedView && sortedEpisodes.length > 0) {
-      setViewMode(sortedEpisodes.length > 50 ? "grid" : "list");
-    }
-  }, [sortedEpisodes.length, userPickedView]);
 
   // Lazy-fetch rich episode metadata only when Detailed List View is active
   const { metadata } = useEpisodeMetadata(animeId, viewMode === "list");
@@ -355,10 +345,7 @@ export function EpisodeList({
           >
             <button
               type="button"
-              onClick={() => {
-                setUserPickedView(true);
-                setViewMode("list");
-              }}
+              onClick={() => setViewMode("list")}
               aria-pressed={viewMode === "list"}
               title="Detailed List View"
               className={`inline-flex items-center justify-center h-8 w-8 rounded-md transition-colors cursor-pointer ${
@@ -371,10 +358,7 @@ export function EpisodeList({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setUserPickedView(true);
-                setViewMode("grid");
-              }}
+              onClick={() => setViewMode("grid")}
               aria-pressed={viewMode === "grid"}
               title="Compact Grid View"
               className={`inline-flex items-center justify-center h-8 w-8 rounded-md transition-colors cursor-pointer ${

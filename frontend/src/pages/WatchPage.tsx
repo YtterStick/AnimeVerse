@@ -198,26 +198,15 @@ export function WatchPage() {
 
   const [episodeSearch, setEpisodeSearch] = useState("");
   const [highlightedEp, setHighlightedEp] = useState<number | null>(null);
-  const [userPickedViewMode, setUserPickedViewMode] = useState(false);
-  const [viewMode, setViewMode] = useState<"list" | "grid">(() =>
-    episodes.length > 50 ? "grid" : "list"
-  );
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const activeEpisodeRef = useRef<HTMLButtonElement | null>(null);
   const episodeItemRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
-  // Reset user view override & jump highlight when switching anime
+  // Reset jump highlight when switching anime
   useEffect(() => {
-    setUserPickedViewMode(false);
     setEpisodeSearch("");
     setHighlightedEp(null);
   }, [animeId]);
-
-  // Smart default: <= 50 episodes -> Detailed List View; > 50 -> Compact Grid View
-  useEffect(() => {
-    if (!userPickedViewMode && episodes.length > 0) {
-      setViewMode(episodes.length > 50 ? "grid" : "list");
-    }
-  }, [episodes.length, userPickedViewMode]);
 
   // Compute episode ranges (25 per batch in Detailed List View; 100/50 in Compact Grid View)
   const ranges = useMemo(() => {
@@ -1457,10 +1446,7 @@ export function WatchPage() {
               <div className="flex items-center rounded-md bg-white/[0.04] p-0.5 border border-white/10">
                 <button
                   type="button"
-                  onClick={() => {
-                    setUserPickedViewMode(true);
-                    setViewMode("list");
-                  }}
+                  onClick={() => setViewMode("list")}
                   className={`p-1 rounded transition-colors cursor-pointer ${
                     viewMode === "list"
                       ? "bg-white text-black"
@@ -1472,10 +1458,7 @@ export function WatchPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setUserPickedViewMode(true);
-                    setViewMode("grid");
-                  }}
+                  onClick={() => setViewMode("grid")}
                   className={`p-1 rounded transition-colors cursor-pointer ${
                     viewMode === "grid"
                       ? "bg-white text-black"
