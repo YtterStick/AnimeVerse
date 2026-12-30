@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, AlertCircle, ArrowLeft, Play, List, Compass, Check, X, Search, LayoutGrid, Flag, Heart, Coffee, Tv, MessageSquare, Lightbulb } from "lucide-react";
-import { useAnimeDetail, useAnimeEpisodes, useAnimeRecommendations } from "@/hooks/useAnime";
+import { useAnimeDetail, useAnimeEpisodes, useAnimeRecommendations, useAnimeSeasons } from "@/hooks/useAnime";
 import { useSaveProgress, useWatchHistory } from "@/hooks/useWatchHistory";
 import { streamApi, type SkipInterval } from "@/lib/api";
 import { getLocalEpisodeProgress, saveLocalEpisodeProgress, isEpisodeFinished, getEpisodeWatchStatus } from "@/lib/watchProgress";
@@ -28,6 +28,7 @@ export function WatchPage() {
   const tvCarouselRef = useRef<HTMLDivElement | null>(null);
   const { anime, loading: animeLoading } = useAnimeDetail(animeId);
   const { episodes, loading: episodesLoading } = useAnimeEpisodes(animeId);
+  const { data: seasonsData } = useAnimeSeasons(animeId);
   const { saveProgress, isAuthenticated } = useSaveProgress();
   const { history } = useWatchHistory();
   const { formatTitle, language } = useTitleLanguage();
@@ -979,6 +980,17 @@ export function WatchPage() {
               onNextEpisode={hasNext ? handleNextEpisode : undefined}
               episodes={playerEpisodes}
               onSelectEpisode={(num) => navigate(`/watch/${animeId}/${num}`)}
+              seasons={
+                seasonsData && seasonsData.length > 0
+                  ? seasonsData.map((s) => ({
+                      mal_id: s.mal_id,
+                      label: s.season_label || s.title_english || s.title,
+                      is_current: s.is_current || s.mal_id === animeId,
+                    }))
+                  : undefined
+              }
+              onSelectSeason={(seasonId) => navigate(`/watch/${seasonId}/1`)}
+              episodeDuration={anime?.duration || null}
               animeSynopsis={anime?.synopsis || null}
               serverName={cleanActiveServerName}
               availableServers={multiStream?.servers || []}

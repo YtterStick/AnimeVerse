@@ -4,6 +4,10 @@ import { Link } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Expand,
   Film,
   Flag,
@@ -15,7 +19,6 @@ import {
   Sun,
   Unlock,
   Volume2,
-  X,
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
@@ -356,6 +359,15 @@ export interface PlayerEpisodeItem {
   recap?: boolean;
   isWatched?: boolean;
   progressPercent?: number;
+  thumbnail?: string | null;
+  synopsis?: string | null;
+  duration?: string | null;
+}
+
+export interface PlayerSeasonItem {
+  mal_id: number;
+  label: string;
+  is_current?: boolean;
 }
 
 interface VideoPlayerProps {
@@ -399,6 +411,9 @@ interface VideoPlayerProps {
   onNextEpisode?: () => void;
   episodes?: PlayerEpisodeItem[];
   onSelectEpisode?: (episodeNumber: number) => void;
+  seasons?: PlayerSeasonItem[];
+  onSelectSeason?: (seasonId: number) => void;
+  episodeDuration?: string | null;
   animeSynopsis?: string | null;
   serverName?: string;
   availableServers?: Array<{ id: string; name: string; category?: string }>;
@@ -544,6 +559,9 @@ export function VideoPlayer({
   onNextEpisode,
   episodes,
   onSelectEpisode,
+  seasons,
+  onSelectSeason,
+  episodeDuration,
   animeSynopsis,
   serverName,
   availableServers,
@@ -617,9 +635,11 @@ export function VideoPlayer({
       // Ignore storage errors
     }
   }, [defaultSubtitleStyle]);
-  const [episodeSearchQuery, setEpisodeSearchQuery] = useState("");
+  const [isSeasonMenuOpen, setIsSeasonMenuOpen] = useState(false);
+  const [activeEpChunkIdx, setActiveEpChunkIdx] = useState(0);
   const episodesDrawerRef = useRef<HTMLDivElement | null>(null);
-  const activeDrawerEpRef = useRef<HTMLDivElement | null>(null);
+  const episodesRowRef = useRef<HTMLDivElement | null>(null);
+  const activeDrawerEpRef = useRef<HTMLButtonElement | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [hasStartedPlayback, setHasStartedPlayback] = useState(false);
   const [showPauseOverlay, setShowPauseOverlay] = useState(false);
@@ -653,49 +673,90 @@ export function VideoPlayer({
 
   useEffect(() => {
     setIsEpisodesOpen(false);
-    setEpisodeSearchQuery("");
+    setIsSeasonMenuOpen(false);
   }, [episodeNumber]);
 
+  const episodeChunks = useMemo(() => {
+    if (!episodes || episodes.length <= 50) return null;
+    const chunks: Array<{ label: string; start: number; end: number; items: PlayerEpisodeItem[] }> = [];
+    for (let i = 0; i < episodes.length; i += 50) {
+      const slice = episodes.slice(i, i + 50);
+      const start = slice[0].episode_number;
+      const end = slice[slice.length - 1].episode_number;
+      chunks.push({ label: `Episodes ${start}–${end}`, start, end, items: slice });
+    }
+    return chunks;
+  }, [episodes]);
+
   useEffect(() => {
-    if (!isEpisodesOpen) return;
+    if (!episodeChunks || episodeNumber == null) return;
+    const idx = episodeChunks.findIndex((c) => episodeNumber >= c.start && episodeNumber <= c.end);
+    if (idx !== -1) setActiveEpChunkIdx(idx);
+  }, [episodeChunks, episodeNumber]);
+
+  const visibleOverlayEpisodes = useMemo(() => {
+    if (!episodes || episodes.length === 0) return [];
+    if (episodeChunks && episodeChunks[activeEpChunkIdx]) {
+      return episodeChunks[activeEpChunkIdx].items;
+    }
+    return episodes;
+  }, [episodes, episodeChunks, activeEpChunkIdx]);
+
+  const formattedDurationLabel = useMemo(() => {
+    if (!episodeDuration) return "24m";
+    const match = episodeDuration.match(/(\d+)\s*(?:min|m)/i);
+    if (match) return `${match[1]}m`;
+    const hrMatch = episodeDuration.match(/(\d+)\s*hr/i);
+    if (hrMatch) return `${hrMatch[1]}h`;
+    return episodeDuration.trim() || "24m";
+  }, [episodeDuration]);
+
+  const currentSeasonLabel = useMemo(() => {
+    if (seasons && seasons.length > 0) {
+      const cur = seasons.find((s) => s.is_current) || seasons[0];
+      if (cur?.label) return cur.label;
+    }
+    if (episodeChunks && episodeChunks[activeEpChunkIdx]) {
+      return episodeChunks[activeEpChunkIdx].label;
+    }
+    return animeTitle || title.split(/\s+[—–-]\s+Episode\s+\d+/i)[0]?.trim() || title;
+  }, [seasons, episodeChunks, activeEpChunkIdx, animeTitle, title]);
+
+  useEffect(() => {
+    if (!isEpisodesOpen) {
+      setIsSeasonMenuOpen(false);
+      return;
+    }
     const raf = window.requestAnimationFrame(() => {
       activeDrawerEpRef.current?.scrollIntoView({
-        block: "center",
+        inline: "center",
+        block: "nearest",
         behavior: "instant" as ScrollBehavior,
       });
     });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsEpisodesOpen(false);
+        if (isSeasonMenuOpen) {
+          setIsSeasonMenuOpen(false);
+        } else {
+          setIsEpisodesOpen(false);
+        }
         e.stopPropagation();
       }
     };
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (episodesDrawerRef.current?.contains(target)) return;
-      if (target.closest('[data-av-episodes-toggle="true"]')) return;
-      setIsEpisodesOpen(false);
-    };
     window.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKeyDown, true);
-      document.removeEventListener("pointerdown", onPointerDown, true);
     };
-  }, [isEpisodesOpen]);
+  }, [isEpisodesOpen, isSeasonMenuOpen]);
 
-  const filteredDrawerEpisodes = useMemo(() => {
-    if (!episodes || episodes.length === 0) return [];
-    const q = episodeSearchQuery.trim().toLowerCase();
-    if (!q) return episodes;
-    return episodes.filter(
-      (ep) =>
-        String(ep.episode_number).includes(q) ||
-        (ep.title && ep.title.toLowerCase().includes(q))
-    );
-  }, [episodes, episodeSearchQuery]);
+  const scrollEpisodesRow = useCallback((dir: "left" | "right") => {
+    const el = episodesRowRef.current;
+    if (!el) return;
+    const step = Math.max(280, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({ left: dir === "left" ? -step : step, behavior: "smooth" });
+  }, []);
   const [refinedSkips, setRefinedSkips] = useState<SkipInterval[]>(() =>
     applySafeSkipBaseline(skips, episodeNumber)
   );
@@ -2989,157 +3050,239 @@ export function VideoPlayer({
           </div>
         )}
 
-        {/* Netflix-Style In-Player Episodes Drawer (works in both normal & fullscreen) */}
+        {/* Netflix-Style Full-Screen Dark Episodes Overlay */}
         {isEpisodesOpen && episodes && episodes.length > 0 && onSelectEpisode && (
           <div
             ref={episodesDrawerRef}
-            className="av-nf-episodes-drawer"
+            className="av-nf-episodes-overlay"
             onPointerDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isSeasonMenuOpen) setIsSeasonMenuOpen(false);
+            }}
             onWheel={(e) => e.stopPropagation()}
           >
-            <div className="px-5 pt-4 pb-3 border-b border-white/10 shrink-0 space-y-2.5">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="text-[17px] sm:text-[18px] font-bold leading-snug text-white line-clamp-2">
-                  {displaySeriesTitle}
-                </h3>
-                <div className="flex items-center gap-2 shrink-0 mt-0.5">
-                  <span className="text-[11px] font-medium text-white/55 tabular-nums">
-                    {episodes.length} Ep{episodes.length === 1 ? "" : "s"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsEpisodesOpen(false)}
-                    aria-label="Close episodes"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/80 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+            {/* Top Header: Back Arrow (left) + Season Selector Dropdown (right) */}
+            <div className="av-nf-episodes-header">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsEpisodesOpen(false);
+                }}
+                aria-label="Back to video"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="h-6 w-6" />
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if ((seasons && seasons.length > 1) || (episodeChunks && episodeChunks.length > 1)) {
+                      setIsSeasonMenuOpen((prev) => !prev);
+                    }
+                  }}
+                  aria-haspopup="listbox"
+                  aria-expanded={isSeasonMenuOpen}
+                  className="inline-flex items-center gap-2.5 rounded-md bg-[#26262b] hover:bg-[#32323a] border border-white/12 px-4 py-2 text-[14px] sm:text-[15px] font-semibold text-white transition-colors cursor-pointer max-w-[65vw]"
+                >
+                  <span className="truncate">{currentSeasonLabel}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-white/80 shrink-0 transition-transform duration-150 ${
+                      isSeasonMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isSeasonMenuOpen && (
+                  <div
+                    role="listbox"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute right-0 mt-2 w-64 max-h-[55vh] overflow-y-auto rounded-lg border border-white/15 bg-[#18181d]/98 shadow-2xl backdrop-blur-md py-1.5 z-30"
                   >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
+                    {seasons && seasons.length > 1 && onSelectSeason
+                      ? seasons.map((season) => (
+                          <button
+                            key={season.mal_id}
+                            type="button"
+                            onClick={() => {
+                              setIsSeasonMenuOpen(false);
+                              if (!season.is_current) {
+                                setIsEpisodesOpen(false);
+                                onSelectSeason(season.mal_id);
+                              }
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                              season.is_current
+                                ? "bg-white/10 text-white font-bold"
+                                : "text-white/80 hover:bg-white/[0.07] hover:text-white"
+                            }`}
+                          >
+                            <span className="truncate">{season.label}</span>
+                            {season.is_current && (
+                              <Check className="h-4 w-4 text-[#e50914] shrink-0" />
+                            )}
+                          </button>
+                        ))
+                      : episodeChunks?.map((chunk, idx) => (
+                          <button
+                            key={chunk.label}
+                            type="button"
+                            onClick={() => {
+                              setActiveEpChunkIdx(idx);
+                              setIsSeasonMenuOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                              idx === activeEpChunkIdx
+                                ? "bg-white/10 text-white font-bold"
+                                : "text-white/80 hover:bg-white/[0.07] hover:text-white"
+                            }`}
+                          >
+                            <span className="truncate">{chunk.label}</span>
+                            {idx === activeEpChunkIdx && (
+                              <Check className="h-4 w-4 text-[#e50914] shrink-0" />
+                            )}
+                          </button>
+                        ))}
+                  </div>
+                )}
               </div>
-              {episodes.length > 24 && (
-                <input
-                  type="text"
-                  value={episodeSearchQuery}
-                  onChange={(e) => setEpisodeSearchQuery(e.target.value)}
-                  placeholder="Filter episode number or title..."
-                  className="w-full rounded bg-black/50 border border-white/15 px-3 py-1.5 text-xs text-white placeholder:text-white/40 outline-none focus:border-white/50"
-                />
-              )}
             </div>
 
-            <div className="av-nf-episodes-list flex-1 overflow-y-auto">
-              {filteredDrawerEpisodes.length === 0 ? (
-                <div className="px-5 py-8 text-center text-xs text-white/50">
-                  No episodes match &ldquo;{episodeSearchQuery}&rdquo;
-                </div>
-              ) : (
-                filteredDrawerEpisodes.map((ep) => {
+            {/* Horizontal Scrollable Row of Episode Cards */}
+            <div className="relative flex-1 min-h-0 flex items-center group/eprow">
+              {/* Desktop Left Scroll Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  scrollEpisodesRow("left");
+                }}
+                aria-label="Scroll episodes left"
+                className="hidden md:flex absolute left-2 z-20 h-11 w-11 items-center justify-center rounded-full bg-black/75 border border-white/15 text-white opacity-0 group-hover/eprow:opacity-100 hover:bg-black/95 transition-opacity cursor-pointer"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+
+              <div
+                ref={episodesRowRef}
+                className="av-nf-episodes-row"
+                onWheel={(e) => {
+                  const el = episodesRowRef.current;
+                  if (!el) return;
+                  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                    el.scrollLeft += e.deltaY;
+                  }
+                }}
+              >
+                {visibleOverlayEpisodes.map((ep) => {
                   const isActive = ep.episode_number === episodeNumber;
                   const epLabel = ep.title?.trim() || `Episode ${ep.episode_number}`;
                   const barPct = ep.isWatched
                     ? 100
                     : Math.min(100, Math.max(0, ep.progressPercent || 0));
-                  const airedLabel = formatAiredDate(ep.aired);
+                  const thumbSrc = ep.thumbnail || poster;
+                  const durLabel = ep.duration || formattedDurationLabel;
+                  const airedText = formatAiredDate(ep.aired);
+                  const epDesc =
+                    ep.synopsis?.trim() ||
+                    animeSynopsis?.trim() ||
+                    ep.title_japanese?.trim() ||
+                    (airedText
+                      ? `Episode ${ep.episode_number} of ${displaySeriesTitle}. Originally aired ${airedText}.`
+                      : `Watch Episode ${ep.episode_number} of ${displaySeriesTitle}.`);
 
-                  if (isActive) {
-                    return (
+                  return (
+                    <button
+                      key={ep.episode_number}
+                      ref={isActive ? activeDrawerEpRef : undefined}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectEpisode(ep.episode_number);
+                        setIsEpisodesOpen(false);
+                      }}
+                      className="av-nf-episode-card group/card text-left cursor-pointer"
+                    >
+                      {/* 16:9 Rounded Thumbnail with Centered Play Icon */}
                       <div
-                        key={ep.episode_number}
-                        ref={activeDrawerEpRef}
-                        className="border-2 border-white bg-[#141414] px-4 py-3.5"
+                        className={`relative w-full aspect-video rounded-md overflow-hidden bg-[#18181d] border transition-transform duration-150 group-hover/card:scale-[1.02] ${
+                          isActive ? "border-white/80" : "border-white/10"
+                        }`}
                       >
-                        <div className="flex items-center gap-3 mb-3">
-                          <span className="text-[14px] font-bold text-white min-w-[22px] tabular-nums shrink-0">
-                            {ep.episode_number}
+                        {thumbSrc && (
+                          <img
+                            src={thumbSrc}
+                            alt={epLabel}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                        <div className="absolute inset-0 bg-black/25 group-hover/card:bg-black/15 transition-colors flex items-center justify-center">
+                          <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/55 border-2 border-white/95 text-white shadow-lg group-hover/card:scale-110 transition-transform">
+                            <Play className="h-5 w-5 fill-white ml-0.5" />
                           </span>
-                          <span className="text-[14px] font-semibold text-white truncate flex-1">
-                            {epLabel}
+                        </div>
+
+                        {isActive && (
+                          <span className="absolute top-2 left-2 rounded bg-[#e50914] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
+                            Now Playing
                           </span>
-                          {ep.filler && (
-                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300 shrink-0">
-                              Filler
-                            </span>
-                          )}
-                          <div className="w-[68px] h-[2px] bg-white/25 overflow-hidden shrink-0">
+                        )}
+
+                        {barPct > 0 && (
+                          <div className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
                             <div
                               className="h-full bg-[#e50914]"
                               style={{ width: `${barPct}%` }}
                             />
                           </div>
-                        </div>
-
-                        <div className="flex gap-3.5 items-start">
-                          <div className="relative w-[148px] sm:w-[168px] aspect-video rounded-sm overflow-hidden bg-black shrink-0 border border-white/10">
-                            {poster && (
-                              <img
-                                src={poster}
-                                alt={epLabel}
-                                className="w-full h-full object-cover opacity-45"
-                              />
-                            )}
-                            <div className="absolute inset-0 bg-black/35 flex items-center justify-center gap-2 px-2">
-                              <div className="av-nf-eq-bars" aria-hidden="true">
-                                <span className="av-nf-eq-bar" />
-                                <span className="av-nf-eq-bar" />
-                                <span className="av-nf-eq-bar" />
-                                <span className="av-nf-eq-bar" />
-                              </div>
-                              <span className="text-[12px] font-bold text-white tracking-tight whitespace-nowrap drop-shadow">
-                                Now Playing
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="min-w-0 flex-1 space-y-1">
-                            {airedLabel && (
-                              <p className="text-[11px] font-medium text-white/55">
-                                Aired {airedLabel}
-                              </p>
-                            )}
-                            <p className="text-[12.5px] leading-snug text-white/85 line-clamp-3">
-                              {animeSynopsis ||
-                                ep.title_japanese ||
-                                `Currently playing Episode ${ep.episode_number}.`}
-                            </p>
-                          </div>
-                        </div>
+                        )}
                       </div>
-                    );
-                  }
 
-                  return (
-                    <button
-                      key={ep.episode_number}
-                      type="button"
-                      onClick={() => {
-                        onSelectEpisode(ep.episode_number);
-                        setIsEpisodesOpen(false);
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left border-b border-white/[0.08] bg-transparent hover:bg-white/[0.08] transition-colors cursor-pointer"
-                    >
-                      <span className="text-[14px] font-semibold text-white/90 min-w-[22px] tabular-nums shrink-0">
-                        {ep.episode_number}
-                      </span>
-                      <span className="text-[14px] font-medium text-white/90 truncate flex-1">
-                        {epLabel}
-                      </span>
-                      {ep.filler && (
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300 shrink-0">
-                          Filler
-                        </span>
-                      )}
-                      <div className="w-[68px] h-[2px] bg-white/25 overflow-hidden shrink-0">
-                        <div
-                          className="h-full bg-[#e50914]"
-                          style={{ width: `${barPct}%` }}
-                        />
+                      {/* Episode Number & Bold Title */}
+                      <div className="mt-2.5 flex items-start justify-between gap-2">
+                        <h4 className="text-[14px] sm:text-[15px] font-bold text-white leading-snug line-clamp-2">
+                          {ep.episode_number}. {epLabel}
+                        </h4>
+                        {ep.filler && (
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300 shrink-0 mt-0.5">
+                            Filler
+                          </span>
+                        )}
                       </div>
+
+                      {/* Muted Duration */}
+                      <p className="mt-1 text-[12px] font-medium text-white/50 tabular-nums">
+                        {durLabel}
+                      </p>
+
+                      {/* 3–4 Line Description */}
+                      <p className="mt-1.5 text-[12.5px] sm:text-[13px] leading-snug text-white/75 line-clamp-4">
+                        {epDesc}
+                      </p>
                     </button>
                   );
-                })
-              )}
+                })}
+              </div>
+
+              {/* Desktop Right Scroll Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  scrollEpisodesRow("right");
+                }}
+                aria-label="Scroll episodes right"
+                className="hidden md:flex absolute right-2 z-20 h-11 w-11 items-center justify-center rounded-full bg-black/75 border border-white/15 text-white opacity-0 group-hover/eprow:opacity-100 hover:bg-black/95 transition-opacity cursor-pointer"
+              >
+                <ChevronRight className="h-6 w-6" />
+              </button>
             </div>
           </div>
         )}

@@ -866,37 +866,100 @@ html.tv-mode [tabindex]:not([tabindex="-1"]):focus-visible {
   }
 }
 
-.av-nf-episodes-drawer {
-  position: absolute;
-  right: 20px;
-  bottom: 84px;
-  z-index: 75;
+/* Netflix-style full-screen dark Episodes overlay */
+.av-nf-episodes-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
   pointer-events: auto;
-  width: min(460px, calc(100% - 24px));
-  max-height: min(74%, 440px);
-  background: rgba(26, 26, 26, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.9);
+  background: rgba(6, 6, 8, 0.96);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   animation: avDrawerIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-[data-fullscreen] .av-nf-episodes-drawer {
-  right: 28px;
-  bottom: 96px;
-  width: min(500px, calc(100% - 40px));
-  max-height: min(72%, 520px);
+[data-fullscreen] .av-nf-episodes-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
 }
 
-.av-nf-episodes-list {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+.av-nf-episodes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 8px 14px;
+  flex-shrink: 0;
+}
+
+.av-nf-episodes-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 12px 12px;
+  scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.av-nf-episodes-row::-webkit-scrollbar {
+  display: none;
+}
+
+.av-nf-episode-card {
+  width: 245px;
+  flex: 0 0 245px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .av-nf-episodes-overlay {
+    padding: max(18px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left));
+  }
+
+  .av-nf-episodes-row {
+    gap: 20px;
+    padding: 6px 16px 16px;
+  }
+
+  .av-nf-episode-card {
+    width: 268px;
+    flex: 0 0 268px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .av-nf-episode-card {
+    width: 292px;
+    flex: 0 0 292px;
+  }
+}
+
+@media (max-height: 460px) {
+  .av-nf-episodes-header {
+    padding: 0 6px 8px;
+  }
+
+  .av-nf-episode-card {
+    width: 224px;
+    flex: 0 0 224px;
+  }
 }
 
 /* Mobile portrait compact pills & labels */
