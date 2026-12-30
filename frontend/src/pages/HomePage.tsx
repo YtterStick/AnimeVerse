@@ -15,6 +15,138 @@ import { EstimatedSchedule } from "@/components/anime/EstimatedSchedule";
 import { formatEpisodeNumber } from "@/lib/utils";
 import { useLayout } from "@/contexts/LayoutContext";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
+import { useEpisodeMetadata } from "@/hooks/useEpisodeMetadata";
+
+function formatResumeTime(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+interface ContinueWatchingCardProps {
+  item: ContinueItem;
+  displayTitle: string;
+  tvMode: boolean;
+  onDismiss: (e: React.MouseEvent, item: ContinueItem) => void;
+}
+
+function ContinueWatchingCard({
+  item,
+  displayTitle,
+  tvMode,
+  onDismiss,
+}: ContinueWatchingCardProps) {
+  const { metadata } = useEpisodeMetadata(item.anime_id, true);
+  const epMeta = metadata[item.episode_number];
+  const [epImgFailed, setEpImgFailed] = useState(false);
+
+  const hasEpisodeThumb = Boolean(epMeta?.thumbnail && !epImgFailed);
+  const fallbackImg = item.anime_image || "/placeholder-anime.jpg";
+  const imgSrc = hasEpisodeThumb ? epMeta!.thumbnail! : fallbackImg;
+
+  const progress = item.duration_seconds > 0 ? item.progress_seconds / item.duration_seconds : 0;
+  const progressPct = Math.min(100, Math.max(0, progress * 100));
+
+  const candidateTitle = (epMeta?.title || item.episode_title || "").trim();
+  const isGenericEpTitle =
+    !candidateTitle ||
+    new RegExp(`^(episode|ep\\.?)\\s*0*${item.episode_number}$`, "i").test(candidateTitle) ||
+    candidateTitle === String(item.episode_number);
+  const episodeLabel = isGenericEpTitle
+    ? formatEpisodeNumber(item.episode_number)
+    : `${formatEpisodeNumber(item.episode_number)} — ${candidateTitle}`;
+
+  const remainingSeconds = Math.max(0, item.duration_seconds - item.progress_seconds);
+  const remainingMins = Math.ceil(remainingSeconds / 60);
+  const resumeBadge =
+    item.progress_seconds <= 0
+      ? "Up Next"
+      : `${formatResumeTime(item.progress_seconds)} • ${remainingMins}m left`;
+
+  return (
+    <Link
+      to={`/watch/${item.anime_id}/${item.episode_number}`}
+      className={`group relative flex flex-col shrink-0 snap-start bg-card rounded-lg overflow-hidden border border-border/40 shadow-sm card-hover ${
+        tvMode
+          ? "w-[220px] sm:w-[250px] md:w-[270px]"
+          : "w-[172px] sm:w-[215px] md:w-[235px]"
+      }`}
+    >
+      <div className="aspect-[16/9] w-full relative overflow-hidden bg-muted">
+        <img
+          src={imgSrc}
+          alt={`${displayTitle} ${formatEpisodeNumber(item.episode_number)}`}
+          loading="lazy"
+          decoding="async"
+          style={{ imageOrientation: "from-image" }}
+          onError={() => {
+            if (hasEpisodeThumb) setEpImgFailed(true);
+          }}
+          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+            hasEpisodeThumb ? "object-center" : "object-[center_20%]"
+          }`}
+        />
+        {/* Subtle bottom gradient for badge legibility */}
+        <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none" />
+
+        {/* Resume timestamp / Up Next badge */}
+        <span className="absolute bottom-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-medium tabular-nums text-white/95 backdrop-blur-xs pointer-events-none">
+          {resumeBadge}
+        </span>
+
+        {/* Play overlay on hover */}
+        <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <Play className="w-8 h-8 text-white fill-white" />
+        </div>
+
+        {/* Subtle dismiss button tucked in the corner */}
+        <button
+          type="button"
+          onClick={(e) => onDismiss(e, item)}
+          aria-label={`Remove ${displayTitle} from Continue Watching`}
+          title="Remove from Continue Watching"
+          className={`absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-black/55 hover:bg-red-500/90 text-white/75 hover:text-white border border-white/10 flex items-center justify-center transition-all cursor-pointer ${
+            tvMode
+              ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+              : "opacity-60 sm:opacity-0 sm:group-hover:opacity-100"
+          }`}
+        >
+          <X className="w-3 h-3" />
+        </button>
+      </div>
+
+      <div className={tvMode ? "p-3.5" : "p-2.5 sm:p-3"}>
+        <h3
+          className={`${
+            tvMode ? "text-sm" : "text-xs"
+          } font-semibold leading-tight line-clamp-1 text-foreground group-hover:text-primary transition-colors`}
+        >
+          {displayTitle}
+        </h3>
+        <p
+          className={`${
+            tvMode ? "text-xs" : "text-[10px]"
+          } font-medium tabular-nums text-muted-foreground mt-1 truncate`}
+        >
+          {episodeLabel}
+        </p>
+      </div>
+
+      {/* Progress Bar */}
+      <div className="h-1 bg-secondary w-full">
+        <div
+          className="h-full bg-primary"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
+    </Link>
+  );
+}
 
 interface ContinueItem {
   id: string | number;
@@ -255,85 +387,19 @@ export function HomePage() {
                 className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-1 -mx-4 px-4 sm:mx-0 sm:px-0"
               >
                 {continueWatchingItems.map((item) => {
-                  const progress = item.progress_seconds / item.duration_seconds;
-                  const progressPct = Math.min(100, Math.max(0, progress * 100));
                   const displayTitle = formatTitle({
                     mal_id: item.anime_id,
                     title: item.anime_title,
                   });
-                  const rawEpTitle = (item.episode_title || "").trim();
-                  const isGenericEpTitle =
-                    !rawEpTitle ||
-                    new RegExp(`^(episode|ep\\.?)\\s*0*${item.episode_number}$`, "i").test(rawEpTitle) ||
-                    rawEpTitle === String(item.episode_number);
-                  const episodeLabel = isGenericEpTitle
-                    ? formatEpisodeNumber(item.episode_number)
-                    : `${formatEpisodeNumber(item.episode_number)} — ${rawEpTitle}`;
 
                   return (
-                    <Link
+                    <ContinueWatchingCard
                       key={item.id}
-                      to={`/watch/${item.anime_id}/${item.episode_number}`}
-                      className={`group relative flex flex-col shrink-0 snap-start bg-card rounded-lg overflow-hidden border border-border/40 shadow-sm card-hover ${
-                        tvMode
-                          ? "w-[220px] sm:w-[250px] md:w-[270px]"
-                          : "w-[172px] sm:w-[215px] md:w-[235px]"
-                      }`}
-                    >
-                      <div className="aspect-[16/9] w-full relative overflow-hidden bg-muted">
-                        <img
-                          src={item.anime_image || "/placeholder-anime.jpg"}
-                          alt={displayTitle}
-                          loading="lazy"
-                          decoding="async"
-                          style={{ imageOrientation: "from-image" }}
-                          className="w-full h-full object-cover object-[center_20%] transition-transform duration-300 group-hover:scale-105"
-                        />
-                        {/* Play overlay on hover */}
-                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <Play className="w-8 h-8 text-white fill-white" />
-                        </div>
-                        {/* Subtle dismiss button tucked in the corner with safe spacing */}
-                        <button
-                          type="button"
-                          onClick={(e) => handleDismissContinueItem(e, item)}
-                          aria-label={`Remove ${displayTitle} from Continue Watching`}
-                          title="Remove from Continue Watching"
-                          className={`absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-black/55 hover:bg-red-500/90 text-white/75 hover:text-white border border-white/10 flex items-center justify-center transition-all cursor-pointer ${
-                            tvMode
-                              ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-                              : "opacity-60 sm:opacity-0 sm:group-hover:opacity-100"
-                          }`}
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-
-                      <div className={tvMode ? "p-3.5" : "p-2.5 sm:p-3"}>
-                        <h3
-                          className={`${
-                            tvMode ? "text-sm" : "text-xs"
-                          } font-semibold leading-tight line-clamp-1 text-foreground group-hover:text-primary transition-colors`}
-                        >
-                          {displayTitle}
-                        </h3>
-                        <p
-                          className={`${
-                            tvMode ? "text-xs" : "text-[10px]"
-                          } font-medium tabular-nums text-muted-foreground mt-1 truncate`}
-                        >
-                          {episodeLabel}
-                        </p>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className="h-1 bg-secondary w-full">
-                        <div
-                          className="h-full bg-primary"
-                          style={{ width: `${progressPct}%` }}
-                        />
-                      </div>
-                    </Link>
+                      item={item}
+                      displayTitle={displayTitle}
+                      tvMode={tvMode}
+                      onDismiss={handleDismissContinueItem}
+                    />
                   );
                 })}
               </div>
