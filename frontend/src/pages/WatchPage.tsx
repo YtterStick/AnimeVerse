@@ -19,11 +19,18 @@ import type { MultiStreamResult } from "@/types";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
 import { useLayout } from "@/contexts/LayoutContext";
 import { getCleanServerName } from "@/lib/serverNames";
+import {
+  animeDetailPath,
+  animeWatchPath,
+  parseAnimeIdParam,
+  titleFromAnimeSlugParam,
+} from "@/lib/animeRoutes";
 
 export function WatchPage() {
   const { id, episode } = useParams<{ id: string; episode: string }>();
-  const animeId = parseInt(id || "", 10);
+  const animeId = parseAnimeIdParam(id);
   const episodeNum = parseInt(episode || "", 10);
+  const slugFallbackTitle = titleFromAnimeSlugParam(id);
 
   const navigate = useNavigate();
   const { tvMode } = useLayout();
@@ -139,9 +146,19 @@ export function WatchPage() {
   }, [animeId, episodeNum, selectedServer]);
 
   useEffect(() => {
-    const docTitle = anime ? formatTitle(anime) : `Anime #${animeId}`;
+    const docTitle = anime ? formatTitle(anime) : slugFallbackTitle || `Episode ${episodeNum}`;
     document.title = `${docTitle} • Ep ${episodeNum} • AniVerse`;
-  }, [anime, animeId, episodeNum, formatTitle]);
+    if (anime && animeId && episodeNum) {
+      const canonical = animeWatchPath(animeId, episodeNum, anime.title_english || anime.title);
+      if (window.location.pathname !== canonical) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${canonical}${window.location.search}${window.location.hash}`
+        );
+      }
+    }
+  }, [anime, animeId, episodeNum, formatTitle, slugFallbackTitle]);
 
   useEffect(() => {
     let cancelled = false;
@@ -825,14 +842,16 @@ export function WatchPage() {
       });
   };
 
+  const canonicalSlugTitle = anime?.title_english || anime?.title || slugFallbackTitle;
+
   const handlePrevEpisode = () => {
     if (episodeNum > 1) {
-      navigate(`/watch/${animeId}/${episodeNum - 1}`);
+      navigate(animeWatchPath(animeId, episodeNum - 1, canonicalSlugTitle));
     }
   };
 
   const handleNextEpisode = () => {
-    navigate(`/watch/${animeId}/${episodeNum + 1}`);
+    navigate(animeWatchPath(animeId, episodeNum + 1, canonicalSlugTitle));
   };
 
   // Compute active server & merged skip timestamps unconditionally (before any early return)
@@ -872,7 +891,7 @@ export function WatchPage() {
     );
   }
 
-  const title = anime ? formatTitle(anime) : `Anime #${animeId}`;
+  const title = anime ? formatTitle(anime) : slugFallbackTitle || `Loading...`;
   const secondaryTitle =
     language === "en"
       ? anime?.title_japanese && anime.title_japanese !== title
@@ -889,7 +908,7 @@ export function WatchPage() {
 
   const handleVideoEnded = () => {
     if (autoNext && hasNext) {
-      navigate(`/watch/${animeId}/${episodeNum + 1}`);
+      navigate(animeWatchPath(animeId, episodeNum + 1, canonicalSlugTitle));
     }
   };
 
@@ -953,7 +972,7 @@ export function WatchPage() {
       <div className="w-full max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-8 space-y-6">
         {/* Back Link */}
         <Link
-          to={`/anime/${animeId}`}
+          to={animeDetailPath(animeId, canonicalSlugTitle)}
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-white transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -1039,7 +1058,7 @@ export function WatchPage() {
               onPrevEpisode={episodeNum > 1 ? handlePrevEpisode : undefined}
               onNextEpisode={hasNext ? handleNextEpisode : undefined}
               episodes={playerEpisodes}
-              onSelectEpisode={(num) => navigate(`/watch/${animeId}/${num}`)}
+              onSelectEpisode={(num) => navigate(animeWatchPath(animeId, num, canonicalSlugTitle))}
               seasons={
                 seasonsData && seasonsData.length > 0
                   ? seasonsData
@@ -1059,7 +1078,16 @@ export function WatchPage() {
                       }))
                   : undefined
               }
-              onSelectSeason={(seasonId) => navigate(`/watch/${seasonId}/1`)}
+              onSelectSeason={(seasonId) => {
+                const targetSeason = seasonsData?.find((s) => s.mal_id === seasonId);
+                navigate(
+                  animeWatchPath(
+                    seasonId,
+                    1,
+                    targetSeason?.title_english || targetSeason?.title || null
+                  )
+                );
+              }}
               episodeArcs={customArcs || undefined}
               episodeDuration={anime?.duration || null}
               animeSynopsis={anime?.synopsis || null}
@@ -1076,7 +1104,7 @@ export function WatchPage() {
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-baseline gap-2 min-w-0">
                 <Link
-                  to={`/anime/${animeId}`}
+                  to={animeDetailPath(animeId, canonicalSlugTitle)}
                   className="text-xs font-semibold text-primary hover:underline truncate"
                 >
                   {title}
@@ -1337,7 +1365,7 @@ export function WatchPage() {
                       key={ep.episode_number}
                       ref={isActive ? activeEpisodeRef : null}
                       type="button"
-                      onClick={() => navigate(`/watch/${animeId}/${ep.episode_number}`)}
+                      onClick={() => navigate(animeWatchPath(animeId, ep.episode_number, canonicalSlugTitle))}
                       className={`group relative flex flex-col justify-between shrink-0 w-48 sm:w-56 p-3.5 sm:p-4 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                         isActive
                           ? "bg-primary/20 border-primary shadow-md"
@@ -1434,7 +1462,7 @@ export function WatchPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (numericEpSearch !== null && episodes.some((ep) => ep.episode_number === numericEpSearch)) {
-                    navigate(`/watch/${animeId}/${numericEpSearch}`);
+                    navigate(animeWatchPath(animeId, numericEpSearch, canonicalSlugTitle));
                   }
                 }}
                 className="relative"
@@ -1583,7 +1611,7 @@ export function WatchPage() {
                         else episodeItemRefs.current.delete(ep.episode_number);
                         if (isActive) activeEpisodeRef.current = el;
                       }}
-                      onClick={() => navigate(`/watch/${animeId}/${ep.episode_number}`)}
+                      onClick={() => navigate(animeWatchPath(animeId, ep.episode_number, canonicalSlugTitle))}
                       className={`relative h-9 lg:h-auto lg:aspect-square rounded-md border flex items-center justify-center font-bold text-xs tabular-nums transition-all cursor-pointer ${
                         isActive
                           ? "bg-white text-black border-white"
@@ -1635,7 +1663,7 @@ export function WatchPage() {
                         else episodeItemRefs.current.delete(ep.episode_number);
                         if (isActive) activeEpisodeRef.current = el;
                       }}
-                      onClick={() => navigate(`/watch/${animeId}/${ep.episode_number}`)}
+                      onClick={() => navigate(animeWatchPath(animeId, ep.episode_number, canonicalSlugTitle))}
                       className={`group w-full text-left py-3 px-2 -mx-2 rounded-xl transition-colors cursor-pointer ${
                         isHighlighted
                           ? "bg-primary/15 ring-1 ring-primary/60"
@@ -1864,7 +1892,7 @@ export function WatchPage() {
                   return (
                     <Link
                       key={recAnime.mal_id}
-                      to={`/anime/${recAnime.mal_id}`}
+                      to={animeDetailPath(recAnime.mal_id, recAnime.title_english || recAnime.title)}
                       className="group flex flex-col w-32.5 sm:w-37.5 shrink-0 snap-start bg-card rounded-xl overflow-hidden border border-border/40 hover:border-border/80 shadow-md card-hover"
                     >
                       <div className="aspect-2/3 w-full relative overflow-hidden bg-muted">

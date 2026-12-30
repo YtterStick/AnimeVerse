@@ -5,12 +5,14 @@ import { useAnimeDetail, useAnimeEpisodes, useAnimeSeasons } from "@/hooks/useAn
 import { useWatchlist } from "@/hooks/useWatchHistory";
 import { getLocalEpisodeProgress, getLocalLastWatched } from "@/lib/watchProgress";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
+import { parseAnimeIdParam, titleFromAnimeSlugParam } from "@/lib/animeRoutes";
 
 const CHUNK_SIZE = 50;
 
 export function TvAnimePage() {
   const { id } = useParams<{ id: string }>();
-  const animeId = parseInt(id || "", 10);
+  const animeId = parseAnimeIdParam(id);
+  const slugFallbackTitle = titleFromAnimeSlugParam(id);
   const navigate = useNavigate();
   const { formatTitle } = useTitleLanguage();
 
@@ -24,7 +26,7 @@ export function TvAnimePage() {
   const resumeEpisode = lastWatched?.episodeNumber || 1;
   const saved = isInWatchlist(animeId);
 
-  const title = anime ? formatTitle(anime) : `Anime #${animeId}`;
+  const title = anime ? formatTitle(anime) : slugFallbackTitle || `Loading...`;
   const poster =
     anime?.images?.webp?.large_image_url ||
     anime?.images?.jpg?.large_image_url ||

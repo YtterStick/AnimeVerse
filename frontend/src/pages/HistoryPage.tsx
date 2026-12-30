@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Play, Trash2, Film, AlertTriangle } from "lucide-react";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
+import { animeDetailPath, animeWatchPath } from "@/lib/animeRoutes";
 import {
   getRecentLocalHistory,
   removeLocalEpisodeProgress,
@@ -288,7 +289,7 @@ export function HistoryPage() {
 
                     {/* Hover play button */}
                     <Link
-                      to={`/watch/${item.anime_id}/${item.episode_number}`}
+                      to={animeWatchPath(item.anime_id, item.episode_number, displayTitle)}
                       className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
                     >
                       <div className="w-11 h-11 rounded-full bg-primary text-white flex items-center justify-center shadow-lg">
@@ -309,7 +310,7 @@ export function HistoryPage() {
                   <div className="p-3.5 flex flex-col flex-1 justify-between gap-3">
                     <div className="min-w-0">
                       <Link
-                        to={`/anime/${item.anime_id}`}
+                        to={animeDetailPath(item.anime_id, displayTitle)}
                         className="text-sm font-semibold leading-snug line-clamp-1 text-white hover:text-primary transition-colors block"
                         title={displayTitle}
                       >
@@ -327,7 +328,7 @@ export function HistoryPage() {
                     </div>
 
                     <Link
-                      to={`/watch/${item.anime_id}/${item.episode_number}`}
+                      to={animeWatchPath(item.anime_id, item.episode_number, displayTitle)}
                       className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md bg-white/[0.07] hover:bg-white text-white hover:text-black border border-white/10 hover:border-white text-xs font-semibold transition-colors"
                     >
                       <Play className="w-3 h-3 fill-current" />

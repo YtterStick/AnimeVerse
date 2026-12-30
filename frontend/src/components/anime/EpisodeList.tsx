@@ -17,9 +17,11 @@ import {
   formatAnimeDuration,
 } from "@/hooks/useEpisodeMetadata";
 import { getAnimeArcs } from "@/lib/animeArcs";
+import { animeWatchPath } from "@/lib/animeRoutes";
 
 interface EpisodeListProps {
   animeId: number;
+  animeTitle?: string | null;
   episodes: Episode[];
   loading: boolean;
   currentEpisodeNumber?: number;
@@ -129,6 +131,7 @@ function EpisodeThumbnail({
 
 export function EpisodeList({
   animeId,
+  animeTitle,
   episodes,
   loading,
   currentEpisodeNumber,
@@ -268,7 +271,7 @@ export function EpisodeList({
       numericQuery !== null &&
       sortedEpisodes.some((ep) => ep.episode_number === numericQuery)
     ) {
-      navigate(`/watch/${animeId}/${numericQuery}`);
+      navigate(animeWatchPath(animeId, numericQuery, animeTitle));
     }
   };
 
@@ -423,7 +426,7 @@ export function EpisodeList({
                   if (el) itemRefs.current.set(ep.episode_number, el);
                   else itemRefs.current.delete(ep.episode_number);
                 }}
-                to={`/watch/${animeId}/${ep.episode_number}`}
+                to={animeWatchPath(animeId, ep.episode_number, animeTitle)}
                 title={`${ep.episode_number}. ${titleLabel}`}
                 className={`relative h-10 rounded-lg border flex items-center justify-center text-xs font-bold tabular-nums transition-all overflow-hidden ${
                   isCurrent
@@ -473,7 +476,7 @@ export function EpisodeList({
                   if (el) itemRefs.current.set(ep.episode_number, el);
                   else itemRefs.current.delete(ep.episode_number);
                 }}
-                to={`/watch/${animeId}/${ep.episode_number}`}
+                to={animeWatchPath(animeId, ep.episode_number, animeTitle)}
                 className={`group block py-4 first:pt-1 px-2 -mx-2 rounded-xl transition-colors select-none ${
                   isHighlighted
                     ? "bg-primary/15 ring-1 ring-primary/60"

@@ -4,6 +4,7 @@ import { Clock, Play, Star } from "lucide-react";
 import { useAnimeSchedule } from "@/hooks/useAnime";
 import { formatScore } from "@/lib/utils";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
+import { animeDetailPath } from "@/lib/animeRoutes";
 import type { Anime } from "@/types";
 
 const DAYS = [
@@ -171,7 +172,7 @@ export function EstimatedSchedule() {
             return (
               <Link
                 key={`${anime.mal_id}-${idx}`}
-                to={`/anime/${anime.mal_id}`}
+                to={animeDetailPath(anime.mal_id, anime.title_english || anime.title)}
                 className="group flex items-center gap-3.5 p-3 rounded-lg border border-white/[0.07] bg-card hover:bg-white/[0.04] hover:border-white/20 transition-colors overflow-hidden"
               >
                 {/* Poster Thumbnail */}

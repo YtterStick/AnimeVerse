@@ -19,6 +19,7 @@ import { formatEpisodeNumber } from "@/lib/utils";
 import { useLayout } from "@/contexts/LayoutContext";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
 import { useEpisodeMetadata } from "@/hooks/useEpisodeMetadata";
+import { animeDetailPath, animeWatchPath } from "@/lib/animeRoutes";
 
 function formatResumeTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -73,7 +74,7 @@ function ContinueWatchingCard({
 
   return (
     <Link
-      to={`/watch/${item.anime_id}/${item.episode_number}`}
+      to={animeWatchPath(item.anime_id, item.episode_number, displayTitle)}
       className={`group relative flex flex-col shrink-0 snap-start bg-card rounded-lg overflow-hidden border border-border/40 shadow-sm card-hover ${
         tvMode
           ? "w-[220px] sm:w-[250px] md:w-[270px]"
@@ -465,7 +466,7 @@ export function HomePage() {
             subtitle="視聴履歴からのおすすめ"
             animeList={becauseYouWatched.items}
             loading={false}
-            viewMoreLink={`/anime/${becauseYouWatched.seed.mal_id}`}
+            viewMoreLink={animeDetailPath(becauseYouWatched.seed.mal_id, becauseYouWatched.seed.title)}
           />
         )}
 

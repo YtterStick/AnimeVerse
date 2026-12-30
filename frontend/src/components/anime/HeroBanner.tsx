@@ -9,6 +9,7 @@ import { truncateText, formatScore } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
 import { useToast } from "@/contexts/ToastContext";
+import { animeWatchPath } from "@/lib/animeRoutes";
 
 interface HeroBannerProps {
   trendingList: Anime[] | null;
@@ -86,7 +87,7 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   const isSaved = isInWatchlist(currentAnime.mal_id);
 
   const handlePlayClick = () => {
-    navigate(`/watch/${currentAnime.mal_id}/1`);
+    navigate(animeWatchPath(currentAnime.mal_id, 1, currentAnime.title_english || currentAnime.title));
   };
 
   const handleWatchlistClick = async () => {

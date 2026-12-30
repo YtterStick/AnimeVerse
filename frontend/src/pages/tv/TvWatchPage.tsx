@@ -21,11 +21,12 @@ import { VideoPlayer } from "@/components/player/VideoPlayer";
 import { getCleanServerName } from "@/lib/serverNames";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
 import { useTvNavigation } from "@/components/tv/useTvNavigation";
+import { parseAnimeIdParam } from "@/lib/animeRoutes";
 import type { MultiStreamResult } from "@/types";
 
 export function TvWatchPage() {
   const { id, episode } = useParams<{ id: string; episode: string }>();
-  const animeId = parseInt(id || "", 10);
+  const animeId = parseAnimeIdParam(id);
   const episodeNum = parseInt(episode || "", 10);
   const navigate = useNavigate();
   const { formatTitle } = useTitleLanguage();

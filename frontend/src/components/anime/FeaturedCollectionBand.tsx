@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Anime } from "@/types";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
+import { animeDetailPath } from "@/lib/animeRoutes";
 
 export interface FeaturedCollectionBandProps {
   kicker: string;
@@ -60,7 +61,7 @@ function FeaturedBandCard({ anime, title, onHoverActivate }: FeaturedBandCardPro
 
   return (
     <Link
-      to={`/anime/${anime.mal_id}`}
+      to={animeDetailPath(anime.mal_id, anime.title_english || anime.title)}
       state={{ anime }}
       onMouseEnter={onHoverActivate}
       onFocus={onHoverActivate}

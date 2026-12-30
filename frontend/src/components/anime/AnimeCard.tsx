@@ -3,6 +3,7 @@ import { Star, Play } from "lucide-react";
 import type { Anime } from "@/types";
 import { formatScore } from "@/lib/utils";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
+import { animeDetailPath } from "@/lib/animeRoutes";
 
 interface AnimeCardProps {
   anime: Anime;
@@ -35,7 +36,7 @@ export function AnimeCard({ anime }: AnimeCardProps) {
 
   return (
     <Link
-      to={`/anime/${anime.mal_id}`}
+      to={animeDetailPath(anime.mal_id, anime.title_english || anime.title)}
       state={{ anime }}
       className="group relative flex flex-col w-full h-full bg-card rounded-lg overflow-hidden shadow-sm card-hover border border-white/[0.07] hover:border-white/20"
     >

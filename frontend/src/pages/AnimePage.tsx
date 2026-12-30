@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { formatScore } from "@/lib/utils";
 import { useTitleLanguage } from "@/contexts/TitleLanguageContext";
+import { animeDetailPath, animeWatchPath, parseAnimeIdParam } from "@/lib/animeRoutes";
 import { useToast } from "@/contexts/ToastContext";
 import type { Anime } from "@/types";
 
@@ -60,7 +61,7 @@ export function AnimePage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const animeId = parseInt(id || "", 10);
+  const animeId = parseAnimeIdParam(id);
   const initialAnime = (location.state as { anime?: Anime } | null)?.anime ?? null;
 
   const handleBack = () => {
@@ -231,6 +232,15 @@ export function AnimePage() {
   useEffect(() => {
     if (anime) {
       document.title = `${formatTitle(anime)} • AniVerse`;
+      const slugTitle = anime.title_english || anime.title;
+      const canonical = animeDetailPath(anime.mal_id, slugTitle);
+      if (window.location.pathname !== canonical) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${canonical}${window.location.search}${window.location.hash}`
+        );
+      }
     }
   }, [anime, formatTitle]);
 
@@ -469,7 +479,7 @@ export function AnimePage() {
             fullWidth ? "flex-1" : ""
           }`}
         >
-          <Link to={`/watch/${anime.mal_id}/${resumeEpisode ?? 1}`}>
+          <Link to={animeWatchPath(anime.mal_id, resumeEpisode ?? 1, anime.title_english || anime.title)}>
             <Play className="w-4 h-4 mr-2 fill-white" />
             {resumeEpisode ? `Continue Ep ${resumeEpisode}` : "Watch Episode 1"}
           </Link>
@@ -803,6 +813,7 @@ export function AnimePage() {
               ) : (
                 <EpisodeList
                   animeId={anime.mal_id}
+                  animeTitle={anime.title_english || anime.title}
                   episodes={episodes}
                   loading={episodesLoading}
                   animeImage={image}

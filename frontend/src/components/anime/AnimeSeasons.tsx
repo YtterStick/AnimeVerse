@@ -7,6 +7,7 @@ import {
   useTitleLanguage,
 } from "@/contexts/TitleLanguageContext";
 import type { AnimeSeason } from "@/types";
+import { animeDetailPath, animeWatchPath } from "@/lib/animeRoutes";
 
 interface AnimeSeasonsProps {
   currentAnimeId: number;
@@ -149,14 +150,15 @@ export function AnimeSeasons({
                   deriveEnglishFromRelations(season.title, siblingEdges),
                 title_japanese: season.title_japanese,
               });
+              const seasonSlugTitle = season.title_english || season.title;
               const linkTo =
                 mode === "watch"
                   ? isCurrent
                     ? undefined
                     : isUnreleased
-                    ? `/anime/${season.mal_id}`
-                    : `/watch/${season.mal_id}/1`
-                  : `/anime/${season.mal_id}`;
+                    ? animeDetailPath(season.mal_id, seasonSlugTitle)
+                    : animeWatchPath(season.mal_id, 1, seasonSlugTitle)
+                  : animeDetailPath(season.mal_id, seasonSlugTitle);
 
               const CardContent = (
                 <div

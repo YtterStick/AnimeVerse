@@ -35,6 +35,7 @@ import { DonationModal } from "@/components/shared/DonationModal";
 import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
 import { IpaDownloadModal } from "@/components/shared/IpaDownloadModal";
 import { animeApi } from "@/lib/api";
+import { animeDetailPath } from "@/lib/animeRoutes";
 import type { Anime } from "@/types";
 
 const RECENT_SEARCHES_KEY = "aniverse:recent-searches";
@@ -316,7 +317,7 @@ export function Navbar() {
                     type="button"
                     onClick={() => {
                       addRecentSearch(formatTitle(anime));
-                      navigate(`/anime/${anime.mal_id}`);
+                      navigate(animeDetailPath(anime.mal_id, anime.title_english || anime.title));
                       setShowDropdown(false);
                     }}
                     className="w-full flex items-center gap-3 p-2.5 hover:bg-secondary/60 text-left transition-colors cursor-pointer group"
@@ -678,7 +679,7 @@ export function Navbar() {
                         onClick={() => {
                           addRecentSearch(formatTitle(anime));
                           setIsMobileSearchOpen(false);
-                          navigate(`/anime/${anime.mal_id}`);
+                          navigate(animeDetailPath(anime.mal_id, anime.title_english || anime.title));
                         }}
                         className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/[0.07] active:bg-white/[0.1] text-left transition-colors cursor-pointer"
                       >
