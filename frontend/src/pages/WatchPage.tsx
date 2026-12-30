@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, AlertCircle, ArrowLeft, Play, List, Compass, Check, X, Search, LayoutGrid, Flag, Heart, Coffee, Tv, MessageSquare, Lightbulb } from "lucide-react";
 import { useAnimeDetail, useAnimeEpisodes, useAnimeRecommendations, useAnimeSeasons } from "@/hooks/useAnime";
 import { useEpisodeMetadata, formatAnimeDuration } from "@/hooks/useEpisodeMetadata";
+import { getAnimeArcs } from "@/lib/animeArcs";
 import { useSaveProgress, useWatchHistory } from "@/hooks/useWatchHistory";
 import { streamApi, type SkipInterval } from "@/lib/api";
 import { getLocalEpisodeProgress, saveLocalEpisodeProgress, isEpisodeFinished, getEpisodeWatchStatus } from "@/lib/watchProgress";
@@ -208,28 +209,36 @@ export function WatchPage() {
     setHighlightedEp(null);
   }, [animeId]);
 
-  // Compute episode ranges (25 per batch in Detailed List View; 100/50 in Compact Grid View)
-  const ranges = useMemo(() => {
+  const customArcs = useMemo(() => {
+    const maxEp = episodes.reduce((m, ep) => Math.max(m, ep.episode_number), 0);
+    return getAnimeArcs(animeId, maxEp);
+  }, [animeId, episodes]);
+
+  // Compute episode ranges (named Arcs when available e.g. One Piece; else 25 per batch in List View or 100/50 in Grid View)
+  const ranges = useMemo<Array<{ label: string; start: number; end: number }>>(() => {
+    if (customArcs && customArcs.length > 0) {
+      return customArcs;
+    }
     const CHUNK_SIZE =
       viewMode === "list"
         ? 25
         : episodes.length > 200
           ? 100
           : 50;
-    const list: [number, number][] = [];
+    const list: Array<{ label: string; start: number; end: number }> = [];
     const sorted = [...episodes].sort((a, b) => a.episode_number - b.episode_number);
     for (let i = 0; i < sorted.length; i += CHUNK_SIZE) {
       const start = sorted[i].episode_number;
       const end = sorted[Math.min(i + CHUNK_SIZE - 1, sorted.length - 1)].episode_number;
-      list.push([start, end]);
+      list.push({ label: `Ep ${start}–${end}`, start, end });
     }
     return list;
-  }, [episodes, viewMode]);
+  }, [customArcs, episodes, viewMode]);
 
   // Auto-select range index containing the current episode
   useEffect(() => {
     if (ranges.length > 0) {
-      const idx = ranges.findIndex(([start, end]) => episodeNum >= start && episodeNum <= end);
+      const idx = ranges.findIndex((r) => episodeNum >= r.start && episodeNum <= r.end);
       if (idx !== -1) {
         setActiveRangeIndex(idx);
       }
@@ -250,7 +259,7 @@ export function WatchPage() {
       setHighlightedEp(null);
       return;
     }
-    const idx = ranges.findIndex(([s, e]) => numericEpSearch >= s && numericEpSearch <= e);
+    const idx = ranges.findIndex((r) => numericEpSearch >= r.start && numericEpSearch <= r.end);
     if (idx !== -1 && idx !== activeRangeIndex) {
       setActiveRangeIndex(idx);
     }
@@ -284,7 +293,7 @@ export function WatchPage() {
 
     const activeRange = ranges[activeRangeIndex];
     const filtered = activeRange
-      ? sorted.filter((ep) => ep.episode_number >= activeRange[0] && ep.episode_number <= activeRange[1])
+      ? sorted.filter((ep) => ep.episode_number >= activeRange.start && ep.episode_number <= activeRange.end)
       : sorted;
     return filtered;
   }, [episodes, ranges, activeRangeIndex, trimmedEpSearch, numericEpSearch, episodeMetadata]);
@@ -1033,14 +1042,25 @@ export function WatchPage() {
               onSelectEpisode={(num) => navigate(`/watch/${animeId}/${num}`)}
               seasons={
                 seasonsData && seasonsData.length > 0
-                  ? seasonsData.map((s) => ({
-                      mal_id: s.mal_id,
-                      label: s.season_label || s.title_english || s.title,
-                      is_current: s.is_current || s.mal_id === animeId,
-                    }))
+                  ? seasonsData
+                      .filter(
+                        (s) =>
+                          s.is_current ||
+                          s.mal_id === animeId ||
+                          (s.season_label || "").toLowerCase() !== "movie"
+                      )
+                      .map((s) => ({
+                        mal_id: s.mal_id,
+                        label:
+                          s.season_label && s.season_label.toLowerCase() !== "movie"
+                            ? s.season_label
+                            : s.title_english || s.title,
+                        is_current: s.is_current || s.mal_id === animeId,
+                      }))
                   : undefined
               }
               onSelectSeason={(seasonId) => navigate(`/watch/${seasonId}/1`)}
+              episodeArcs={customArcs || undefined}
               episodeDuration={anime?.duration || null}
               animeSynopsis={anime?.synopsis || null}
               serverName={cleanActiveServerName}
@@ -1252,7 +1272,7 @@ export function WatchPage() {
                   {/* Range Selector Pills for long series */}
                   {ranges.length > 1 && !episodeSearch && (
                     <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar max-w-xs sm:max-w-md py-0.5">
-                      {ranges.map(([start, end], idx) => (
+                      {ranges.map((r, idx) => (
                         <button
                           key={idx}
                           type="button"
@@ -1263,7 +1283,7 @@ export function WatchPage() {
                               : "bg-secondary/60 text-muted-foreground border-border/40 hover:text-white hover:bg-secondary"
                           }`}
                         >
-                          {start}-{end}
+                          {customArcs ? r.label : `${r.start}-${r.end}`}
                         </button>
                       ))}
                     </div>
@@ -1472,11 +1492,11 @@ export function WatchPage() {
             </div>
           </div>
 
-          {/* Range tabs (1-25, 26-50, etc.) */}
+          {/* Range / Arc selector */}
           {ranges.length > 1 && !episodeSearch && (
-            ranges.length <= 10 ? (
+            !customArcs && ranges.length <= 10 ? (
               <div className="flex flex-wrap items-center gap-1 p-2 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
-                {ranges.map(([start, end], idx) => (
+                {ranges.map((r, idx) => (
                   <button
                     key={idx}
                     type="button"
@@ -1487,34 +1507,34 @@ export function WatchPage() {
                         : "text-muted-foreground hover:text-white hover:bg-white/[0.06]"
                     }`}
                   >
-                    {start}-{end}
+                    {r.start}-{r.end}
                   </button>
                 ))}
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2 p-2 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
-                <span className="text-[11px] font-medium text-muted-foreground pl-1">
-                  Range
+                <span className="text-[11px] font-medium text-muted-foreground pl-1 shrink-0">
+                  {customArcs ? "Arc" : "Range"}
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
                   <button
                     type="button"
                     onClick={() => setActiveRangeIndex((prev) => Math.max(0, prev - 1))}
                     disabled={activeRangeIndex <= 0}
                     aria-label="Previous episode range"
-                    className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-white cursor-pointer"
+                    className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-white cursor-pointer shrink-0"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
                   <select
                     value={activeRangeIndex}
                     onChange={(e) => setActiveRangeIndex(Number(e.target.value))}
-                    aria-label="Episode range"
-                    className="h-7 px-2 rounded-md border border-white/10 bg-[#16161d] text-xs font-semibold text-white tabular-nums focus:outline-none focus:border-primary cursor-pointer"
+                    aria-label={customArcs ? "Select arc" : "Episode range"}
+                    className="h-7 px-2 rounded-md border border-white/10 bg-[#16161d] text-xs font-semibold text-white tabular-nums focus:outline-none focus:border-primary cursor-pointer max-w-[200px] truncate"
                   >
-                    {ranges.map(([start, end], idx) => (
+                    {ranges.map((r, idx) => (
                       <option key={idx} value={idx}>
-                        Ep {start}–{end}
+                        {r.label}
                       </option>
                     ))}
                   </select>

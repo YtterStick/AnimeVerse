@@ -373,6 +373,12 @@ export interface PlayerSeasonItem {
   is_current?: boolean;
 }
 
+export interface PlayerEpisodeArc {
+  label: string;
+  start: number;
+  end: number;
+}
+
 interface VideoPlayerProps {
   src: string;
   type?: "hls" | "mp4";
@@ -416,6 +422,7 @@ interface VideoPlayerProps {
   onSelectEpisode?: (episodeNumber: number) => void;
   seasons?: PlayerSeasonItem[];
   onSelectSeason?: (seasonId: number) => void;
+  episodeArcs?: PlayerEpisodeArc[];
   episodeDuration?: string | null;
   animeSynopsis?: string | null;
   serverName?: string;
@@ -564,6 +571,7 @@ export function VideoPlayer({
   onSelectEpisode,
   seasons,
   onSelectSeason,
+  episodeArcs,
   episodeDuration,
   animeSynopsis,
   serverName,
@@ -787,7 +795,20 @@ export function VideoPlayer({
   }, [category, availableServers, onSelectServer]);
 
   const episodeChunks = useMemo(() => {
-    if (!episodes || episodes.length <= 50) return null;
+    if (!episodes || episodes.length === 0) return null;
+    if (episodeArcs && episodeArcs.length > 0) {
+      return episodeArcs
+        .map((arc) => ({
+          label: arc.label,
+          start: arc.start,
+          end: arc.end,
+          items: episodes.filter(
+            (ep) => ep.episode_number >= arc.start && ep.episode_number <= arc.end
+          ),
+        }))
+        .filter((c) => c.items.length > 0);
+    }
+    if (episodes.length <= 50) return null;
     const chunks: Array<{ label: string; start: number; end: number; items: PlayerEpisodeItem[] }> = [];
     for (let i = 0; i < episodes.length; i += 50) {
       const slice = episodes.slice(i, i + 50);
@@ -796,7 +817,7 @@ export function VideoPlayer({
       chunks.push({ label: `Episodes ${start}–${end}`, start, end, items: slice });
     }
     return chunks;
-  }, [episodes]);
+  }, [episodes, episodeArcs]);
 
   useEffect(() => {
     if (!episodeChunks || episodeNumber == null) return;
@@ -821,7 +842,12 @@ export function VideoPlayer({
     return episodeDuration.trim() || "24m";
   }, [episodeDuration]);
 
+  const useArcSwitcher = Boolean(episodeArcs && episodeArcs.length > 0 && episodeChunks && episodeChunks.length > 0);
+
   const currentSeasonLabel = useMemo(() => {
+    if (useArcSwitcher && episodeChunks && episodeChunks[activeEpChunkIdx]) {
+      return episodeChunks[activeEpChunkIdx].label;
+    }
     if (seasons && seasons.length > 0) {
       const cur = seasons.find((s) => s.is_current) || seasons[0];
       if (cur?.label) return cur.label;
@@ -830,7 +856,7 @@ export function VideoPlayer({
       return episodeChunks[activeEpChunkIdx].label;
     }
     return animeTitle || title.split(/\s+[—–-]\s+Episode\s+\d+/i)[0]?.trim() || title;
-  }, [seasons, episodeChunks, activeEpChunkIdx, animeTitle, title]);
+  }, [useArcSwitcher, seasons, episodeChunks, activeEpChunkIdx, animeTitle, title]);
 
   useEffect(() => {
     if (!isEpisodesOpen) {
@@ -3183,7 +3209,11 @@ export function VideoPlayer({
                 >
                   <ArrowLeft className="h-5 w-5 shrink-0" />
                   <span className="text-[17px] font-bold truncate leading-snug">
-                    {isSeasonMenuOpen ? "Select Season" : currentSeasonLabel}
+                    {isSeasonMenuOpen
+                      ? useArcSwitcher
+                        ? "Select Arc"
+                        : "Select Season"
+                      : currentSeasonLabel}
                   </span>
                 </button>
                 <button
@@ -3198,7 +3228,7 @@ export function VideoPlayer({
 
               {isSeasonMenuOpen ? (
                 <div className="flex-1 overflow-y-auto py-2">
-                  {seasons && seasons.length > 1 && onSelectSeason
+                  {!useArcSwitcher && seasons && seasons.length > 1 && onSelectSeason
                     ? seasons.map((season) => (
                         <button
                           key={season.mal_id}
@@ -3392,7 +3422,7 @@ export function VideoPlayer({
                     onClick={(e) => e.stopPropagation()}
                     className="absolute right-0 mt-2 w-64 max-h-[55vh] overflow-y-auto rounded-lg border border-white/15 bg-[#18181d]/98 shadow-2xl backdrop-blur-md py-1.5 z-30"
                   >
-                    {seasons && seasons.length > 1 && onSelectSeason
+                    {!useArcSwitcher && seasons && seasons.length > 1 && onSelectSeason
                       ? seasons.map((season) => (
                           <button
                             key={season.mal_id}

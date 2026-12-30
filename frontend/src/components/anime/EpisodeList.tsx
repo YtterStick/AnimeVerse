@@ -16,6 +16,7 @@ import {
   useEpisodeMetadata,
   formatAnimeDuration,
 } from "@/hooks/useEpisodeMetadata";
+import { getAnimeArcs } from "@/lib/animeArcs";
 
 interface EpisodeListProps {
   animeId: number;
@@ -148,7 +149,12 @@ export function EpisodeList({
     [animeDuration]
   );
 
-  // Chunking: 25 per batch in Detailed List View (fast thumbnails), 50/100 in Compact Grid View
+  const customArcs = useMemo(() => {
+    const maxEp = sortedEpisodes.length > 0 ? sortedEpisodes[sortedEpisodes.length - 1].episode_number : 0;
+    return getAnimeArcs(animeId, maxEp);
+  }, [animeId, sortedEpisodes]);
+
+  // Chunking: use named Arcs when available (e.g. One Piece), else 25 per batch in Detailed List View or 50/100 in Grid View
   const chunkSize =
     viewMode === "list"
       ? 25
@@ -156,17 +162,20 @@ export function EpisodeList({
         ? 100
         : 50;
 
-  const ranges = useMemo(() => {
-    const list: [number, number][] = [];
+  const ranges = useMemo<Array<{ label: string; start: number; end: number }>>(() => {
+    if (customArcs && customArcs.length > 0) {
+      return customArcs;
+    }
+    const list: Array<{ label: string; start: number; end: number }> = [];
     for (let i = 0; i < sortedEpisodes.length; i += chunkSize) {
       const start = sortedEpisodes[i].episode_number;
       const end =
         sortedEpisodes[Math.min(i + chunkSize - 1, sortedEpisodes.length - 1)]
           .episode_number;
-      list.push([start, end]);
+      list.push({ label: `Episodes ${start} – ${end}`, start, end });
     }
     return list;
-  }, [sortedEpisodes, chunkSize]);
+  }, [customArcs, sortedEpisodes, chunkSize]);
 
   // Keep activeRangeIndex within bounds when switching between 25-ep and 100-ep chunks
   useEffect(() => {
@@ -179,7 +188,7 @@ export function EpisodeList({
   useEffect(() => {
     if (ranges.length > 0 && currentEpisodeNumber) {
       const idx = ranges.findIndex(
-        ([s, e]) => currentEpisodeNumber >= s && currentEpisodeNumber <= e
+        (r) => currentEpisodeNumber >= r.start && currentEpisodeNumber <= r.end
       );
       if (idx !== -1) setActiveRangeIndex(idx);
     }
@@ -202,7 +211,7 @@ export function EpisodeList({
       return;
     }
     const targetRangeIdx = ranges.findIndex(
-      ([s, e]) => numericQuery >= s && numericQuery <= e
+      (r) => numericQuery >= r.start && numericQuery <= r.end
     );
     if (targetRangeIdx !== -1 && targetRangeIdx !== activeRangeIndex) {
       setActiveRangeIndex(targetRangeIdx);
@@ -234,7 +243,7 @@ export function EpisodeList({
     const range = ranges[activeRangeIndex];
     if (!range) return sortedEpisodes;
     return sortedEpisodes.filter(
-      (ep) => ep.episode_number >= range[0] && ep.episode_number <= range[1]
+      (ep) => ep.episode_number >= range.start && ep.episode_number <= range.end
     );
   }, [sortedEpisodes, ranges, activeRangeIndex, trimmedQuery, numericQuery, metadata]);
 
@@ -301,13 +310,13 @@ export function EpisodeList({
                 aria-label="Episode range"
                 className="appearance-none h-9 pl-3 pr-8 rounded-lg bg-[#16161d] border border-white/12 text-xs sm:text-sm font-semibold text-white hover:border-white/25 focus:outline-none focus:border-primary transition-colors cursor-pointer tabular-nums"
               >
-                {ranges.map(([start, end], idx) => (
+                {ranges.map((r, idx) => (
                   <option
                     key={idx}
                     value={idx}
                     className="bg-[#111114] text-white"
                   >
-                    Episodes {start} – {end}
+                    {r.label}
                   </option>
                 ))}
               </select>

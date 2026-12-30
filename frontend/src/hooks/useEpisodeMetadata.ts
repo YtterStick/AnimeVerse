@@ -54,6 +54,7 @@ async function fetchAniZipMetadata(animeId: number): Promise<Record<number, Epis
           string,
           {
             episodeNumber?: number;
+            absoluteEpisodeNumber?: number;
             episode?: string;
             title?: Record<string, string>;
             image?: string;
@@ -71,11 +72,16 @@ async function fetchAniZipMetadata(animeId: number): Promise<Record<number, Epis
       if (json.episodes && typeof json.episodes === "object") {
         for (const [key, ep] of Object.entries(json.episodes)) {
           if (!ep || typeof ep !== "object") continue;
-          const epNum =
-            typeof ep.episodeNumber === "number" && ep.episodeNumber > 0
-              ? ep.episodeNumber
-              : /^\d+$/.test(ep.episode || key)
-                ? parseInt(ep.episode || key, 10)
+          // Always prefer the AniZip/MAL episode key (`ep.episode` or object key) first,
+          // because multi-season TVDB shows (e.g. One Piece Elbaph = Season 22 Ep 1..5)
+          // reuse small `episodeNumber` values that would otherwise overwrite Ep 1..5!
+          const keyStr = typeof ep.episode === "string" && ep.episode.trim() ? ep.episode.trim() : key;
+          const epNum = /^\d+$/.test(keyStr)
+            ? parseInt(keyStr, 10)
+            : typeof ep.absoluteEpisodeNumber === "number" && ep.absoluteEpisodeNumber > 0
+              ? ep.absoluteEpisodeNumber
+              : typeof ep.episodeNumber === "number" && ep.episodeNumber > 0
+                ? ep.episodeNumber
                 : 0;
           if (!epNum || epNum <= 0) continue;
 
