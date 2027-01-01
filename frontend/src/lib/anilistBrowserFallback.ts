@@ -474,6 +474,115 @@ function buildRelaxedSearchQueries(normalized: string): string[] {
   return candidates;
 }
 
+async function searchKitsuPrefixFallback(
+  q: string,
+  adult = ""
+): Promise<ApiResponse<Anime[]> | null> {
+  try {
+    const url = `https://kitsu.io/api/edge/anime?filter%5Btext%5D=${encodeURIComponent(q)}&page%5Blimit%5D=10&include=mappings`;
+    const res = await fetch(url, {
+      headers: { Accept: "application/vnd.api+json" },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const dataItems = Array.isArray(json?.data) ? json.data : [];
+    if (dataItems.length === 0) return null;
+
+    // 1. Extract MAL IDs from Kitsu mappings (preserve Kitsu relevance order)
+    const mappingToMalId = new Map<string, number>();
+    if (Array.isArray(json?.included)) {
+      for (const inc of json.included) {
+        if (
+          inc?.type === "mappings" &&
+          inc?.attributes?.externalSite === "myanimelist/anime" &&
+          inc?.attributes?.externalId
+        ) {
+          const parsed = parseInt(String(inc.attributes.externalId), 10);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            mappingToMalId.set(String(inc.id), parsed);
+          }
+        }
+      }
+    }
+
+    const malIds: number[] = [];
+    const seenIds = new Set<number>();
+    const canonicalTitles: string[] = [];
+
+    for (const item of dataItems) {
+      const canonical =
+        item?.attributes?.canonicalTitle ||
+        item?.attributes?.titles?.en ||
+        item?.attributes?.titles?.en_jp ||
+        "";
+      if (canonical && canonicalTitles.length < 3) {
+        canonicalTitles.push(String(canonical).trim());
+      }
+      const relMappings = item?.relationships?.mappings?.data;
+      if (Array.isArray(relMappings)) {
+        for (const rel of relMappings) {
+          const malId = mappingToMalId.get(String(rel?.id));
+          if (malId && !seenIds.has(malId)) {
+            seenIds.add(malId);
+            malIds.push(malId);
+          }
+        }
+      }
+    }
+
+    const allowAdult = adult === "only" || adult === "include" || adult === "true";
+
+    // 2. Batch-hydrate exact MAL IDs via AniList so every card has full metadata + EN/JP titles
+    if (malIds.length > 0) {
+      try {
+        const hydrated = await anilistBrowserFallback.byIds(malIds);
+        const filtered = hydrated.data.filter((a) => {
+          const isR18 = (a.rating || "").startsWith("R+") || (a.rating || "").startsWith("Rx");
+          if (adult === "only") return isR18;
+          if (!allowAdult && isR18) return false;
+          return true;
+        });
+        if (filtered.length > 0) {
+          return {
+            data: filtered,
+            pagination: {
+              last_visible_page: 1,
+              has_next_page: false,
+              current_page: 1,
+              items: { count: filtered.length, total: filtered.length, per_page: 25 },
+            },
+          };
+        }
+      } catch {
+        // Fall through to canonical title search on AniList
+      }
+    }
+
+    // 3. Fallback: search AniList using Kitsu's completed canonical title (e.g. "attac" -> "Attack on Titan")
+    if (canonicalTitles.length > 0 && canonicalTitles[0].toLowerCase() !== q.toLowerCase()) {
+      try {
+        const resolved = await fetchMediaListFallback(
+          ["SEARCH_MATCH", "POPULARITY_DESC"],
+          1,
+          25,
+          {
+            search: canonicalTitles[0],
+            isAdult: adult === "only" ? true : allowAdult ? undefined : false,
+          }
+        );
+        if (resolved.data.length > 0) return resolved;
+      } catch {
+        // Ignore
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function searchJikanFallback(
   q: string,
   page = 1,
@@ -621,12 +730,46 @@ export const anilistBrowserFallback = {
         : ["POPULARITY_DESC", "SCORE_DESC"];
 
     const primary = await fetchMediaListFallback(sort, page, 25, extraVars);
-    if (primary.data.length > 0 || !normalizedQuery || page > 1) {
+    if (primary.data.length >= 3 || !normalizedQuery || page > 1) {
       return primary;
     }
 
-    // Fuzzy fallback 1: relaxed keywords / typo prefix on AniList
+    // Prefix / Fuzzy fallback 1: Kitsu Algolia prefix search (handles "a", "at", "attac", "solo l", "frier", typos)
+    if (!genres && !status && !type) {
+      const kitsuPrefix = await searchKitsuPrefixFallback(normalizedQuery, adult);
+      if (kitsuPrefix && kitsuPrefix.data.length > 0) {
+        if (primary.data.length === 0) return kitsuPrefix;
+        const seen = new Set(primary.data.map((a) => a.mal_id));
+        const merged = [
+          ...primary.data,
+          ...kitsuPrefix.data.filter((a) => !seen.has(a.mal_id)),
+        ];
+        return {
+          ...primary,
+          data: merged,
+          pagination: {
+            ...primary.pagination,
+            last_visible_page: 1,
+            has_next_page: false,
+            current_page: 1,
+            items: { count: merged.length, total: merged.length, per_page: 25 },
+          },
+        };
+      }
+    }
+
+    if (primary.data.length > 0) {
+      return primary;
+    }
+
+    // Fuzzy fallback 2: Jikan MAL partial-substring search (only when no AniList-only filters block it)
     const relaxedQueries = buildRelaxedSearchQueries(normalizedQuery);
+    if (!genres && !status && !type) {
+      const jikanPrimary = await searchJikanFallback(normalizedQuery, 1, adult);
+      if (jikanPrimary && jikanPrimary.data.length > 0) return jikanPrimary;
+    }
+
+    // Fuzzy fallback 3: relaxed keywords / typo prefix on AniList
     for (const candidate of relaxedQueries) {
       try {
         const res = await fetchMediaListFallback(
@@ -638,16 +781,6 @@ export const anilistBrowserFallback = {
         if (res.data.length > 0) return res;
       } catch {
         // continue to next fallback
-      }
-    }
-
-    // Fuzzy fallback 2: Jikan MAL partial-substring search (only when no AniList-only filters block it)
-    if (!genres && !status && !type) {
-      const jikanPrimary = await searchJikanFallback(normalizedQuery, 1, adult);
-      if (jikanPrimary && jikanPrimary.data.length > 0) return jikanPrimary;
-      for (const candidate of relaxedQueries) {
-        const jikanRelaxed = await searchJikanFallback(candidate, 1, adult);
-        if (jikanRelaxed && jikanRelaxed.data.length > 0) return jikanRelaxed;
       }
     }
 

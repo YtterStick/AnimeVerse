@@ -15,6 +15,8 @@ export const ANIVERSE_PICK_IDS: number[] = [
   63382, // Nia Liston: The Merciless Maiden
   52347, // Shangri-La Frontier
   54492, // The Apothecary Diaries
+  64459, // Fool Night
+  52991, // Frieren: Beyond Journey's End
 ];
 
 const CURATED_CACHE_TTL_MS = 30 * 60 * 1000;

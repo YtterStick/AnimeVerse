@@ -1243,51 +1243,190 @@ export const jikanService = {
         )
     );
 
-    // Fuzzy fallback when a text search returns 0 results on page 1
-    if (trimmed && page === 1 && (!primary?.data || primary.data.length === 0)) {
-      const stopWords = new Set([
-        "the", "a", "an", "of", "in", "on", "to", "no", "and", "with", "for",
-        "at", "by", "is", "it", "anime", "season", "part", "ep", "episode", "movie", "series",
-      ]);
-      const words = trimmed
-        .replace(/[:\-_/.!?'"()]+/g, " ")
-        .split(/\s+/)
-        .filter(Boolean);
-      const meaningful = words.filter((w) => !stopWords.has(w.toLowerCase()));
-      const candidates: string[] = [];
-      const seen = new Set<string>([trimmed.toLowerCase()]);
-      const addCandidate = (c: string) => {
-        const t = c.trim();
-        if (t.length >= 3 && !seen.has(t.toLowerCase())) {
-          seen.add(t.toLowerCase());
-          candidates.push(t);
-        }
-      };
+    // Prefix & Fuzzy fallback when a text search returns few/0 results on page 1
+    // (AniList uses whole-word fulltext matching, so partial prefixes like "a", "at", "attac", "solo l" return 0)
+    if (trimmed && page === 1 && (!primary?.data || primary.data.length < 3)) {
+      const hasStrictFilters = Boolean(genres || status || type);
 
-      if (meaningful.length > 0 && meaningful.length < words.length) {
-        addCandidate(meaningful.join(" "));
-      }
-      if (meaningful.length >= 2) {
-        addCandidate(meaningful.slice(0, 2).join(" "));
-        const longest = [...meaningful].sort((a, b) => b.length - a.length)[0];
-        if (longest && longest.length >= 4) addCandidate(longest);
-      } else if (words.length === 1 && words[0].length >= 5) {
-        addCandidate(words[0].slice(0, Math.max(4, words[0].length - 2)));
-      }
-
-      for (const candidate of candidates) {
+      // Fallback 1: MyAnimeList official prefix autocomplete -> batch hydrate exact MAL IDs via AniList
+      if (!hasStrictFilters) {
         try {
-          const fallbackRes = await fetchAniListMediaList(
-            ["SEARCH_MATCH", "POPULARITY_DESC"],
-            1,
-            25,
-            { ...extraVars, search: candidate }
-          );
-          if (fallbackRes?.data?.length > 0) {
-            return fallbackRes;
+          const malRes = await axios.get("https://myanimelist.net/search/prefix.json", {
+            params: { type: "anime", keyword: trimmed },
+            timeout: 3500,
+            headers: {
+              "User-Agent": "Mozilla/5.0 (compatible; AniVerse/1.0)",
+              Accept: "application/json",
+            },
+          });
+          const rawItems = malRes.data?.categories?.[0]?.items;
+          const malIds: number[] = Array.isArray(rawItems)
+            ? rawItems
+                .map((item: any) => Number(item?.id))
+                .filter((id: number) => Number.isFinite(id) && id > 0)
+                .slice(0, 15)
+            : [];
+
+          if (malIds.length > 0) {
+            const batchQuery = `
+              query ($ids: [Int], $isAdult: Boolean) {
+                Page(page: 1, perPage: 20) {
+                  media(idMal_in: $ids, type: ANIME, isAdult: $isAdult) {
+                    ${ANILIST_MEDIA_FIELDS}
+                  }
+                }
+              }
+            `;
+            const alBatch = await queryAniList(batchQuery, {
+              ids: malIds,
+              isAdult: extraVars.isAdult,
+            });
+            const hydrated = (alBatch?.Page?.media || [])
+              .filter((m: any) => m && (m.idMal || m.id))
+              .map(mapAniListMediaToJikan);
+
+            if (hydrated.length > 0) {
+              const byId = new Map<number, any>(hydrated.map((a: any) => [a.mal_id, a]));
+              const ordered = malIds.map((id) => byId.get(id)).filter(Boolean);
+              const existingList = Array.isArray(primary?.data) ? primary.data : [];
+              const seen = new Set<number>(existingList.map((a: any) => a.mal_id));
+              const merged = [...existingList, ...ordered.filter((a: any) => !seen.has(a.mal_id))];
+              if (merged.length > 0) {
+                return {
+                  data: merged,
+                  pagination: {
+                    last_visible_page: 1,
+                    has_next_page: false,
+                    current_page: 1,
+                    items: { count: merged.length, total: merged.length, per_page: 25 },
+                  },
+                };
+              }
+            }
           }
         } catch {
-          // continue trying next candidate
+          // Fall through to Kitsu prefix fallback
+        }
+
+        // Fallback 2: Kitsu Algolia prefix search -> extract MAL IDs or canonical title
+        try {
+          const kitsuRes = await axios.get("https://kitsu.io/api/edge/anime", {
+            params: { "filter[text]": trimmed, "page[limit]": 10, include: "mappings" },
+            timeout: 4000,
+            headers: { Accept: "application/vnd.api+json" },
+          });
+          const dataItems = Array.isArray(kitsuRes.data?.data) ? kitsuRes.data.data : [];
+          const mappingToMal = new Map<string, number>();
+          if (Array.isArray(kitsuRes.data?.included)) {
+            for (const inc of kitsuRes.data.included) {
+              if (
+                inc?.type === "mappings" &&
+                inc?.attributes?.externalSite === "myanimelist/anime" &&
+                inc?.attributes?.externalId
+              ) {
+                const parsed = parseInt(String(inc.attributes.externalId), 10);
+                if (Number.isFinite(parsed) && parsed > 0) {
+                  mappingToMal.set(String(inc.id), parsed);
+                }
+              }
+            }
+          }
+          const malIds: number[] = [];
+          const seenMal = new Set<number>();
+          for (const item of dataItems) {
+            for (const rel of item?.relationships?.mappings?.data || []) {
+              const mid = mappingToMal.get(String(rel?.id));
+              if (mid && !seenMal.has(mid)) {
+                seenMal.add(mid);
+                malIds.push(mid);
+              }
+            }
+          }
+          if (malIds.length > 0) {
+            const batchQuery = `
+              query ($ids: [Int], $isAdult: Boolean) {
+                Page(page: 1, perPage: 20) {
+                  media(idMal_in: $ids, type: ANIME, isAdult: $isAdult) {
+                    ${ANILIST_MEDIA_FIELDS}
+                  }
+                }
+              }
+            `;
+            const alBatch = await queryAniList(batchQuery, {
+              ids: malIds,
+              isAdult: extraVars.isAdult,
+            });
+            const hydrated = (alBatch?.Page?.media || [])
+              .filter((m: any) => m && (m.idMal || m.id))
+              .map(mapAniListMediaToJikan);
+            if (hydrated.length > 0) {
+              const byId = new Map<number, any>(hydrated.map((a: any) => [a.mal_id, a]));
+              const ordered = malIds.map((id) => byId.get(id)).filter(Boolean);
+              const existingList = Array.isArray(primary?.data) ? primary.data : [];
+              const seen = new Set<number>(existingList.map((a: any) => a.mal_id));
+              const merged = [...existingList, ...ordered.filter((a: any) => !seen.has(a.mal_id))];
+              if (merged.length > 0) {
+                return {
+                  data: merged,
+                  pagination: {
+                    last_visible_page: 1,
+                    has_next_page: false,
+                    current_page: 1,
+                    items: { count: merged.length, total: merged.length, per_page: 25 },
+                  },
+                };
+              }
+            }
+          }
+        } catch {
+          // Fall through to relaxed keyword fallback
+        }
+      }
+
+      // Fallback 3: Relaxed keywords only if still 0 results
+      if (!primary?.data || primary.data.length === 0) {
+        const stopWords = new Set([
+          "the", "a", "an", "of", "in", "on", "to", "no", "and", "with", "for",
+          "at", "by", "is", "it", "anime", "season", "part", "ep", "episode", "movie", "series",
+        ]);
+        const words = trimmed
+          .replace(/[:\-_/.!?'"()]+/g, " ")
+          .split(/\s+/)
+          .filter(Boolean);
+        const meaningful = words.filter((w) => !stopWords.has(w.toLowerCase()));
+        const candidates: string[] = [];
+        const seen = new Set<string>([trimmed.toLowerCase()]);
+        const addCandidate = (c: string) => {
+          const t = c.trim();
+          if (t.length >= 3 && !seen.has(t.toLowerCase())) {
+            seen.add(t.toLowerCase());
+            candidates.push(t);
+          }
+        };
+
+        if (meaningful.length > 0 && meaningful.length < words.length) {
+          addCandidate(meaningful.join(" "));
+        }
+        if (meaningful.length >= 2) {
+          addCandidate(meaningful.slice(0, 2).join(" "));
+          const longest = [...meaningful].sort((a, b) => b.length - a.length)[0];
+          if (longest && longest.length >= 4) addCandidate(longest);
+        }
+
+        for (const candidate of candidates) {
+          try {
+            const fallbackRes = await fetchAniListMediaList(
+              ["SEARCH_MATCH", "POPULARITY_DESC"],
+              1,
+              25,
+              { ...extraVars, search: candidate }
+            );
+            if (fallbackRes?.data?.length > 0) {
+              return fallbackRes;
+            }
+          } catch {
+            // continue trying next candidate
+          }
         }
       }
     }
