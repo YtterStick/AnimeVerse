@@ -65,12 +65,12 @@ function FeaturedBandCard({ anime, title }: FeaturedBandCardProps) {
     <Link
       to={animeDetailPath(anime.mal_id, anime.title_english || anime.title)}
       state={{ anime }}
-      className="group/card relative flex flex-col shrink-0 snap-start w-[66vw] max-w-[268px] sm:w-[276px] lg:w-[296px] xl:w-[318px] focus:outline-none"
+      className="group/card relative block shrink-0 snap-start w-[62vw] max-w-[248px] sm:w-[240px] lg:w-[252px] xl:w-[272px] focus:outline-none"
     >
-      {/* Clean 16:9 rounded artwork with subtle elevation over scenic backdrop */}
-      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black/50 ring-1 ring-white/15 group-hover/card:ring-white/35 shadow-lg shadow-black/50 transition-all duration-300">
+      {/* Netflix-style 16:9 rounded title card */}
+      <div className="relative aspect-video w-full rounded-md overflow-hidden bg-black/60 shadow-lg shadow-black/50 ring-1 ring-white/10 group-hover/card:ring-white/35 transition-all duration-200">
         {!loaded && (
-          <div className="absolute inset-0 bg-white/[0.06] skeleton-shimmer" aria-hidden="true" />
+          <div className="absolute inset-0 bg-white/[0.08] skeleton-shimmer" aria-hidden="true" />
         )}
         {activeSrc && (
           <img
@@ -87,23 +87,59 @@ function FeaturedBandCard({ anime, title }: FeaturedBandCardProps) {
                 setLoaded(true);
               }
             }}
-            className={`w-full h-full object-cover transition-all duration-300 group-hover/card:scale-[1.04] ${
+            className={`w-full h-full object-cover transition-transform duration-300 group-hover/card:scale-[1.05] ${
               useWideCrop ? "object-center" : "object-[center_22%]"
             } ${loaded ? "opacity-100" : "opacity-0"}`}
           />
         )}
-        {/* Minimal bottom vignette so artwork edge sits cleanly */}
+
+        {/* Crisp bottom scrim + overlaid title matching Netflix's clean 16:9 tile silhouette */}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/55 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/90 via-black/45 to-transparent"
           aria-hidden="true"
         />
+        <div className="absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-4">
+          <h3 className="text-[12px] sm:text-[13px] font-bold leading-tight text-white line-clamp-2 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] tracking-tight">
+            {title}
+          </h3>
+        </div>
       </div>
-
-      {/* Crisp anime title beneath thumbnail */}
-      <h3 className="mt-2 text-[13px] sm:text-sm font-semibold leading-snug text-white/95 line-clamp-2 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] group-hover/card:text-white transition-colors duration-200">
-        {title}
-      </h3>
     </Link>
+  );
+}
+
+/**
+ * Stylized 2-line geometric anime collection emblem modeled after Netflix's
+ * centered "HOME OF ANIME / FEATURED COLLECTION" lockup.
+ */
+function CollectionEmblem({ title, kicker }: { title: string; kicker: string }) {
+  const words = title.trim().split(/\s+/);
+  const topLine = words.length > 1 ? words.slice(0, -1).join(" ") : title;
+  const bottomLine = words.length > 1 ? words[words.length - 1] : null;
+  const cleanKicker = kicker.split("·")[0].trim() || "FEATURED COLLECTION";
+
+  return (
+    <div className="flex flex-col items-center text-center select-none">
+      <h2 className="flex flex-col items-center uppercase font-black text-white leading-[0.94] drop-shadow-[0_3px_14px_rgba(0,0,0,0.75)]">
+        <span className="text-[1.75rem] sm:text-[2.1rem] lg:text-[2.25rem] xl:text-[2.5rem] tracking-[0.14em] italic">
+          {topLine}
+        </span>
+        {bottomLine && (
+          <span className="text-[2.15rem] sm:text-[2.55rem] lg:text-[2.7rem] xl:text-[3rem] tracking-[0.22em] -mt-0.5">
+            {bottomLine}
+          </span>
+        )}
+      </h2>
+
+      {/* Centered FEATURED COLLECTION badge framed by crisp thin hairlines */}
+      <div className="mt-3 flex flex-col items-center gap-1.5">
+        <span className="block w-32 sm:w-36 h-px bg-white/45" aria-hidden="true" />
+        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.24em] text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+          {cleanKicker}
+        </span>
+        <span className="block w-32 sm:w-36 h-px bg-white/45" aria-hidden="true" />
+      </div>
+    </div>
   );
 }
 
@@ -159,7 +195,7 @@ export function FeaturedCollectionBand({
   const handleScroll = (direction: "left" | "right") => {
     const el = scrollRef.current;
     if (!el) return;
-    const amount = Math.max(280, el.clientWidth * 0.72);
+    const amount = Math.max(260, el.clientWidth * 0.72);
     el.scrollBy({
       left: direction === "left" ? -amount : amount,
       behavior: "smooth",
@@ -175,108 +211,82 @@ export function FeaturedCollectionBand({
       aria-label={title}
       className="group/band relative w-full overflow-x-clip bg-background mt-4 sm:mt-6"
     >
-      {/* Unified Scenic Anime Background stretching across ANIVERSE PICKS + Top Picks for You */}
+      {/* Unified Colorful Scenic Anime Backdrop spanning ANIVERSE PICKS + bleeding seamlessly into Top Picks for You */}
       <div
         className="pointer-events-none absolute inset-0 overflow-hidden"
         style={{ contain: "strict" }}
         aria-hidden="true"
       >
-        {/* Colorful Anime Twilight Scenery */}
+        {/* Vivid Colorful Anime Twilight Scenery */}
         <img
           src={scenicBackdropUrl}
           alt=""
           loading="lazy"
           decoding="async"
-          className="absolute inset-0 w-full h-full object-cover object-[62%_32%] sm:object-[center_36%] opacity-75 sm:opacity-70 saturate-[1.15]"
+          className="absolute inset-0 w-full h-full object-cover object-[65%_32%] sm:object-[center_35%] opacity-85 saturate-[1.22]"
         />
 
-        {/* Balanced atmospheric tint so text & cards pop while keeping vibrant anime colors */}
+        {/* Deep Left-to-Right Editorial Tint (rich midnight-indigo left for white emblem contrast, vibrant colorful scenery across cards) */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, rgba(10,10,14,0.48) 0%, rgba(10,10,14,0.34) 32%, rgba(10,10,14,0.62) 62%, rgba(10,10,14,0.92) 84%, hsl(240 12% 4.2%) 100%)",
+              "linear-gradient(90deg, rgba(16,14,34,0.88) 0%, rgba(16,14,34,0.72) 24%, rgba(14,13,26,0.34) 52%, rgba(12,11,20,0.22) 100%)",
           }}
         />
 
-        {/* Desktop Left-Side Editorial Readability Scrim */}
+        {/* Top Seamless Vignette melting smoothly out of Continue Watching */}
         <div
-          className="hidden lg:block absolute inset-0"
+          className="absolute inset-x-0 top-0 h-20 sm:h-28"
           style={{
             background:
-              "linear-gradient(90deg, rgba(10,10,14,0.82) 0%, rgba(10,10,14,0.52) 28%, rgba(10,10,14,0.12) 56%, transparent 100%)",
+              "linear-gradient(to bottom, hsl(240 12% 4.2%) 0%, hsl(240 12% 4.2% / 0.65) 42%, transparent 100%)",
           }}
         />
 
-        {/* Top Seamless Vignette into Background (no hard top seam) */}
+        {/* Deep Bottom Seamless Vignette — image dissolves smoothly into dark background halfway behind Top Picks for You */}
         <div
-          className="absolute inset-x-0 top-0 h-24 sm:h-32"
+          className="absolute inset-x-0 bottom-0 h-[52%] min-h-[220px]"
           style={{
             background:
-              "linear-gradient(to bottom, hsl(240 12% 4.2%) 0%, hsl(240 12% 4.2% / 0.78) 34%, hsl(240 12% 4.2% / 0.28) 70%, transparent 100%)",
-          }}
-        />
-
-        {/* Deep Bottom Seamless Vignette so the end of the image is completely invisible */}
-        <div
-          className="absolute inset-x-0 bottom-0 h-44 sm:h-56"
-          style={{
-            background:
-              "linear-gradient(to top, hsl(240 12% 4.2%) 0%, hsl(240 12% 4.2% / 0.96) 24%, hsl(240 12% 4.2% / 0.72) 54%, hsl(240 12% 4.2% / 0.25) 80%, transparent 100%)",
+              "linear-gradient(to top, hsl(240 12% 4.2%) 0%, hsl(240 12% 4.2%) 18%, hsl(240 12% 4.2% / 0.88) 42%, hsl(240 12% 4.2% / 0.45) 72%, transparent 100%)",
           }}
         />
       </div>
 
       {/* Foreground Content */}
-      <div className="relative z-10 w-full pt-8 sm:pt-12 lg:pt-16 pb-4 sm:pb-8">
+      <div className="relative z-10 w-full pt-10 sm:pt-12 lg:pt-14 pb-2 sm:pb-4">
         <div className="flex flex-col lg:flex-row lg:items-center">
-          {/* Editorial Header: Compact Header Row on Mobile (< lg), 28% Left Column on Desktop (lg+) */}
-          <div className="w-full lg:w-[28%] lg:min-w-[300px] lg:max-w-[460px] shrink-0 px-4 sm:px-6 lg:pl-[max(2rem,calc((100vw-1640px)/2+2rem))] lg:pr-8">
-            <div className="flex items-end justify-between gap-3 lg:block">
-              <div className="min-w-0">
-                <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-rose-300/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] truncate">
-                  {kicker}
-                </p>
-                <h2 className="mt-1 sm:mt-1.5 text-xl sm:text-3xl lg:text-[2.15rem] xl:text-4xl font-black tracking-tight text-white leading-[1.05] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-                  {title}
-                </h2>
-              </div>
-
-              {/* Compact Mobile CTA Pill aligned cleanly on the header row */}
-              <Link
-                to={ctaHref}
-                className="lg:hidden inline-flex items-center justify-center rounded-full bg-white/95 px-4 py-1.5 text-xs font-semibold text-[#0a0a0d] hover:bg-white active:scale-[0.97] transition-all shrink-0 shadow-md shadow-black/40"
-              >
-                {ctaLabel}
-              </Link>
-            </div>
+          {/* Left Centered Editorial Column (~27% on lg+, centered cleanly on mobile too) */}
+          <div className="w-full lg:w-[28%] lg:min-w-[300px] lg:max-w-[440px] shrink-0 px-6 lg:pl-[max(2rem,calc((100vw-1640px)/2+2rem))] lg:pr-6 flex flex-col items-center text-center">
+            <CollectionEmblem title={title} kicker={kicker} />
 
             {description && (
-              <p className="hidden lg:block mt-3.5 text-sm leading-relaxed text-white/80 max-w-[30ch] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+              <p className="mt-3.5 text-xs sm:text-[13px] lg:text-sm leading-relaxed text-white/90 max-w-[30ch] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
                 {description}
               </p>
             )}
 
-            {/* Desktop CTA Pill */}
-            <div className="hidden lg:block mt-6">
+            {/* Centered Crisp White Pill CTA (Desktop & Mobile — exact Netflix style) */}
+            <div className="mt-4 sm:mt-5">
               <Link
                 to={ctaHref}
-                className="inline-flex items-center justify-center rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-[#0a0a0a] hover:bg-neutral-200 active:scale-[0.98] transition-all duration-200 shadow-md shadow-black/40"
+                className="inline-flex items-center justify-center rounded-full bg-white px-6 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-[#0a0a0d] hover:bg-neutral-200 active:scale-[0.98] transition-all duration-200 shadow-lg shadow-black/40"
               >
                 {ctaLabel}
               </Link>
             </div>
           </div>
 
-          {/* Right Horizontal Scroll Strip (~72% on lg+, bleeding cleanly to right edge) */}
-          <div className="relative w-full lg:flex-1 lg:min-w-0 mt-4 lg:mt-0">
+          {/* Right Horizontal 16:9 Strip (~72% on lg+, bleeding right to the edge) */}
+          <div className="relative w-full lg:flex-1 lg:min-w-0 mt-7 lg:mt-0">
             {/* Minimal Desktop Prev / Next Arrow Controls (fade in on hover) */}
             {!loading && showLeftArrow && (
               <button
                 type="button"
                 onClick={() => handleScroll("left")}
                 aria-label={`Scroll ${title} left`}
-                className="hidden lg:flex absolute left-2 top-[42%] -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black/95 border border-white/20 text-white items-center justify-center opacity-0 group-hover/band:opacity-100 focus:opacity-100 transition-opacity duration-200 cursor-pointer"
+                className="hidden lg:flex absolute left-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black/95 border border-white/20 text-white items-center justify-center opacity-0 group-hover/band:opacity-100 focus:opacity-100 transition-opacity duration-200 cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -287,25 +297,24 @@ export function FeaturedCollectionBand({
                 type="button"
                 onClick={() => handleScroll("right")}
                 aria-label={`Scroll ${title} right`}
-                className="hidden lg:flex absolute right-4 top-[42%] -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black/95 border border-white/20 text-white items-center justify-center opacity-0 group-hover/band:opacity-100 focus:opacity-100 transition-opacity duration-200 cursor-pointer"
+                className="hidden lg:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black/95 border border-white/20 text-white items-center justify-center opacity-0 group-hover/band:opacity-100 focus:opacity-100 transition-opacity duration-200 cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
             )}
 
-            {/* Scrollable Card Strip — uses hide-scrollbar so no ugly mobile scrollbar thumb shows */}
+            {/* Tight Netflix-style horizontal 16:9 card strip */}
             <div
               ref={scrollRef}
-              className="flex gap-3 sm:gap-4 lg:gap-5 overflow-x-auto hide-scrollbar snap-x snap-mandatory px-4 sm:px-6 lg:pl-2 lg:pr-10 pb-1"
+              className="flex gap-2.5 sm:gap-3 overflow-x-auto hide-scrollbar snap-x snap-mandatory px-4 sm:px-6 lg:pl-2 lg:pr-10 pb-1"
             >
               {loading
                 ? Array.from({ length: 6 }).map((_, idx) => (
                     <div
                       key={idx}
-                      className="flex flex-col shrink-0 snap-start w-[66vw] max-w-[268px] sm:w-[276px] lg:w-[296px] xl:w-[318px]"
+                      className="shrink-0 snap-start w-[62vw] max-w-[248px] sm:w-[240px] lg:w-[252px] xl:w-[272px]"
                     >
-                      <div className="aspect-video w-full rounded-xl bg-white/[0.08] skeleton-shimmer" />
-                      <div className="mt-2 h-4 w-4/5 rounded bg-white/[0.08] skeleton-shimmer" />
+                      <div className="aspect-video w-full rounded-md bg-white/[0.1] skeleton-shimmer" />
                     </div>
                   ))
                 : displayItems.map((anime) => (
@@ -319,8 +328,8 @@ export function FeaturedCollectionBand({
           </div>
         </div>
 
-        {/* Seamless Extended Area (e.g. Top Picks for You fading smoothly into dark background) */}
-        {children && <div className="mt-2 sm:mt-4">{children}</div>}
+        {/* Seamless Follow-Up Row (e.g. Top Picks for You) sitting over the fading lower half of the scenic artwork */}
+        {children && <div className="mt-4 sm:mt-6 lg:mt-8">{children}</div>}
       </div>
     </section>
   );

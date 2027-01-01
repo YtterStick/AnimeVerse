@@ -477,9 +477,9 @@ export function HomePage() {
 
       {/* Full-Bleed ANIVERSE PICKS Scenic Showcase Band extending smoothly behind Top Picks for You */}
       <FeaturedCollectionBand
-        kicker="FEATURED LINEUP · 今夜のおすすめ"
+        kicker="FEATURED COLLECTION"
         title="ANIVERSE PICKS"
-        description="Handpicked favorites, standout sleepers, and fan classics in one place."
+        description="Handpicked favorites, standout sleepers, and fan classics — all in one place."
         ctaLabel="Explore all"
         ctaHref="/search?category=top-rated"
         items={curatedPicks}
