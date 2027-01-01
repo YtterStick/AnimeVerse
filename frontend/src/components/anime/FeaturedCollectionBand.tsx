@@ -124,8 +124,10 @@ export function FeaturedCollectionBand({
   const keyArtLayerRef = useRef<HTMLDivElement>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
+  const [prevBackdropUrl, setPrevBackdropUrl] = useState<string | null>(null);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(false);
+  const activeBackdropRef = useRef<string | null>(null);
 
   const displayItems = useMemo(() => {
     if (!items || items.length === 0) return [];
@@ -167,11 +169,28 @@ export function FeaturedCollectionBand({
     };
   }, [displayItems.length, loading]);
 
-  // Lightweight CSS transform-only scroll parallax (respects prefers-reduced-motion)
+  const activeBackdropUrl = useMemo(() => {
+    const item = displayItems[activeIndex];
+    return item ? getWideArtwork(item).url : null;
+  }, [displayItems, activeIndex]);
+
+  // Keep at most 2 backdrop layers (previous fading out + current active) instead of stacking 9-12 blurred images in VRAM
+  useEffect(() => {
+    if (activeBackdropRef.current && activeBackdropRef.current !== activeBackdropUrl) {
+      setPrevBackdropUrl(activeBackdropRef.current);
+      const timer = window.setTimeout(() => setPrevBackdropUrl(null), 550);
+      activeBackdropRef.current = activeBackdropUrl;
+      return () => window.clearTimeout(timer);
+    }
+    activeBackdropRef.current = activeBackdropUrl;
+  }, [activeBackdropUrl]);
+
+  // Lightweight CSS transform-only scroll parallax on desktop pointers (disabled on mobile/touch & reduced-motion)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (reducedMotion) return;
+    const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches;
+    if (reducedMotion || isCoarsePointer || window.innerWidth < 1024) return;
 
     let rafId = 0;
     const updateParallax = () => {
@@ -229,33 +248,35 @@ export function FeaturedCollectionBand({
       aria-label={title}
       className="group/band relative w-full overflow-x-clip bg-[#0a0a0a] my-6 sm:my-8 lg:my-10 py-10 sm:py-12 lg:py-16"
     >
-      {/* Background Layers (strictly pointer-events-none behind content) */}
+      {/* Background Layers (strictly pointer-events-none behind content, paint-contained) */}
       <div
         className="pointer-events-none absolute inset-0 overflow-hidden"
+        style={{ contain: "strict" }}
         aria-hidden="true"
       >
-        {/* 1. Dynamic Key Art Backdrop — crossfades smoothly on desktop card hover */}
+        {/* 1. Dynamic Key Art Backdrop — renders at most 2 layers (prev + active) for smooth crossfade with low GPU cost */}
         <div
           ref={keyArtLayerRef}
-          className="absolute inset-0 will-change-transform motion-reduce:transform-none"
+          className="absolute inset-0 motion-reduce:transform-none"
         >
-          {displayItems.map((item, idx) => {
-            const { url } = getWideArtwork(item);
-            if (!url) return null;
-            const isActive = idx === activeIndex;
-            return (
-              <img
-                key={item.mal_id}
-                src={url}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className={`absolute inset-0 w-full h-full object-cover object-center grayscale contrast-125 blur-md scale-105 transition-opacity duration-500 ${
-                  isActive ? "opacity-25" : "opacity-0"
-                }`}
-              />
-            );
-          })}
+          {prevBackdropUrl && (
+            <img
+              key={`prev-${prevBackdropUrl}`}
+              src={prevBackdropUrl}
+              alt=""
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-center grayscale contrast-125 blur-sm scale-105 opacity-0 transition-opacity duration-500"
+            />
+          )}
+          {activeBackdropUrl && (
+            <img
+              key={`active-${activeBackdropUrl}`}
+              src={activeBackdropUrl}
+              alt=""
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-center grayscale contrast-125 blur-sm scale-105 opacity-25 transition-opacity duration-500"
+            />
+          )}
         </div>
 
         {/* 2. Subtle Matte Dark-Crimson Radial Wash behind Left Editorial Column */}

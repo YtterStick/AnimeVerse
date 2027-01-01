@@ -123,10 +123,16 @@ export function Navbar() {
   };
 
   useEffect(() => {
+    let lastScrolled = window.scrollY > 10;
+    setIsScrolled(lastScrolled);
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
+      const next = window.scrollY > 10;
+      if (next !== lastScrolled) {
+        lastScrolled = next;
+        setIsScrolled(next);
+      }
     };
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 

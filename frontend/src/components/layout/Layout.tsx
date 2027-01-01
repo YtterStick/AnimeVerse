@@ -11,8 +11,14 @@ export function Layout() {
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   useEffect(() => {
+    let lastShow = window.scrollY > 520;
+    setShowBackToTop(lastShow);
     const onScroll = () => {
-      setShowBackToTop(window.scrollY > 520);
+      const next = window.scrollY > 520;
+      if (next !== lastShow) {
+        lastShow = next;
+        setShowBackToTop(next);
+      }
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);

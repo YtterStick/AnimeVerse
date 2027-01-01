@@ -25,28 +25,29 @@ function setCache(key: string, data: unknown) {
 function useAnimeQuery<T>(
   fetcher: () => Promise<ApiResponse<T>>,
   deps: unknown[] = [],
-  cacheKey?: string
+  cacheKey?: string,
+  enabled = true
 ) {
   const cached = cacheKey ? getCached<T>(cacheKey) : undefined;
   const [data, setData] = useState<T | null>(cached ?? null);
-  const [loading, setLoading] = useState(!cached);
+  const [loading, setLoading] = useState(enabled ? !cached : false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
 
-    // If we have a cache hit, show it instantly but still revalidate in background
+    // Serve fresh cache hits immediately without triggering redundant network/render churn
     if (cacheKey) {
       const hit = getCached<T>(cacheKey);
       if (hit) {
         setData(hit);
         setLoading(false);
-      } else {
-        setLoading(true);
+        return;
       }
-    } else {
-      setLoading(true);
     }
+
+    setLoading(true);
     setError(null);
 
     fetcher()
@@ -59,7 +60,6 @@ function useAnimeQuery<T>(
       })
       .catch((err) => {
         if (!cancelled) {
-          // Only show error if we don't have cached data to show
           if (!getCached<T>(cacheKey || "")) {
             setError(err.message);
           }
@@ -71,7 +71,7 @@ function useAnimeQuery<T>(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, enabled]);
 
   return { data, loading, error };
 }
@@ -118,36 +118,36 @@ export function useTrending() {
   return useAnimeQuery<Anime[]>(() => animeApi.trending(), [], "trending");
 }
 
-export function useTopAiring() {
-  return useAnimeQuery<Anime[]>(() => animeApi.topAiring(), [], "top-airing");
+export function useTopAiring(enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.topAiring(), [], "top-airing", enabled);
 }
 
-export function useUpcoming() {
-  return useAnimeQuery<Anime[]>(() => animeApi.upcoming(), [], "upcoming");
+export function useUpcoming(enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.upcoming(), [], "upcoming", enabled);
 }
 
-export function useNetflixSeries() {
-  return useAnimeQuery<Anime[]>(() => animeApi.netflix(), [], "netflix-series");
+export function useNetflixSeries(enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.netflix(), [], "netflix-series", enabled);
 }
 
-export function useNewlyReleased() {
-  return useAnimeQuery<Anime[]>(() => animeApi.newlyReleased(), [], "newly-released");
+export function useNewlyReleased(enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.newlyReleased(), [], "newly-released", enabled);
 }
 
-export function useMovies() {
-  return useAnimeQuery<Anime[]>(() => animeApi.movies(), [], "movies");
+export function useMovies(enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.movies(), [], "movies", enabled);
 }
 
-export function usePopular() {
-  return useAnimeQuery<Anime[]>(() => animeApi.popular(), [], "popular");
+export function usePopular(enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.popular(), [], "popular", enabled);
 }
 
-export function useTopRated() {
-  return useAnimeQuery<Anime[]>(() => animeApi.topRated(), [], "top-rated");
+export function useTopRated(enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.topRated(), [], "top-rated", enabled);
 }
 
-export function useAnimeSchedule(day: string) {
-  return useAnimeQuery<Anime[]>(() => animeApi.getSchedule(day), [day], `schedule:${day}`);
+export function useAnimeSchedule(day: string, enabled = true) {
+  return useAnimeQuery<Anime[]>(() => animeApi.getSchedule(day), [day], `schedule:${day}`, enabled);
 }
 
 export function useAnimeSearch(

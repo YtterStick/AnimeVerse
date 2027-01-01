@@ -29,8 +29,9 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
     if (bannerList.length <= 1) return;
 
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setActiveIndex((prev) => (prev + 1) % bannerList.length);
-    }, 8000); // Rotate every 8 seconds
+    }, 8000); // Rotate every 8 seconds (paused in background tabs)
 
     return () => clearInterval(interval);
   }, [bannerList.length]);

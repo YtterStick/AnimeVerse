@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Link } from "react-router-dom";
 import { Star, Play } from "lucide-react";
 import type { Anime } from "@/types";
@@ -9,7 +10,7 @@ interface AnimeCardProps {
   anime: Anime;
 }
 
-export function AnimeCard({ anime }: AnimeCardProps) {
+export const AnimeCard = memo(function AnimeCard({ anime }: AnimeCardProps) {
   const { formatTitle } = useTitleLanguage();
   const title = formatTitle(anime);
   // Use the smaller image_url (~30KB WebP) for carousel cards instead of
@@ -84,6 +85,6 @@ export function AnimeCard({ anime }: AnimeCardProps) {
       </div>
     </Link>
   );
-}
+});
 
 export default AnimeCard;

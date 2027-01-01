@@ -45,7 +45,29 @@ function ContinueWatchingCard({
   tvMode,
   onDismiss,
 }: ContinueWatchingCardProps) {
-  const { metadata } = useEpisodeMetadata(item.anime_id, true);
+  const cardRef = useRef<HTMLAnchorElement>(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  const { metadata } = useEpisodeMetadata(item.anime_id, inView);
   const epMeta = metadata[item.episode_number];
   const [epImgFailed, setEpImgFailed] = useState(false);
 
@@ -74,6 +96,7 @@ function ContinueWatchingCard({
 
   return (
     <Link
+      ref={cardRef}
       to={animeWatchPath(item.anime_id, item.episode_number, displayTitle)}
       className={`group relative flex flex-col shrink-0 snap-start bg-card rounded-lg overflow-hidden border border-border/40 shadow-sm card-hover ${
         tvMode
@@ -167,11 +190,18 @@ interface ContinueItem {
 export function HomePage() {
   const { tvMode } = useLayout();
   const { formatTitle } = useTitleLanguage();
+  const belowFoldSentinelRef = useRef<HTMLDivElement>(null);
+  const [loadBelowFold, setLoadBelowFold] = useState(false);
+  const [recsReady, setRecsReady] = useState(false);
+
+  // Above-the-fold priority fetches
   const { data: trending, loading: trendingLoading } = useTrending();
   const { data: curatedPicks, loading: curatedPicksLoading } = useCuratedPicks();
-  const { data: netflixSeries, loading: netflixLoading } = useNetflixSeries();
-  const { data: topAiring, loading: topAiringLoading } = useTopAiring();
-  const { data: popular, loading: popularLoading } = usePopular();
+
+  // Below-the-fold carousels — pre-fetched smoothly as the user approaches them
+  const { data: netflixSeries, loading: netflixLoading } = useNetflixSeries(loadBelowFold);
+  const { data: topAiring, loading: topAiringLoading } = useTopAiring(loadBelowFold);
+  const { data: popular, loading: popularLoading } = usePopular(loadBelowFold);
   const { history, deleteEntry } = useWatchHistory();
   const { watchlist } = useWatchlist();
   const toast = useToast();
@@ -181,10 +211,36 @@ export function HomePage() {
   const [showContinueLeft, setShowContinueLeft] = useState(false);
   const [showContinueRight, setShowContinueRight] = useState(false);
 
+  // Slightly defer personalized recommendations so first paint stays buttery at 60fps
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRecsReady(true), 250);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Pre-load lower carousels right before they enter the viewport
+  useEffect(() => {
+    const el = belowFoldSentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setLoadBelowFold(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setLoadBelowFold(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "550px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
   const {
     personalizedPicks,
     becauseYouWatched,
-  } = usePersonalizedRecommendations(history, localHistory, watchlist);
+  } = usePersonalizedRecommendations(history, localHistory, watchlist, recsReady);
 
   useEffect(() => {
     document.title = "AniVerse";
@@ -478,6 +534,7 @@ export function HomePage() {
           loading={trendingLoading}
           viewMoreLink="/search?category=trending"
         />
+        <div ref={belowFoldSentinelRef} aria-hidden="true" />
         <AnimeCarousel
           title="Netflix Anime Series"
           subtitle="Netflix アニメシリーズ"

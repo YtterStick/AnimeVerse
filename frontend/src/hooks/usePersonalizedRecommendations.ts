@@ -116,7 +116,8 @@ async function fetchSeedRecommendations(
 export function usePersonalizedRecommendations(
   cloudHistory: WatchHistoryEntry[],
   localHistory: LocalWatchProgress[],
-  watchlist: WatchlistEntry[]
+  watchlist: WatchlistEntry[],
+  enabled = true
 ): PersonalizedRecommendationsResult {
   // 1. Derive unique watched/watchlisted IDs and top 4 taste seeds
   const { seeds, seenIdsKey, seedsKey, seenIds } = useMemo(() => {
@@ -203,6 +204,7 @@ export function usePersonalizedRecommendations(
   const [loading, setLoading] = useState<boolean>(seeds.length > 0);
 
   useEffect(() => {
+    if (!enabled) return;
     if (seeds.length === 0) {
       setPersonalizedPicks([]);
       setBecauseYouWatched(null);
@@ -300,7 +302,7 @@ export function usePersonalizedRecommendations(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seedsKey, seenIdsKey]);
+  }, [seedsKey, seenIdsKey, enabled]);
 
   return {
     personalizedPicks,

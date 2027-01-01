@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Clock, Play, Star } from "lucide-react";
 import { useAnimeSchedule } from "@/hooks/useAnime";
@@ -78,12 +78,34 @@ export function EstimatedSchedule() {
   const { formatTitle } = useTitleLanguage();
   const todayId = getTodayGmtDayId();
   const [selectedDay, setSelectedDay] = useState<string>(todayId);
-  const { data: animeList, loading } = useAnimeSchedule(selectedDay);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNearViewport(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNearViewport(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "500px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  const { data: animeList, loading } = useAnimeSchedule(selectedDay, nearViewport);
 
   const activeDayObj = DAYS.find((d) => d.id === selectedDay) || DAYS[0];
 
   return (
-    <section className="w-full space-y-5 my-10">
+    <section ref={sectionRef} className="w-full space-y-5 my-10 cv-auto">
       {/* Header with Title and Day Navigation */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div className="space-y-0.5">

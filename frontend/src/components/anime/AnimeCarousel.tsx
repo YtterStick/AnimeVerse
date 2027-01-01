@@ -33,7 +33,7 @@ export function AnimeCarousel({ title, subtitle, animeList, loading, viewMoreLin
     const el = scrollRef.current;
     if (!el) return;
 
-    el.addEventListener("scroll", checkScrollLimits);
+    el.addEventListener("scroll", checkScrollLimits, { passive: true });
     // Run once on load/update
     checkScrollLimits();
 
@@ -98,7 +98,7 @@ export function AnimeCarousel({ title, subtitle, animeList, loading, viewMoreLin
     : "min-w-35 sm:min-w-45 md:min-w-50 w-35 sm:w-45 md:w-50";
 
   return (
-    <div className="relative group/carousel my-8">
+    <div className="relative group/carousel my-8 cv-auto">
       {/* Title & View More */}
       <div className="flex items-end justify-between gap-3 mb-4">
         <div className="min-w-0 space-y-0.5">
