@@ -451,7 +451,7 @@ export function HomePage() {
 
               <div
                 ref={continueScrollRef}
-                className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-1 -mx-4 px-4 sm:mx-0 sm:px-0"
+                className="flex gap-3 sm:gap-4 overflow-x-auto hide-scrollbar snap-x snap-mandatory pb-1 -mx-4 px-4 sm:mx-0 sm:px-0"
               >
                 {continueWatchingItems.map((item) => {
                   const displayTitle = formatTitle({
@@ -475,7 +475,7 @@ export function HomePage() {
         </div>
       )}
 
-      {/* Full-Bleed ANIVERSE PICKS Creator-Curated Editorial Showcase Band */}
+      {/* Full-Bleed ANIVERSE PICKS Scenic Showcase Band extending smoothly behind Top Picks for You */}
       <FeaturedCollectionBand
         kicker="FEATURED LINEUP · 今夜のおすすめ"
         title="ANIVERSE PICKS"
@@ -484,8 +484,26 @@ export function HomePage() {
         ctaHref="/search?category=top-rated"
         items={curatedPicks}
         loading={curatedPicksLoading}
-        watermarkText="厳選"
-      />
+        scenicBackdropUrl="/images/aniverse-picks-bg.jpg"
+      >
+        {personalizedPicks.length >= 3 && (
+          <div
+            className={`mx-auto w-full ${
+              tvMode
+                ? "max-w-[1640px] px-5 sm:px-8 lg:px-10"
+                : "max-w-[1640px] px-4 sm:px-6 lg:px-8"
+            }`}
+          >
+            <AnimeCarousel
+              title="Top Picks for You"
+              subtitle="あなたへのおすすめ"
+              animeList={personalizedPicks}
+              loading={false}
+              viewMoreLink="/search?category=top-rated"
+            />
+          </div>
+        )}
+      </FeaturedCollectionBand>
 
       <div
         className={`mx-auto w-full space-y-4 ${
@@ -494,17 +512,6 @@ export function HomePage() {
             : "max-w-[1640px] px-4 sm:px-6 lg:px-8"
         }`}
       >
-        {/* Personalized "Top Picks for You" Row (blended from user's watch history + watchlist) */}
-        {personalizedPicks.length >= 3 && (
-          <AnimeCarousel
-            title="Top Picks for You"
-            subtitle="あなたへのおすすめ"
-            animeList={personalizedPicks}
-            loading={false}
-            viewMoreLink="/search?category=top-rated"
-          />
-        )}
-
         {/* Personalized "Because you watched ..." Row */}
         {becauseYouWatched && becauseYouWatched.items.length > 0 && (
           <AnimeCarousel
