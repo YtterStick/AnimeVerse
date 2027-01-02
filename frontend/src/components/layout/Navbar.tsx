@@ -24,6 +24,9 @@ import {
   Smartphone,
   Clock,
   ShieldAlert,
+  MoreHorizontal,
+  Monitor,
+  Tv,
 } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { TitleLanguageToggle } from "@/components/shared/TitleLanguageToggle";
@@ -34,6 +37,7 @@ import { AuthModal } from "../auth/AuthModal";
 import { DonationModal } from "@/components/shared/DonationModal";
 import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
 import { IpaDownloadModal } from "@/components/shared/IpaDownloadModal";
+import { InstallAppModal, usePwaInstall } from "@/components/shared/InstallAppModal";
 import { animeApi } from "@/lib/api";
 import { animeDetailPath } from "@/lib/animeRoutes";
 import type { Anime } from "@/types";
@@ -64,18 +68,21 @@ export function Navbar() {
   const { user, signOut, displayName, avatarUrl, isAdmin } = useAuth();
   const { watchlist } = useWatchlist();
   const { formatTitle } = useTitleLanguage();
-  const { tvMode } = useLayout();
+  const { tvMode, toggleTvMode } = useLayout();
+  const { canPromptNative, isInstalled, triggerNativeInstall } = usePwaInstall();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = useState(false);
+  const [isDesktopToolsOpen, setIsDesktopToolsOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches());
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isDonationModalOpen, setIsDonationModalOpen] = useState(false);
   const [isApkModalOpen, setIsApkModalOpen] = useState(false);
   const [isIpaModalOpen, setIsIpaModalOpen] = useState(false);
+  const [isPcPwaModalOpen, setIsPcPwaModalOpen] = useState(false);
   const [authDefaultTab, setAuthDefaultTab] = useState<"signin" | "signup">("signin");
 
   // Search autocomplete / suggestions state
@@ -84,6 +91,7 @@ export function Navbar() {
   const [showDropdown, setShowDropdown] = useState(false);
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
+  const desktopToolsRef = useRef<HTMLDivElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
   const isNativeApp = Boolean(
@@ -161,6 +169,7 @@ export function Navbar() {
   useEffect(() => {
     setIsMobileSearchOpen(false);
     setIsMobileProfileOpen(false);
+    setIsDesktopToolsOpen(false);
   }, [location.pathname, location.search]);
 
   // Sync search input with URL search param if on SearchPage
@@ -230,6 +239,9 @@ export function Navbar() {
       if (!insideDesktop) {
         setShowDropdown(false);
       }
+      if (!desktopToolsRef.current?.contains(target)) {
+        setIsDesktopToolsOpen(false);
+      }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -237,6 +249,7 @@ export function Navbar() {
         setShowDropdown(false);
         setIsMobileSearchOpen(false);
         setIsMobileProfileOpen(false);
+        setIsDesktopToolsOpen(false);
         return;
       }
 
@@ -288,6 +301,15 @@ export function Navbar() {
   const openAuthModal = (tab: "signin" | "signup") => {
     setAuthDefaultTab(tab);
     setIsAuthModalOpen(true);
+  };
+
+  const handleInstallPcApp = async () => {
+    setIsDesktopToolsOpen(false);
+    if (canPromptNative) {
+      const outcome = await triggerNativeInstall();
+      if (outcome === "accepted") return;
+    }
+    setIsPcPwaModalOpen(true);
   };
 
   const isActive = (path: string) => location.pathname === path;
@@ -548,32 +570,114 @@ export function Navbar() {
                 )}
               </button>
 
-              {/* Desktop-only Actions (hidden on mobile — Manga is in bottom nav, EN/JP & Support are in Profile drawer) */}
-              <Link
-                to="/manga"
-                title="Go to AniVerse Manga & Manhwa"
-                className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold text-white bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 hover:border-white/25 transition-colors select-none shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span className="hidden lg:inline">Read Manga / Manhwa</span>
-                <span className="lg:hidden">Manga</span>
-              </Link>
-
-              <div className="hidden md:block">
-                <TitleLanguageToggle />
-              </div>
-
-              {!tvMode && (
+              {/* Desktop-only Actions — clean Netflix-style header with tools tucked inside '...' menu */}
+              <div ref={desktopToolsRef} className="hidden md:block relative">
                 <button
                   type="button"
-                  onClick={() => setIsDonationModalOpen(true)}
-                  className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/85 bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 transition-colors cursor-pointer select-none shrink-0"
-                  title="Support AniVerse — Keep it fast & ad-free!"
+                  aria-label="More tools and settings"
+                  aria-expanded={isDesktopToolsOpen}
+                  onClick={() => setIsDesktopToolsOpen((v) => !v)}
+                  title="Tools & Settings"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isDesktopToolsOpen
+                      ? "bg-white/15 text-white"
+                      : "text-white/80 hover:text-white hover:bg-white/[0.08]"
+                  }`}
                 >
-                  <Heart className="w-3.5 h-3.5 text-primary" />
-                  <span>Support</span>
+                  <MoreHorizontal className="w-5 h-5" />
                 </button>
-              )}
+
+                {isDesktopToolsOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[#16171d] border border-white/10 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-2.5 pt-1.5 pb-2 border-b border-white/[0.08] mb-1.5">
+                      <p className="text-[11px] font-semibold text-white/45 uppercase tracking-wider">
+                        AniVerse Tools
+                      </p>
+                    </div>
+
+                    {/* Title Language EN / JP */}
+                    <div className="flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-white/[0.05] transition-colors">
+                      <span className="text-xs font-medium text-white/90">Title Language</span>
+                      <TitleLanguageToggle size="sm" />
+                    </div>
+
+                    {/* Manga & Manhwa */}
+                    <Link
+                      to="/manga"
+                      onClick={() => setIsDesktopToolsOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-white/90 hover:text-white hover:bg-white/[0.07] transition-colors"
+                    >
+                      <BookOpen className="w-4 h-4 text-primary shrink-0" />
+                      <span>Read Manga &amp; Manhwa</span>
+                    </Link>
+
+                    {/* TV Mode Layout */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleTvMode();
+                        setIsDesktopToolsOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-white/90 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Tv className="w-4 h-4 text-white/65 shrink-0" />
+                        <span>TV Mode Layout</span>
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          tvMode
+                            ? "bg-primary/25 text-primary border border-primary/40"
+                            : "bg-white/[0.07] text-white/55"
+                        }`}
+                      >
+                        {tvMode ? "ON" : "OFF"}
+                      </span>
+                    </button>
+
+                    <div className="my-1.5 border-t border-white/[0.08]" />
+
+                    {/* Install PC / Mac Desktop App (PWA) */}
+                    {!isNativeApp && !isInstalled && (
+                      <button
+                        type="button"
+                        onClick={handleInstallPcApp}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-white/90 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                      >
+                        <Monitor className="w-4 h-4 text-white/70 shrink-0" />
+                        <span>Install PC / Mac App</span>
+                      </button>
+                    )}
+
+                    {/* All Downloads (PC / Android / TV / iOS) */}
+                    {!isNativeApp && (
+                      <Link
+                        to="/downloads"
+                        onClick={() => setIsDesktopToolsOpen(false)}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-white/90 hover:text-white hover:bg-white/[0.07] transition-colors"
+                      >
+                        <Download className="w-4 h-4 text-white/70 shrink-0" />
+                        <span>Download Apps (APK / TV / iOS)</span>
+                      </Link>
+                    )}
+
+                    {/* Support AniVerse */}
+                    {!tvMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsDesktopToolsOpen(false);
+                          setIsDonationModalOpen(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-white/90 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                      >
+                        <Heart className="w-4 h-4 text-primary shrink-0" />
+                        <span>Support AniVerse</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="hidden md:block">
                 {user ? (
@@ -985,6 +1089,13 @@ export function Navbar() {
 
       {/* iOS IPA / PWA Install Guide Modal */}
       <IpaDownloadModal isOpen={isIpaModalOpen} onClose={() => setIsIpaModalOpen(false)} />
+
+      {/* PC / Mac Desktop PWA Install Modal */}
+      <InstallAppModal
+        isOpen={isPcPwaModalOpen}
+        onClose={() => setIsPcPwaModalOpen(false)}
+        defaultPlatform="desktop"
+      />
     </>
   );
 }
