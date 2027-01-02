@@ -412,7 +412,7 @@ export function HomePage() {
                   <span className="w-1 h-5 rounded-full bg-primary shrink-0" aria-hidden="true" />
                   <span className="truncate">Continue Watching</span>
                 </h2>
-                <p className="text-[11px] sm:text-xs font-medium text-neutral-500 tracking-wider pl-3.5 truncate">
+                <p className="text-[11px] sm:text-xs font-medium text-neutral-400 tracking-wider pl-3.5 truncate">
                   視聴を続ける
                 </p>
               </div>

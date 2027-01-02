@@ -54,9 +54,13 @@ if (bootSplash) {
     // Ignore storage errors
   }
   const holdMs = isStandalone && !alreadyBooted ? 650 : 0;
-  window.setTimeout(() => {
-    bootSplash.style.opacity = "0";
-    bootSplash.style.pointerEvents = "none";
-    window.setTimeout(() => bootSplash.remove(), 280);
-  }, holdMs);
+  if (holdMs === 0) {
+    bootSplash.remove();
+  } else {
+    window.setTimeout(() => {
+      bootSplash.style.opacity = "0";
+      bootSplash.style.pointerEvents = "none";
+      window.setTimeout(() => bootSplash.remove(), 280);
+    }, holdMs);
+  }
 }

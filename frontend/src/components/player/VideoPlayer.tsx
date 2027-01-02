@@ -43,9 +43,10 @@ import {
   DefaultTooltip,
 } from "@vidstack/react/player/layouts/default";
 
-// Import Vidstack default styles
+// Import Vidstack default styles + AniVerse player-only styles (lazy-loaded with VideoPlayer)
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
+import "./player.css";
 import type { SubtitleTrack } from "@/types";
 import {
   extractProxyTargetHost,

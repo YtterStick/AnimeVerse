@@ -81,6 +81,10 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
         ? currentAnime.title_english
         : null;
   const bannerImage = currentAnime.images?.webp?.large_image_url || currentAnime.images?.jpg?.large_image_url;
+  const posterImage =
+    currentAnime.images?.webp?.image_url ||
+    currentAnime.images?.jpg?.image_url ||
+    bannerImage;
   const synopsis = currentAnime.synopsis || "No synopsis available.";
   const rating = currentAnime.rating;
   const score = currentAnime.score;
@@ -118,12 +122,16 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
 
   return (
     <div className="relative w-full min-h-[390px] sm:min-h-[450px] md:min-h-[540px] lg:min-h-[580px] bg-[#0a0a0d] overflow-hidden border-b border-white/[0.06] group">
-      {/* Atmospheric darkened key visual backdrop */}
+      {/* Atmospheric darkened key visual backdrop (LCP image — eager high-priority, zero initial opacity delay) */}
       <div className="absolute inset-0">
         <img
           src={bannerImage}
           alt={title}
-          className="w-full h-full object-cover object-top md:object-center opacity-45 md:opacity-35 scale-105 animate-fade-in"
+          fetchPriority="high"
+          decoding="sync"
+          className={`w-full h-full object-cover object-top md:object-center opacity-45 md:opacity-35 scale-105 ${
+            activeIndex > 0 ? "animate-fade-in" : ""
+          }`}
           key={activeIndex}
         />
         {/* Crisp directional ink vignettes */}
@@ -220,31 +228,41 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
           </div>
         </div>
 
-        {/* Crisp Framed Key Visual Poster (eliminates awkward stretched backgrounds) */}
+        {/* Crisp Framed Key Visual Poster (sized to ~224px display width for fast delivery) */}
         <div
           key={`poster-${activeIndex}`}
           onClick={handlePlayClick}
-          className="hidden md:block shrink-0 w-44 lg:w-52 xl:w-56 aspect-[2/3] rounded-lg overflow-hidden border border-white/15 shadow-2xl bg-card cursor-pointer group/poster transition-transform duration-200 hover:scale-[1.02] animate-fade-in"
+          className={`hidden md:block shrink-0 w-44 lg:w-52 xl:w-56 aspect-[2/3] rounded-lg overflow-hidden border border-white/15 shadow-2xl bg-card cursor-pointer group/poster transition-transform duration-200 hover:scale-[1.02] ${
+            activeIndex > 0 ? "animate-fade-in" : ""
+          }`}
         >
           <img
-            src={bannerImage}
+            src={posterImage}
             alt={title}
+            width={224}
+            height={336}
+            fetchPriority="high"
             className="w-full h-full object-cover"
           />
         </div>
       </div>
 
-      {/* Carousel dot indicators */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-20">
+      {/* Carousel dot indicators (accessible 24x24+ touch target wrapper around sleek visual pill) */}
+      <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-0.5 z-20">
         {bannerList.map((_, i) => (
           <button
             key={i}
+            type="button"
             onClick={() => setActiveIndex(i)}
             aria-label={`Go to featured slide ${i + 1}`}
-            className={`h-1.5 rounded-full transition-all cursor-pointer ${
-              i === activeIndex ? "bg-primary w-6" : "w-2 bg-white/30 hover:bg-white/55"
-            }`}
-          />
+            className="min-w-[24px] min-h-[24px] flex items-center justify-center cursor-pointer group/dot"
+          >
+            <span
+              className={`block h-1.5 rounded-full transition-all ${
+                i === activeIndex ? "bg-primary w-6" : "w-2 bg-white/35 group-hover/dot:bg-white/60"
+              }`}
+            />
+          </button>
         ))}
       </div>
     </div>

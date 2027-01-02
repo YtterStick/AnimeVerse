@@ -35,9 +35,10 @@ function getWideArtwork(anime: Anime): { url: string | null; isWide: boolean } {
 interface FeaturedBandCardProps {
   anime: Anime;
   title: string;
+  shouldLoadImage: boolean;
 }
 
-function FeaturedBandCard({ anime, title }: FeaturedBandCardProps) {
+function FeaturedBandCard({ anime, title, shouldLoadImage }: FeaturedBandCardProps) {
   const { url, isWide } = getWideArtwork(anime);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
@@ -72,13 +73,16 @@ function FeaturedBandCard({ anime, title }: FeaturedBandCardProps) {
         {!loaded && (
           <div className="absolute inset-0 bg-white/[0.08] skeleton-shimmer" aria-hidden="true" />
         )}
-        {activeSrc && (
+        {shouldLoadImage && activeSrc && (
           <img
             ref={imgRef}
             src={activeSrc}
             alt={title}
+            width={272}
+            height={153}
             loading="lazy"
             decoding="async"
+            fetchPriority="low"
             onLoad={() => setLoaded(true)}
             onError={() => {
               if (!errored && fallbackPoster && fallbackPoster !== url) {
@@ -168,6 +172,7 @@ export function FeaturedCollectionBand({
 
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(false);
+  const [revealAllCards, setRevealAllCards] = useState(false);
 
   const displayItems = useMemo(() => {
     if (!items || items.length === 0) return [];
@@ -185,6 +190,7 @@ export function FeaturedCollectionBand({
   const updateScrollArrows = () => {
     const el = scrollRef.current;
     if (!el) return;
+    if (el.scrollLeft > 20) setRevealAllCards(true);
     setShowLeftArrow(el.scrollLeft > 12);
     setShowRightArrow(el.scrollLeft < el.scrollWidth - el.clientWidth - 8);
   };
@@ -226,12 +232,15 @@ export function FeaturedCollectionBand({
         style={{ contain: "strict" }}
         aria-hidden="true"
       >
-        {/* Vivid Colorful Anime Twilight Scenery (no real-time CSS filter pass on scroll) */}
+        {/* Vivid Colorful Anime Twilight Scenery (low fetch priority so Hero LCP finishes first) */}
         <img
           src={scenicBackdropUrl}
           alt=""
+          width={1280}
+          height={720}
           loading="lazy"
           decoding="async"
+          fetchPriority="low"
           className="absolute inset-0 w-full h-full object-cover object-[65%_32%] sm:object-[center_35%] opacity-85"
         />
 
@@ -318,6 +327,8 @@ export function FeaturedCollectionBand({
             {/* Tight Netflix-style horizontal 16:9 card strip */}
             <div
               ref={scrollRef}
+              onMouseEnter={() => setRevealAllCards(true)}
+              onTouchStart={() => setRevealAllCards(true)}
               className="flex gap-2.5 sm:gap-3 overflow-x-auto hide-scrollbar snap-x snap-mandatory px-4 sm:px-6 lg:pl-2 lg:pr-10 pb-1"
             >
               {loading
@@ -329,11 +340,12 @@ export function FeaturedCollectionBand({
                       <div className="aspect-video w-full rounded-md bg-white/[0.1] skeleton-shimmer" />
                     </div>
                   ))
-                : displayItems.map((anime) => (
+                : displayItems.map((anime, idx) => (
                     <FeaturedBandCard
                       key={anime.mal_id}
                       anime={anime}
                       title={formatTitle(anime)}
+                      shouldLoadImage={revealAllCards || idx < 4}
                     />
                   ))}
             </div>

@@ -107,7 +107,7 @@ export function AnimeCarousel({ title, subtitle, animeList, loading, viewMoreLin
             <span className="truncate">{title}</span>
           </h2>
           {subtitle && (
-            <p className="text-[11px] sm:text-xs font-medium text-neutral-500 tracking-wider pl-3.5 truncate">
+            <p className="text-[11px] sm:text-xs font-medium text-neutral-400 tracking-wider pl-3.5 truncate">
               {subtitle}
             </p>
           )}

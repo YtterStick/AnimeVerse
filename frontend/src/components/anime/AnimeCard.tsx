@@ -46,8 +46,11 @@ export const AnimeCard = memo(function AnimeCard({ anime }: AnimeCardProps) {
         <img
           src={image}
           alt={title}
+          width={200}
+          height={300}
           loading="lazy"
           decoding="async"
+          fetchPriority="low"
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
 
