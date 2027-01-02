@@ -372,7 +372,7 @@ export function Navbar() {
       <header
         className={`fixed top-0 left-0 right-0 z-50 pt-[env(safe-area-inset-top)] transition-colors duration-200 ${
           isScrolled
-            ? "bg-[#0a0a0d]/95 backdrop-blur-md border-b border-white/[0.08] shadow-lg"
+            ? "bg-[#0a0a0d]/[0.97] border-b border-white/[0.08] shadow-lg"
             : "bg-gradient-to-b from-black/85 to-transparent"
         }`}
       >

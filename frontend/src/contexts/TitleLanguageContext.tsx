@@ -4,6 +4,7 @@ import React, {
   useState,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
 } from "react";
 
@@ -276,11 +277,14 @@ export function TitleLanguageProvider({ children }: { children: React.ReactNode 
   const [titleCache, setTitleCache] = useState<Record<number, CachedTitleEntry>>(() =>
     loadTitleCache()
   );
+  const titleCacheRef = useRef<Record<number, CachedTitleEntry>>(titleCache);
+  titleCacheRef.current = titleCache;
   const requestedIdsRef = useRef<Set<number>>(
     new Set(Object.keys(titleCache).map((k) => Number(k)))
   );
   const pendingIdsRef = useRef<Set<number>>(new Set());
   const flushTimerRef = useRef<number | null>(null);
+  const persistTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -290,17 +294,49 @@ export function TitleLanguageProvider({ children }: { children: React.ReactNode 
       if (flushTimerRef.current !== null) {
         window.clearTimeout(flushTimerRef.current);
       }
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+      }
     };
   }, []);
 
-  const commitBatchEntries = useCallback((updates: Record<number, CachedTitleEntry>) => {
-    if (!mountedRef.current || Object.keys(updates).length === 0) return;
-    setTitleCache((prev) => {
-      const next = { ...prev, ...updates };
-      persistTitleCache(next);
-      return next;
-    });
+  const schedulePersistCache = useCallback((nextCache: Record<number, CachedTitleEntry>) => {
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+    }
+    persistTimerRef.current = window.setTimeout(() => {
+      persistTimerRef.current = null;
+      persistTitleCache(nextCache);
+    }, 1200);
   }, []);
+
+  const commitBatchEntries = useCallback(
+    (updates: Record<number, CachedTitleEntry>) => {
+      if (!mountedRef.current) return;
+      const entries = Object.entries(updates);
+      if (entries.length === 0) return;
+
+      // Skip state update if nothing actually changed so we don't trigger unnecessary app-wide re-renders
+      const cur = titleCacheRef.current;
+      let changed = false;
+      for (const [k, v] of entries) {
+        const prevEntry = cur[Number(k)];
+        if (!prevEntry || prevEntry.en !== v.en || prevEntry.jp !== v.jp) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return;
+
+      setTitleCache((prev) => {
+        const next = { ...prev, ...updates };
+        titleCacheRef.current = next;
+        schedulePersistCache(next);
+        return next;
+      });
+    },
+    [schedulePersistCache]
+  );
 
   const flushPendingLookups = useCallback(async () => {
     const ids = Array.from(pendingIdsRef.current);
@@ -477,15 +513,18 @@ export function TitleLanguageProvider({ children }: { children: React.ReactNode 
     [language, queueLookup, titleCache]
   );
 
+  const contextValue = useMemo(
+    () => ({
+      language,
+      setLanguage,
+      toggleLanguage,
+      formatTitle,
+    }),
+    [language, setLanguage, toggleLanguage, formatTitle]
+  );
+
   return (
-    <TitleLanguageContext.Provider
-      value={{
-        language,
-        setLanguage,
-        toggleLanguage,
-        formatTitle,
-      }}
-    >
+    <TitleLanguageContext.Provider value={contextValue}>
       {children}
     </TitleLanguageContext.Provider>
   );

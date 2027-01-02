@@ -3,52 +3,112 @@ import { useAuth } from "@/contexts/AuthContext";
 import { historyApi, watchlistApi } from "@/lib/api";
 import type { WatchHistoryEntry, WatchlistEntry } from "@/types";
 
+const HISTORY_CACHE_TTL_MS = 60_000;
+let historyCache: { token: string; ts: number; data: WatchHistoryEntry[] } | null = null;
+let historyInflight: { token: string; promise: Promise<WatchHistoryEntry[]> } | null = null;
+const HISTORY_EVENT = "aniverse:history-changed";
+
+function broadcastHistory(items: WatchHistoryEntry[]) {
+  try {
+    window.dispatchEvent(new CustomEvent<WatchHistoryEntry[]>(HISTORY_EVENT, { detail: items }));
+  } catch {
+    // Ignore
+  }
+}
+
 export function useWatchHistory() {
   const { session } = useAuth();
-  const [history, setHistory] = useState<WatchHistoryEntry[]>([]);
+  const token = session?.access_token || "";
+  const [history, setHistory] = useState<WatchHistoryEntry[]>(() =>
+    token && historyCache?.token === token ? historyCache.data : []
+  );
   const [loading, setLoading] = useState(false);
 
-  const fetchHistory = useCallback(async () => {
-    if (!session?.access_token) return;
-    setLoading(true);
-    try {
-      const data = await historyApi.getHistory(session.access_token);
-      setHistory(data);
-    } catch (err) {
-      console.error("Failed to fetch watch history:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.access_token]);
+  useEffect(() => {
+    const onHistoryChanged = (e: Event) => {
+      const custom = e as CustomEvent<WatchHistoryEntry[]>;
+      if (Array.isArray(custom.detail)) {
+        setHistory(custom.detail);
+      }
+    };
+    window.addEventListener(HISTORY_EVENT, onHistoryChanged);
+    return () => window.removeEventListener(HISTORY_EVENT, onHistoryChanged);
+  }, []);
+
+  const fetchHistory = useCallback(
+    async (force = false) => {
+      if (!token) {
+        setHistory([]);
+        return;
+      }
+      if (
+        !force &&
+        historyCache &&
+        historyCache.token === token &&
+        Date.now() - historyCache.ts < HISTORY_CACHE_TTL_MS
+      ) {
+        setHistory(historyCache.data);
+        return;
+      }
+      setLoading(true);
+      try {
+        let promise: Promise<WatchHistoryEntry[]>;
+        if (!force && historyInflight && historyInflight.token === token) {
+          promise = historyInflight.promise;
+        } else {
+          promise = historyApi.getHistory(token).finally(() => {
+            if (historyInflight?.token === token) historyInflight = null;
+          });
+          historyInflight = { token, promise };
+        }
+        const data = await promise;
+        historyCache = { token, ts: Date.now(), data };
+        setHistory(data);
+        broadcastHistory(data);
+      } catch (err) {
+        console.error("Failed to fetch watch history:", err);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token]
+  );
 
   useEffect(() => {
-    fetchHistory();
+    fetchHistory(false);
   }, [fetchHistory]);
 
   const deleteEntry = useCallback(
     async (id: string) => {
-      if (!session?.access_token) return;
+      if (!token) return;
       try {
-        await historyApi.deleteEntry(session.access_token, id);
-        setHistory((prev) => prev.filter((h) => h.id !== id));
+        await historyApi.deleteEntry(token, id);
+        setHistory((prev) => {
+          const next = prev.filter((h) => h.id !== id);
+          historyCache = { token, ts: Date.now(), data: next };
+          queueMicrotask(() => broadcastHistory(next));
+          return next;
+        });
       } catch (err) {
         console.error("Failed to delete history item:", err);
       }
     },
-    [session?.access_token]
+    [token]
   );
 
   const clearHistory = useCallback(async () => {
-    if (!session?.access_token) return;
+    if (!token) return;
     try {
-      await historyApi.clearAll(session.access_token);
+      await historyApi.clearAll(token);
+      historyCache = { token, ts: Date.now(), data: [] };
       setHistory([]);
+      broadcastHistory([]);
     } catch (err) {
       console.error("Failed to clear watch history:", err);
     }
-  }, [session?.access_token]);
+  }, [token]);
 
-  return { history, loading, refetch: fetchHistory, deleteEntry, clearHistory };
+  return { history, loading, refetch: () => fetchHistory(true), deleteEntry, clearHistory };
 }
 
 export function useSaveProgress() {
@@ -118,9 +178,17 @@ function saveLocalWatchlist(items: WatchlistEntry[]) {
   }
 }
 
+const WATCHLIST_CACHE_TTL_MS = 60_000;
+let watchlistCache: { token: string; ts: number; data: WatchlistEntry[] } | null = null;
+let watchlistInflight: { token: string; promise: Promise<WatchlistEntry[]> } | null = null;
+
 export function useWatchlist() {
   const { session } = useAuth();
-  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>(() => getLocalWatchlist());
+  const token = session?.access_token || "";
+  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>(() => {
+    if (token && watchlistCache?.token === token) return watchlistCache.data;
+    return getLocalWatchlist();
+  });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -134,46 +202,73 @@ export function useWatchlist() {
     return () => window.removeEventListener(WATCHLIST_EVENT, onWatchlistChanged);
   }, []);
 
-  const fetchWatchlist = useCallback(async () => {
-    if (!session?.access_token) {
-      setWatchlist(getLocalWatchlist());
-      return;
-    }
-    setLoading(true);
-    try {
-      let data = await watchlistApi.getWatchlist(session.access_token);
-
-      // Auto-sync guest items from localStorage if user recently logged in
-      const local = getLocalWatchlist();
-      if (local.length > 0) {
-        for (const localItem of local) {
-          if (!data.some((r) => r.anime_id === localItem.anime_id)) {
-            try {
-              const synced = await watchlistApi.addToWatchlist(session.access_token, {
-                anime_id: localItem.anime_id,
-                anime_title: localItem.anime_title,
-                anime_image: localItem.anime_image,
-                anime_type: localItem.anime_type,
-              });
-              data = [synced, ...data];
-            } catch (syncErr) {
-              console.warn("Failed to sync guest watchlist item:", syncErr);
-            }
-          }
-        }
-        localStorage.removeItem(LOCAL_WATCHLIST_KEY);
+  const fetchWatchlist = useCallback(
+    async (force = false) => {
+      if (!token) {
+        setWatchlist(getLocalWatchlist());
+        return;
+      }
+      if (
+        !force &&
+        watchlistCache &&
+        watchlistCache.token === token &&
+        Date.now() - watchlistCache.ts < WATCHLIST_CACHE_TTL_MS
+      ) {
+        setWatchlist(watchlistCache.data);
+        return;
       }
 
-      setWatchlist(data);
-    } catch (err) {
-      console.error("Failed to fetch watchlist:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.access_token]);
+      setLoading(true);
+      try {
+        let promise: Promise<WatchlistEntry[]>;
+        if (!force && watchlistInflight && watchlistInflight.token === token) {
+          promise = watchlistInflight.promise;
+        } else {
+          promise = (async () => {
+            let data = await watchlistApi.getWatchlist(token);
+
+            // Auto-sync guest items from localStorage if user recently logged in
+            const local = getLocalWatchlist();
+            if (local.length > 0) {
+              for (const localItem of local) {
+                if (!data.some((r) => r.anime_id === localItem.anime_id)) {
+                  try {
+                    const synced = await watchlistApi.addToWatchlist(token, {
+                      anime_id: localItem.anime_id,
+                      anime_title: localItem.anime_title,
+                      anime_image: localItem.anime_image,
+                      anime_type: localItem.anime_type,
+                    });
+                    data = [synced, ...data];
+                  } catch (syncErr) {
+                    console.warn("Failed to sync guest watchlist item:", syncErr);
+                  }
+                }
+              }
+              localStorage.removeItem(LOCAL_WATCHLIST_KEY);
+            }
+            return data;
+          })().finally(() => {
+            if (watchlistInflight?.token === token) watchlistInflight = null;
+          });
+          watchlistInflight = { token, promise };
+        }
+
+        const data = await promise;
+        watchlistCache = { token, ts: Date.now(), data };
+        setWatchlist(data);
+        broadcastWatchlist(data);
+      } catch (err) {
+        console.error("Failed to fetch watchlist:", err);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token]
+  );
 
   useEffect(() => {
-    fetchWatchlist();
+    fetchWatchlist(false);
   }, [fetchWatchlist]);
 
   const addToWatchlist = useCallback(
@@ -210,6 +305,7 @@ export function useWatchlist() {
           // Replace optimistic entry with the persisted row
           setWatchlist((prev) => {
             const next = prev.map((item) => (item.anime_id === data.anime_id ? saved : item));
+            watchlistCache = { token: session.access_token, ts: Date.now(), data: next };
             queueMicrotask(() => broadcastWatchlist(next));
             return next;
           });
@@ -237,6 +333,8 @@ export function useWatchlist() {
         const next = prev.filter((item) => item.anime_id !== animeId);
         if (!session?.access_token) {
           saveLocalWatchlist(next);
+        } else {
+          watchlistCache = { token: session.access_token, ts: Date.now(), data: next };
         }
         queueMicrotask(() => broadcastWatchlist(next));
         return next;
@@ -273,6 +371,6 @@ export function useWatchlist() {
     addToWatchlist,
     removeFromWatchlist,
     isInWatchlist,
-    refetch: fetchWatchlist,
+    refetch: () => fetchWatchlist(true),
   };
 }

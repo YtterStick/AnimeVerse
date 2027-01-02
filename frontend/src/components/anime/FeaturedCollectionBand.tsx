@@ -99,7 +99,10 @@ function FeaturedBandCard({ anime, title }: FeaturedBandCardProps) {
           aria-hidden="true"
         />
         <div className="absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-4">
-          <h3 className="text-[12px] sm:text-[13px] font-bold leading-tight text-white line-clamp-2 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] tracking-tight">
+          <h3
+            style={{ textShadow: "0 1px 4px rgba(0,0,0,0.95)" }}
+            className="text-[12px] sm:text-[13px] font-bold leading-tight text-white line-clamp-2 tracking-tight"
+          >
             {title}
           </h3>
         </div>
@@ -120,7 +123,10 @@ function CollectionEmblem({ title, kicker }: { title: string; kicker: string }) 
 
   return (
     <div className="flex flex-col items-center text-center select-none">
-      <h2 className="flex flex-col items-center uppercase font-black text-white leading-[0.94] drop-shadow-[0_3px_14px_rgba(0,0,0,0.75)]">
+      <h2
+        style={{ textShadow: "0 3px 14px rgba(0,0,0,0.75)" }}
+        className="flex flex-col items-center uppercase font-black text-white leading-[0.94]"
+      >
         <span className="text-[1.75rem] sm:text-[2.1rem] lg:text-[2.25rem] xl:text-[2.5rem] tracking-[0.14em] italic">
           {topLine}
         </span>
@@ -134,7 +140,10 @@ function CollectionEmblem({ title, kicker }: { title: string; kicker: string }) 
       {/* Centered FEATURED COLLECTION badge framed by crisp thin hairlines */}
       <div className="mt-3 flex flex-col items-center gap-1.5">
         <span className="block w-32 sm:w-36 h-px bg-white/45" aria-hidden="true" />
-        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.24em] text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+        <span
+          style={{ textShadow: "0 1px 6px rgba(0,0,0,0.9)" }}
+          className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.24em] text-white/95"
+        >
           {cleanKicker}
         </span>
         <span className="block w-32 sm:w-36 h-px bg-white/45" aria-hidden="true" />
@@ -217,13 +226,13 @@ export function FeaturedCollectionBand({
         style={{ contain: "strict" }}
         aria-hidden="true"
       >
-        {/* Vivid Colorful Anime Twilight Scenery */}
+        {/* Vivid Colorful Anime Twilight Scenery (no real-time CSS filter pass on scroll) */}
         <img
           src={scenicBackdropUrl}
           alt=""
           loading="lazy"
           decoding="async"
-          className="absolute inset-0 w-full h-full object-cover object-[65%_32%] sm:object-[center_35%] opacity-85 saturate-[1.22]"
+          className="absolute inset-0 w-full h-full object-cover object-[65%_32%] sm:object-[center_35%] opacity-85"
         />
 
         {/* Deep Left-to-Right Editorial Tint (rich midnight-indigo left for white emblem contrast, vibrant colorful scenery across cards) */}
@@ -262,7 +271,10 @@ export function FeaturedCollectionBand({
             <CollectionEmblem title={title} kicker={kicker} />
 
             {description && (
-              <p className="mt-3.5 text-xs sm:text-[13px] lg:text-sm leading-relaxed text-white/90 max-w-[30ch] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+              <p
+                style={{ textShadow: "0 1px 6px rgba(0,0,0,0.85)" }}
+                className="mt-3.5 text-xs sm:text-[13px] lg:text-sm leading-relaxed text-white/90 max-w-[30ch]"
+              >
                 {description}
               </p>
             )}

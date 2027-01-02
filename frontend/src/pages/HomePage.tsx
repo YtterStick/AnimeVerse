@@ -122,7 +122,7 @@ function ContinueWatchingCard({
         <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none" />
 
         {/* Resume timestamp / Up Next badge */}
-        <span className="absolute bottom-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-medium tabular-nums text-white/95 backdrop-blur-xs pointer-events-none">
+        <span className="absolute bottom-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-medium tabular-nums text-white/95 pointer-events-none">
           {resumeBadge}
         </span>
 
