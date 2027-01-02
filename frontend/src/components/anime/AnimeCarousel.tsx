@@ -17,37 +17,46 @@ interface AnimeCarouselProps {
 export function AnimeCarousel({ title, subtitle, animeList, loading, viewMoreLink }: AnimeCarouselProps) {
   const { tvMode } = useLayout();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number>(0);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(true);
+  const [revealAllCards, setRevealAllCards] = useState(false);
 
-  const checkScrollLimits = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    
-    setShowLeftArrow(el.scrollLeft > 10);
-    // Add small tolerance (5px) for rounding issues on zoom/hidpi screens
-    setShowRightArrow(el.scrollLeft < el.scrollWidth - el.clientWidth - 5);
+  const scheduleScrollCheck = () => {
+    if (rafRef.current) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const el = scrollRef.current;
+      if (!el) return;
+      const sl = el.scrollLeft;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (sl > 20) setRevealAllCards(true);
+      setShowLeftArrow(sl > 10);
+      setShowRightArrow(sl < maxScroll - 5);
+    });
   };
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
 
-    el.addEventListener("scroll", checkScrollLimits, { passive: true });
-    // Run once on load/update
-    checkScrollLimits();
+    el.addEventListener("scroll", scheduleScrollCheck, { passive: true });
+    scheduleScrollCheck();
 
-    // Trigger check again when animeList loads or window resizes
-    const handleResize = () => checkScrollLimits();
-    window.addEventListener("resize", handleResize);
+    window.addEventListener("resize", scheduleScrollCheck, { passive: true });
 
     return () => {
-      el.removeEventListener("scroll", checkScrollLimits);
-      window.removeEventListener("resize", handleResize);
+      el.removeEventListener("scroll", scheduleScrollCheck);
+      window.removeEventListener("resize", scheduleScrollCheck);
+      if (rafRef.current) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
     };
   }, [animeList, loading]);
 
   const handleScroll = (direction: "left" | "right") => {
+    setRevealAllCards(true);
     const el = scrollRef.current;
     if (!el) return;
 
@@ -145,6 +154,8 @@ export function AnimeCarousel({ title, subtitle, animeList, loading, viewMoreLin
         <div
           ref={scrollRef}
           onKeyDown={handleCarouselKeyDown}
+          onMouseEnter={() => setRevealAllCards(true)}
+          onTouchStart={() => setRevealAllCards(true)}
           className="flex gap-4 sm:gap-5 overflow-x-auto carousel-scroll py-2 scrollbar-none hide-scrollbar snap-x snap-mandatory"
         >
           {loading
@@ -158,7 +169,7 @@ export function AnimeCarousel({ title, subtitle, animeList, loading, viewMoreLin
                   key={`${anime.mal_id}-${index}`}
                   className={`${cardSizeClasses} snap-start flex`}
                 >
-                  <AnimeCard anime={anime} />
+                  <AnimeCard anime={anime} deferImage={!revealAllCards && index >= 7} />
                 </div>
               ))}
         </div>

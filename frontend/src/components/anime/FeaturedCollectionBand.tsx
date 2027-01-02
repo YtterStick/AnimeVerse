@@ -164,11 +164,12 @@ export function FeaturedCollectionBand({
   ctaHref,
   items,
   loading = false,
-  scenicBackdropUrl = "/images/aniverse-picks-bg.jpg",
+  scenicBackdropUrl = "/images/aniverse-picks-bg.webp",
   children,
 }: FeaturedCollectionBandProps) {
   const { formatTitle } = useTitleLanguage();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number>(0);
 
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(false);
@@ -187,27 +188,38 @@ export function FeaturedCollectionBand({
     return unique;
   }, [items]);
 
-  const updateScrollArrows = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    if (el.scrollLeft > 20) setRevealAllCards(true);
-    setShowLeftArrow(el.scrollLeft > 12);
-    setShowRightArrow(el.scrollLeft < el.scrollWidth - el.clientWidth - 8);
+  const scheduleScrollCheck = () => {
+    if (rafRef.current) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const el = scrollRef.current;
+      if (!el) return;
+      const sl = el.scrollLeft;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (sl > 20) setRevealAllCards(true);
+      setShowLeftArrow(sl > 12);
+      setShowRightArrow(sl < maxScroll - 8);
+    });
   };
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    updateScrollArrows();
-    el.addEventListener("scroll", updateScrollArrows, { passive: true });
-    window.addEventListener("resize", updateScrollArrows);
+    scheduleScrollCheck();
+    el.addEventListener("scroll", scheduleScrollCheck, { passive: true });
+    window.addEventListener("resize", scheduleScrollCheck, { passive: true });
     return () => {
-      el.removeEventListener("scroll", updateScrollArrows);
-      window.removeEventListener("resize", updateScrollArrows);
+      el.removeEventListener("scroll", scheduleScrollCheck);
+      window.removeEventListener("resize", scheduleScrollCheck);
+      if (rafRef.current) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
     };
   }, [displayItems.length, loading]);
 
   const handleScroll = (direction: "left" | "right") => {
+    setRevealAllCards(true);
     const el = scrollRef.current;
     if (!el) return;
     const amount = Math.max(260, el.clientWidth * 0.72);

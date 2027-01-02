@@ -7,19 +7,47 @@ import type { Anime, Episode, ApiResponse, AnimeSeason } from "@/types";
 // revisiting anime that were already fetched, without hitting the backend.
 const swrCache = new Map<string, { data: unknown; ts: number }>();
 const SWR_TTL = 10 * 60 * 1000; // 10 minutes
+const PERSIST_TTL = 30 * 60 * 1000; // 30 minutes for instant frame-0 Hero hydration on repeat visits
+const PERSISTED_KEYS = new Set(["trending"]);
 
 function getCached<T>(key: string): T | undefined {
   const entry = swrCache.get(key);
-  if (!entry) return undefined;
-  if (Date.now() - entry.ts > SWR_TTL) {
+  if (entry) {
+    if (Date.now() - entry.ts <= SWR_TTL) {
+      return entry.data as T;
+    }
     swrCache.delete(key);
-    return undefined;
   }
-  return entry.data as T;
+  if (PERSISTED_KEYS.has(key)) {
+    try {
+      const raw = localStorage.getItem(`aniverse:swr:${key}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { data: T; ts: number };
+        if (parsed?.data && Date.now() - parsed.ts <= PERSIST_TTL) {
+          swrCache.set(key, { data: parsed.data, ts: parsed.ts });
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return undefined;
 }
 
 function setCache(key: string, data: unknown) {
-  swrCache.set(key, { data, ts: Date.now() });
+  const now = Date.now();
+  swrCache.set(key, { data, ts: now });
+  if (PERSISTED_KEYS.has(key) && Array.isArray(data)) {
+    try {
+      localStorage.setItem(
+        `aniverse:swr:${key}`,
+        JSON.stringify({ data: data.slice(0, 12), ts: now })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }
 }
 
 function useAnimeQuery<T>(

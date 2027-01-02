@@ -108,8 +108,11 @@ function ContinueWatchingCard({
         <img
           src={imgSrc}
           alt={`${displayTitle} ${formatEpisodeNumber(item.episode_number)}`}
+          width={235}
+          height={132}
           loading="lazy"
           decoding="async"
+          fetchPriority="low"
           style={{ imageOrientation: "from-image" }}
           onError={() => {
             if (hasEpisodeThumb) setEpImgFailed(true);
@@ -208,6 +211,7 @@ export function HomePage() {
   const [localHistory, setLocalHistory] = useState(() => getRecentLocalHistory());
   const [dismissedAnimeIds, setDismissedAnimeIds] = useState<Set<number>>(() => new Set());
   const continueScrollRef = useRef<HTMLDivElement>(null);
+  const continueRafRef = useRef<number>(0);
   const [showContinueLeft, setShowContinueLeft] = useState(false);
   const [showContinueRight, setShowContinueRight] = useState(false);
 
@@ -345,22 +349,32 @@ export function HomePage() {
     });
   }, [history, localHistory, dismissedAnimeIds]);
 
-  const updateContinueScrollArrows = () => {
-    const el = continueScrollRef.current;
-    if (!el) return;
-    setShowContinueLeft(el.scrollLeft > 10);
-    setShowContinueRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 5);
+  const scheduleContinueScrollCheck = () => {
+    if (continueRafRef.current) return;
+    continueRafRef.current = window.requestAnimationFrame(() => {
+      continueRafRef.current = 0;
+      const el = continueScrollRef.current;
+      if (!el) return;
+      const sl = el.scrollLeft;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      setShowContinueLeft(sl > 10);
+      setShowContinueRight(sl < maxScroll - 5);
+    });
   };
 
   useEffect(() => {
     const el = continueScrollRef.current;
     if (!el) return;
-    updateContinueScrollArrows();
-    el.addEventListener("scroll", updateContinueScrollArrows, { passive: true });
-    window.addEventListener("resize", updateContinueScrollArrows);
+    scheduleContinueScrollCheck();
+    el.addEventListener("scroll", scheduleContinueScrollCheck, { passive: true });
+    window.addEventListener("resize", scheduleContinueScrollCheck, { passive: true });
     return () => {
-      el.removeEventListener("scroll", updateContinueScrollArrows);
-      window.removeEventListener("resize", updateContinueScrollArrows);
+      el.removeEventListener("scroll", scheduleContinueScrollCheck);
+      window.removeEventListener("resize", scheduleContinueScrollCheck);
+      if (continueRafRef.current) {
+        window.cancelAnimationFrame(continueRafRef.current);
+        continueRafRef.current = 0;
+      }
     };
   }, [continueWatchingItems.length]);
 
@@ -484,7 +498,7 @@ export function HomePage() {
         ctaHref="/search?category=top-rated"
         items={curatedPicks}
         loading={curatedPicksLoading}
-        scenicBackdropUrl="/images/aniverse-picks-bg.jpg"
+        scenicBackdropUrl="/images/aniverse-picks-bg.webp"
       >
         {personalizedPicks.length >= 3 && (
           <div

@@ -8,9 +8,10 @@ import { animeDetailPath } from "@/lib/animeRoutes";
 
 interface AnimeCardProps {
   anime: Anime;
+  deferImage?: boolean;
 }
 
-export const AnimeCard = memo(function AnimeCard({ anime }: AnimeCardProps) {
+export const AnimeCard = memo(function AnimeCard({ anime, deferImage = false }: AnimeCardProps) {
   const { formatTitle } = useTitleLanguage();
   const title = formatTitle(anime);
   // Use the smaller image_url (~30KB WebP) for carousel cards instead of
@@ -43,16 +44,18 @@ export const AnimeCard = memo(function AnimeCard({ anime }: AnimeCardProps) {
     >
       {/* Clean Unobstructed Poster Image */}
       <div className="aspect-[2/3] w-full relative overflow-hidden bg-muted shrink-0">
-        <img
-          src={image}
-          alt={title}
-          width={200}
-          height={300}
-          loading="lazy"
-          decoding="async"
-          fetchPriority="low"
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
+        {!deferImage && image && (
+          <img
+            src={image}
+            alt={title}
+            width={200}
+            height={300}
+            loading="lazy"
+            decoding="async"
+            fetchPriority="low"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        )}
 
         {/* Subtle bottom scrim so poster edge blends cleanly */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/50 to-transparent" />

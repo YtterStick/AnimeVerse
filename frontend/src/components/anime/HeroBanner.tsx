@@ -24,6 +24,28 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
 
   const bannerList = trendingList?.slice(0, 5) || [];
+  const firstHeroImage =
+    bannerList[0]?.images?.webp?.large_image_url ||
+    bannerList[0]?.images?.jpg?.large_image_url ||
+    null;
+
+  // Inject high-priority image preload link as soon as the first hero image URL is known
+  useEffect(() => {
+    if (!firstHeroImage || typeof document === "undefined") return;
+    const existing = document.querySelector<HTMLLinkElement>(
+      `link[rel="preload"][as="image"][href="${firstHeroImage}"]`
+    );
+    if (existing) return;
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "image";
+    link.href = firstHeroImage;
+    link.setAttribute("fetchpriority", "high");
+    document.head.appendChild(link);
+    return () => {
+      link.remove();
+    };
+  }, [firstHeroImage]);
 
   useEffect(() => {
     if (bannerList.length <= 1) return;
@@ -127,6 +149,9 @@ export function HeroBanner({ trendingList, loading }: HeroBannerProps) {
         <img
           src={bannerImage}
           alt={title}
+          width={1280}
+          height={600}
+          loading="eager"
           fetchPriority="high"
           decoding="sync"
           className={`w-full h-full object-cover object-top md:object-center opacity-45 md:opacity-35 scale-105 ${

@@ -89,12 +89,17 @@ async function fetchAniZipMetadata(animeId: number): Promise<Record<number, Epis
                 ? ep.runtime
                 : 0;
 
+          const rawThumb =
+            typeof ep.image === "string" && ep.image.startsWith("http")
+              ? ep.image.replace(
+                  /^(https?:\/\/image\.tmdb\.org\/t\/p\/)(?:original|w1280|w780)(\/)/i,
+                  "$1w500$2"
+                )
+              : undefined;
+
           out[epNum] = {
             title: rawTitle || undefined,
-            thumbnail:
-              typeof ep.image === "string" && ep.image.startsWith("http")
-                ? ep.image
-                : undefined,
+            thumbnail: rawThumb,
             synopsis: cleanSynopsis(ep.overview || ep.summary),
             duration: minutes > 0 ? `${minutes}m` : undefined,
             aired: ep.airDate || ep.airdate || undefined,
