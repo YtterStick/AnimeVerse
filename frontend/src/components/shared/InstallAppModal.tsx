@@ -136,11 +136,13 @@ export function usePwaInstall() {
 interface InstallAppModalProps {
   isOpen: boolean;
   onClose: () => void;
+  defaultPlatform?: InstallPlatform;
 }
 
-type InstallPlatform = "android" | "ios";
+export type InstallPlatform = "desktop" | "android" | "ios";
 
 const PLATFORM_TABS: { id: InstallPlatform; label: string }[] = [
+  { id: "desktop", label: "PC / Mac" },
   { id: "android", label: "Android" },
   { id: "ios", label: "iPhone" },
 ];
@@ -153,6 +155,14 @@ function isMobileDevice(): boolean {
 }
 
 function getPlatformSteps(platform: InstallPlatform, canPromptNative: boolean): string[] {
+  if (platform === "desktop") {
+    return [
+      canPromptNative
+        ? 'Click "Install App" above for instant 1-click setup on Chrome, Edge, or Brave.'
+        : "In Chrome, Edge, or Brave, click the Install icon in the right side of the address bar (or Menu ⋮ → Cast, save, and share → Install AniVerse).",
+      'On macOS Safari, click File → "Add to Dock..." to run AniVerse as a standalone desktop app.',
+    ];
+  }
   if (platform === "ios") {
     return [
       "Open in Safari and tap Share at the bottom.",
@@ -168,15 +178,16 @@ function getPlatformSteps(platform: InstallPlatform, canPromptNative: boolean): 
 }
 
 function detectPlatform(): InstallPlatform {
-  if (typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
-    return "ios";
-  }
-  return "android";
+  if (typeof navigator === "undefined") return "desktop";
+  const ua = navigator.userAgent;
+  if (/iphone|ipad|ipod/i.test(ua)) return "ios";
+  if (/android/i.test(ua)) return "android";
+  return "desktop";
 }
 
-export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
+export function InstallAppModal({ isOpen, onClose, defaultPlatform }: InstallAppModalProps) {
   const { canPromptNative, isInstalled, triggerNativeInstall } = usePwaInstall();
-  const [tab, setTab] = useState<InstallPlatform>(detectPlatform);
+  const [tab, setTab] = useState<InstallPlatform>(() => defaultPlatform || detectPlatform());
   const [highlightSteps, setHighlightSteps] = useState(false);
 
   const handleOpenChange = (open: boolean) => {
@@ -212,7 +223,7 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
               Install AniVerse
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Install AniVerse on your phone.
+              Install AniVerse on your PC, Mac, or phone.
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -234,7 +245,7 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
         )}
 
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-secondary/50 text-xs">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-secondary/50 text-xs">
             {PLATFORM_TABS.map((item) => (
               <button
                 key={item.id}

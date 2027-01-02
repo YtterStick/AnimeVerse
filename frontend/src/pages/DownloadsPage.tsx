@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, ShieldCheck, Smartphone, Tv } from "lucide-react";
+import { Check, CheckCircle2, Copy, Download, Monitor, ShieldCheck, Smartphone, Tv } from "lucide-react";
 import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
 import { TvApkDownloadModal } from "@/components/shared/TvApkDownloadModal";
 import { IpaDownloadModal } from "@/components/shared/IpaDownloadModal";
+import { InstallAppModal, usePwaInstall } from "@/components/shared/InstallAppModal";
 
 const TV_APK_URL = "https://anime-verse-ytter.pages.dev/downloads/AniVerse-TV.apk";
 
 export function DownloadsPage() {
+  const { canPromptNative, isInstalled, triggerNativeInstall } = usePwaInstall();
   const [apkModalOpen, setApkModalOpen] = useState(false);
   const [tvModalOpen, setTvModalOpen] = useState(false);
   const [ipaModalOpen, setIpaModalOpen] = useState(false);
+  const [pcModalOpen, setPcModalOpen] = useState(false);
   const [copiedTvUrl, setCopiedTvUrl] = useState(false);
   const [versions, setVersions] = useState<{
     android: string;
@@ -46,8 +49,16 @@ export function DownloadsPage() {
     }
   };
 
+  const handleInstallPcPwa = async () => {
+    if (canPromptNative) {
+      const outcome = await triggerNativeInstall();
+      if (outcome === "accepted") return;
+    }
+    setPcModalOpen(true);
+  };
+
   return (
-    <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-10">
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-10">
       {/* Header */}
       <div className="space-y-3 text-center max-w-2xl mx-auto">
         <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-primary text-xs font-bold uppercase tracking-wider">
@@ -58,13 +69,62 @@ export function DownloadsPage() {
           Download AniVerse
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-          Install AniVerse on your Android phone, Google TV / Android TV / Fire TV, or iPhone/iPad.
-          All apps receive live UI and server updates automatically.
+          Install AniVerse on your Windows/Mac PC, Android phone, Google TV / Android TV / Fire TV,
+          or iPhone/iPad. All apps receive live UI and server updates automatically.
         </p>
       </div>
 
       {/* Download Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {/* PC / Mac Desktop App (PWA) */}
+        <div className="rounded-2xl border border-white/15 bg-[#121218] p-6 flex flex-col justify-between gap-6">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="w-12 h-12 rounded-xl bg-white/[0.08] border border-white/15 flex items-center justify-center text-white">
+                <Monitor className="w-6 h-6" />
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-400">
+                Desktop PWA
+              </span>
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-white">PC &amp; Mac App</h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                Windows • macOS • Linux • ChromeOS
+              </p>
+            </div>
+            <ul className="space-y-2 text-xs text-white/80 list-disc list-inside">
+              <li>Standalone app window with taskbar/dock icon</li>
+              <li>Instant 1-click install on Chrome, Edge, &amp; Brave</li>
+              <li>Always up-to-date with zero manual downloads</li>
+            </ul>
+          </div>
+
+          <div className="space-y-2">
+            {isInstalled ? (
+              <div className="w-full inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-sm font-bold">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Installed on This Device</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleInstallPcPwa}
+                className="w-full inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-white hover:bg-neutral-200 text-black text-sm font-bold transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>{canPromptNative ? "Install PC App Now" : "Install PC / Mac App"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPcModalOpen(true)}
+              className="w-full h-9 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-xs font-semibold text-white/80 transition-colors cursor-pointer"
+            >
+              PC / Mac Install Guide
+            </button>
+          </div>
+        </div>
         {/* Android Phone / Tablet */}
         <div className="rounded-2xl border border-white/10 bg-[#121218] p-6 flex flex-col justify-between gap-6">
           <div className="space-y-4">
@@ -214,6 +274,11 @@ export function DownloadsPage() {
       <ApkDownloadModal isOpen={apkModalOpen} onClose={() => setApkModalOpen(false)} />
       <TvApkDownloadModal isOpen={tvModalOpen} onClose={() => setTvModalOpen(false)} />
       <IpaDownloadModal isOpen={ipaModalOpen} onClose={() => setIpaModalOpen(false)} />
+      <InstallAppModal
+        isOpen={pcModalOpen}
+        onClose={() => setPcModalOpen(false)}
+        defaultPlatform="desktop"
+      />
     </div>
   );
 }

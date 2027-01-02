@@ -1,18 +1,29 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Download, Smartphone, Tv } from "lucide-react";
+import { Home, Compass, Film, History, Bookmark, FileText, Shield, Heart, Download, Smartphone, Tv, Monitor } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
 import { DonationModal } from "@/components/shared/DonationModal";
 import { ApkDownloadModal } from "@/components/shared/ApkDownloadModal";
 import { IpaDownloadModal } from "@/components/shared/IpaDownloadModal";
 import { TvApkDownloadModal } from "@/components/shared/TvApkDownloadModal";
+import { InstallAppModal, usePwaInstall } from "@/components/shared/InstallAppModal";
 
 export function Footer() {
+  const { canPromptNative, isInstalled, triggerNativeInstall } = usePwaInstall();
   const [isDonationOpen, setIsDonationOpen] = useState(false);
   const [isApkModalOpen, setIsApkModalOpen] = useState(false);
   const [isIpaModalOpen, setIsIpaModalOpen] = useState(false);
   const [isTvApkModalOpen, setIsTvApkModalOpen] = useState(false);
+  const [isPcPwaModalOpen, setIsPcPwaModalOpen] = useState(false);
+
+  const handlePcPwaClick = async () => {
+    if (canPromptNative) {
+      const outcome = await triggerNativeInstall();
+      if (outcome === "accepted") return;
+    }
+    setIsPcPwaModalOpen(true);
+  };
 
   return (
     <>
@@ -29,6 +40,16 @@ export function Footer() {
               </p>
               {!((window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) && (
                 <div className="flex flex-wrap items-center gap-2">
+                  {!isInstalled && (
+                    <button
+                      type="button"
+                      onClick={handlePcPwaClick}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors cursor-pointer"
+                    >
+                      <Monitor className="w-3.5 h-3.5 text-primary" />
+                      <span>PC / Mac App (PWA)</span>
+                    </button>
+                  )}
                   <a
                     href="/downloads/AniVerse.apk"
                     download="AniVerse.apk"
@@ -199,6 +220,13 @@ export function Footer() {
 
       {/* Android TV / Google TV APK Install Guide Modal */}
       <TvApkDownloadModal isOpen={isTvApkModalOpen} onClose={() => setIsTvApkModalOpen(false)} />
+
+      {/* PC / Mac Desktop PWA Install Modal */}
+      <InstallAppModal
+        isOpen={isPcPwaModalOpen}
+        onClose={() => setIsPcPwaModalOpen(false)}
+        defaultPlatform="desktop"
+      />
     </>
   );
 }
